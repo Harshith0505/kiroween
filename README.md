@@ -16,9 +16,22 @@ npm run build      # production build into dist/
 
 Requires Node 20 or newer.
 
+## Playing
+
+1. The Summoning Ritual asks for a name and personality, a vessel (egg), your data (CSV, the fictional demo, or manual entries), and budgets.
+2. Watch the egg hatch. The creature lives on the console screen: it blinks, breathes, walks, sleeps, follows your cursor and talks.
+3. Console buttons: **Interact** (feed, comfort, poke, tease, talk), **Inspect** (mutation evidence), **Grimoire** (mutations, evidence, transactions, evolution, rituals, pacts, artifacts, dialogue), **Ritual** (exorcism), **Sleep/Wake**, **Sound**.
+4. Click a horn, eye, claw, wing or tentacle on the creature to inspect the mutation (for example SUBSCRIPTION PARASITE).
+5. Tabs under the console: Status, Add expense, Ledger (recategorize, essential flags), Parallel Universe, Settings.
+6. If the creature is possessed, a dismissible banner offers an incident report and an exorcism. Settings and financial details stay reachable.
+
+Exorcism: type an incantation or use the microphone (browser Web Speech, after a consent checkbox). The palm gesture is optional: use the hold button (mouse, touch, Space or Enter), skip it, or opt in to the camera, which lazily loads MediaPipe Hands. No audio or video is recorded or stored.
+
+Settings include mute, reduced motion, horror intensity (0 turns scares and events off), export, reset creature and delete all data. Nothing flashes faster than once per second.
+
 ## Privacy
 
-Transactions stay in your browser's localStorage. The storage module can export your data and fully delete or reset it.
+Transactions stay in your browser's localStorage. Settings can export your data and fully delete or reset it. Browser speech recognition may send audio to your browser vendor's speech service. The optional camera gesture downloads the MediaPipe runtime and model from public CDNs on first use.
 
 ## Using with Kiro
 
