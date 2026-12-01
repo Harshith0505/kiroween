@@ -1,0 +1,112 @@
+import type { Cents } from './types';
+
+/** Parse a money string into integer cents without floating point. Returns null if invalid. */
+export function parseAmountToCents(input: string): Cents | null {
+  let s = input.trim();
+  if (!s) return null;
+  let negative = false;
+  if (/^\(.*\)$/.test(s)) {
+    negative = true;
+    s = s.slice(1, -1);
+  }
+  if (/\b(DR|DEBIT)\s*$/i.test(s)) negative = true;
+  s = s.replace(/\b(CR|DR|DEBIT|CREDIT)\s*$/i, '').trim();
+  if (s.endsWith('-')) {
+    negative = true;
+    s = s.slice(0, -1);
+  }
+  if (s.startsWith('-')) {
+    negative = true;
+    s = s.slice(1);
+  } else if (s.startsWith('+')) {
+    s = s.slice(1);
+  }
+  s = s.replace(/[^\d.,\s']/g, '').replace(/[\s']/g, '');
+  if (!/^[\d.,]*\d[\d.,]*$/.test(s)) return null;
+  const sep = Math.max(s.lastIndexOf('.'), s.lastIndexOf(','));
+  let intPart = s;
+  let frac = '';
+  if (sep !== -1) {
+    const sepChar = s[sep];
+    const otherSep = sepChar === '.' ? ',' : '.';
+    const count = s.split(sepChar).length - 1;
+    const after = s.length - sep - 1;
+    // "1,234" is thousands; "1,23" or "1.5" is decimal; mixed separators: last one is decimal.
+    const decimal = count === 1 && (s.includes(otherSep) || after !== 3 || sepChar === '.');
+    if (decimal) {
+      intPart = s.slice(0, sep);
+      frac = s.slice(sep + 1);
+    }
+  }
+  intPart = intPart.replace(/[.,]/g, '');
+  if (!/^\d*$/.test(frac) || frac.length > 2) return null;
+  const cents = parseInt(intPart || '0', 10) * 100 + parseInt((frac + '00').slice(0, 2), 10);
+  if (!Number.isSafeInteger(cents)) return null;
+  return negative ? -cents : cents;
+}
+
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+
+function valid(y: number, m: number, d: number): boolean {
+  if (m < 1 || m > 12 || d < 1) return false;
+  return d <= new Date(Date.UTC(y, m, 0)).getUTCDate();
+}
+
+function iso(y: number, m: number, d: number): string {
+  return `${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+}
+
+export interface ParsedDate {
+  date: string;
+  time?: string;
+}
+
+/** Parse common date formats. `dayFirst` resolves ambiguous 01/02/2025 style dates. */
+export function parseDate(input: string, dayFirst = false): ParsedDate | null {
+  const s = input.trim();
+  if (!s) return null;
+  let time: string | undefined;
+  const t = s.match(/[T\s](\d{1,2}):(\d{2})(?::\d{2})?\s*(am|pm)?/i);
+  if (t) {
+    let h = parseInt(t[1], 10);
+    if (t[3]) {
+      const pm = t[3].toLowerCase() === 'pm';
+      h = (h % 12) + (pm ? 12 : 0);
+    }
+    if (h <= 23) time = `${String(h).padStart(2, '0')}:${t[2]}`;
+  }
+  const datePart = t ? s.slice(0, t.index).trim() || s : s;
+  let m: RegExpMatchArray | null;
+  if ((m = datePart.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/))) {
+    const [y, mo, d] = [+m[1], +m[2], +m[3]];
+    return valid(y, mo, d) ? { date: iso(y, mo, d), time } : null;
+  }
+  if ((m = datePart.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2}|\d{4})$/))) {
+    const a = +m[1];
+    const b = +m[2];
+    let y = +m[3];
+    if (m[3].length === 2) y += 2000;
+    let day: number;
+    let mo: number;
+    if (a > 12) [day, mo] = [a, b];
+    else if (b > 12) [mo, day] = [a, b];
+    else if (dayFirst) [day, mo] = [a, b];
+    else [mo, day] = [a, b];
+    return valid(y, mo, day) ? { date: iso(y, mo, day), time } : null;
+  }
+  if ((m = datePart.match(/^([A-Za-z]{3})[a-z]*\.?\s+(\d{1,2}),?\s+(\d{4})$/))) {
+    const mo = MONTHS.indexOf(m[1].toLowerCase()) + 1;
+    return mo && valid(+m[3], mo, +m[2]) ? { date: iso(+m[3], mo, +m[2]), time } : null;
+  }
+  if ((m = datePart.match(/^(\d{1,2})\s+([A-Za-z]{3})[a-z]*\.?,?\s+(\d{4})$/))) {
+    const mo = MONTHS.indexOf(m[2].toLowerCase()) + 1;
+    return mo && valid(+m[3], mo, +m[1]) ? { date: iso(+m[3], mo, +m[1]), time } : null;
+  }
+  return null;
+}
+
+/** Days since epoch for an ISO date. */
+export function dayNumber(isoDate: string): number {
+  const [y, m, d] = isoDate.split('-').map(Number);
+  return Math.floor(Date.UTC(y, m - 1, d) / 86400000);
+}

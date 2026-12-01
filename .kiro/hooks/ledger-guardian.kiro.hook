@@ -1,0 +1,16 @@
+{
+  "enabled": true,
+  "name": "Ledger Guardian",
+  "description": "Run finance tests when finance code changes",
+  "version": "1",
+  "when": {
+    "type": "fileEdited",
+    "patterns": [
+      "src/finance/**/*.ts"
+    ]
+  },
+  "then": {
+    "type": "askAgent",
+    "prompt": "A file in src/finance changed. Run `npm test -- --run src/finance` and fix any failures. Confirm money stays in integer cents."
+  }
+}
