@@ -1,0 +1,209 @@
+import type { Stage } from '../pet';
+import { BODIES, BODY_X, BODY_Y, EXTRA_COLORS, EYE_BOXES, GRID_H, GRID_W, LAYERS, MOUTH_POS, PART_RECTS, ZEE, egg, eggPalette, paletteFor } from './sprites';
+import type { VesselId } from './sprites';
+
+export interface SpriteState {
+  stage: Stage;
+  vessel: VesselId;
+  /** Mutation layer ids such as head.horns, eyes.caffeine. */
+  layers: string[];
+  sleeping: boolean;
+  /** 0..1 over the animation clock. */
+  time: number;
+  /** Milliseconds for blink/breath phases. */
+  ms: number;
+  /** -1, 0 or 1 horizontal and vertical look offsets. */
+  lookX: number;
+  lookY: number;
+  mood: number;
+  walking: boolean;
+  /** Mirror horizontally. */
+  facingLeft: boolean;
+  reducedMotion: boolean;
+  /** 0..3, how much to glitch the body. */
+  glitch: number;
+}
+
+export function defaultSprite(): SpriteState {
+  return { stage: 'ghost', vessel: 'ember', layers: [], sleeping: false, time: 0, ms: 0, lookX: 0, lookY: 0, mood: 60, walking: false, facingLeft: false, reducedMotion: false, glitch: 0 };
+}
+
+export function isBlinking(ms: number): boolean {
+  return ms % 4200 > 4050;
+}
+
+export function breathOffset(ms: number): number {
+  return Math.sin(ms / 600) > 0.4 ? 1 : 0;
+}
+
+type Ctx = CanvasRenderingContext2D;
+
+function px(ctx: Ctx, color: string, x: number, y: number, s: number, ox: number, oy: number) {
+  ctx.fillStyle = color;
+  ctx.fillRect(ox + x * s, oy + y * s, s, s);
+}
+
+function drawRows(ctx: Ctx, rows: string[], colors: Record<string, string>, x0: number, y0: number, s: number, ox: number, oy: number, flip: boolean, w: number) {
+  rows.forEach((row, y) => {
+    for (let x = 0; x < row.length; x++) {
+      const c = colors[row[x]];
+      if (!c) continue;
+      const gx = flip ? w - 1 - (x0 + x) : x0 + x;
+      px(ctx, c, gx, y0 + y, s, ox, oy);
+    }
+  });
+}
+
+/** Paint a creature with its top-left at (ox, oy) in canvas pixels. Every pixel is a filled square. */
+export function drawPet(ctx: Ctx, st: SpriteState, s: number, ox: number, oy: number): void {
+  const flip = st.facingLeft;
+  const bob = st.reducedMotion || st.sleeping ? 0 : breathOffset(st.ms);
+  const step = st.walking && !st.reducedMotion ? Math.floor(st.ms / 220) % 2 : 0;
+  const y0 = oy + (bob + step) * s;
+  const pal = paletteFor(st.vessel, st.stage);
+  const colors: Record<string, string> = { ...EXTRA_COLORS, o: pal.o, b: pal.b, l: pal.l, d: pal.d };
+  const gl = st.reducedMotion ? 0 : st.glitch;
+  const body = BODIES[st.stage];
+  const w = GRID_W;
+  const bodyW = body[0].length;
+
+  // Wings and tail pieces go behind the body.
+  if (st.layers.includes('back.wings')) drawRows(ctx, LAYERS['back.wings'].rows, colors, LAYERS['back.wings'].x, LAYERS['back.wings'].y, s, ox, y0, flip, w);
+
+  body.forEach((row, y) => {
+    let shift = 0;
+    if (gl > 0 && Math.floor(st.ms / 350) % 7 === y % 7 && y % 3 === 0) shift = gl > 1 ? 2 : 1;
+    for (let x = 0; x < row.length; x++) {
+      const c = colors[row[x]];
+      if (!c) continue;
+      const gx = BODY_X + x + shift + (bodyW < 16 ? 0 : 0);
+      const fx = flip ? w - 1 - gx : gx;
+      px(ctx, c, fx, BODY_Y + y, s, ox, y0);
+    }
+  });
+  if (st.stage === 'glitching' && !st.reducedMotion) {
+    // Chromatic fringe on one slice. Slow and low contrast, never a strobe.
+    ctx.fillStyle = 'rgba(64,224,208,0.35)';
+    ctx.fillRect(ox + 3 * s, y0 + (BODY_Y + 6) * s, 14 * s, s);
+  }
+  if (st.stage === 'possession') {
+    ctx.fillStyle = 'rgba(200,32,58,0.25)';
+    ctx.fillRect(ox + 4 * s, y0 + (BODY_Y + 8) * s, 2 * s, 5 * s);
+  }
+
+  drawEyes(ctx, st, s, ox, y0, flip, w);
+  drawMouth(ctx, st, s, ox, y0, flip, w);
+
+  for (const id of ['body.tentacles', 'body.treasure', 'arms.claws', 'mouth.jaws', 'head.horns', 'head.halo']) {
+    if (id === 'mouth.jaws' && st.sleeping) continue;
+    if (st.layers.includes(id)) drawRows(ctx, LAYERS[id].rows, colors, LAYERS[id].x, LAYERS[id].y, s, ox, y0, flip, w);
+  }
+  if (st.sleeping) {
+    const t = Math.floor(st.ms / 900) % 3;
+    for (let i = 0; i <= t; i++) drawRows(ctx, ZEE, { x: '#c8d8ff' }, 16 + i, 2 - i * 2, s, ox, oy, flip, w);
+  }
+}
+
+function drawEyes(ctx: Ctx, st: SpriteState, s: number, ox: number, oy: number, flip: boolean, w: number) {
+  const boxes = [EYE_BOXES.left, EYE_BOXES.right];
+  const sleepy = st.sleeping || isBlinking(st.ms);
+  const eyeColor = st.stage === 'possession' ? '#ff3050' : '#e8e8e0';
+  const pupil = st.stage === 'possession' ? '#1a0004' : '#10080c';
+  const p = (x: number, y: number, c: string) => px(ctx, c, flip ? w - 1 - x : x, y, s, ox, oy);
+  const caffeine = st.layers.includes('eyes.caffeine');
+  const hypno = st.layers.includes('eyes.hypnotic');
+  for (const b of boxes) {
+    if (sleepy) {
+      for (let i = 0; i < 3; i++) p(b.x + i, b.y + 1, pupil);
+      continue;
+    }
+    for (let dy = 0; dy < 3; dy++) for (let dx = 0; dx < 3; dx++) p(b.x + dx, b.y + dy, caffeine ? '#f0e8c8' : eyeColor);
+    if (caffeine) {
+      // Bloodshot veins.
+      p(b.x, b.y, '#c8203a');
+      p(b.x + 2, b.y + 2, '#c8203a');
+    }
+    if (hypno) {
+      const phase = Math.floor(st.ms / 500) % 2;
+      p(b.x + 1, b.y + 1, phase ? '#8a58c8' : '#40e0d0');
+      p(b.x, b.y + 1, phase ? '#40e0d0' : '#8a58c8');
+      p(b.x + 2, b.y + 1, phase ? '#40e0d0' : '#8a58c8');
+      p(b.x + 1, b.y, phase ? '#40e0d0' : '#8a58c8');
+      p(b.x + 1, b.y + 2, phase ? '#40e0d0' : '#8a58c8');
+    } else {
+      const lx = flip ? -st.lookX : st.lookX;
+      p(b.x + 1 + clampi(lx), b.y + 1 + clampi(st.lookY), pupil);
+    }
+    if (st.mood < 30 || st.stage === 'possession') {
+      // Angry brow.
+      p(b.x, b.y - 1, pupil);
+      p(b.x + 1, b.y - 1, pupil);
+    }
+  }
+}
+
+const clampi = (n: number) => Math.max(-1, Math.min(1, Math.round(n)));
+
+function drawMouth(ctx: Ctx, st: SpriteState, s: number, ox: number, oy: number, flip: boolean, w: number) {
+  if (st.layers.includes('mouth.jaws') && !st.sleeping) return;
+  const p = (x: number, y: number, c: string) => px(ctx, c, flip ? w - 1 - x : x, y, s, ox, oy);
+  const c = '#10080c';
+  const { x, y } = MOUTH_POS;
+  if (st.sleeping) {
+    p(x + 1, y, c);
+    p(x + 2, y, c);
+  } else if (st.mood >= 65) {
+    p(x, y, c);
+    p(x + 3, y, c);
+    p(x + 1, y + 1, c);
+    p(x + 2, y + 1, c);
+  } else if (st.mood >= 30) {
+    for (let i = 0; i < 4; i++) p(x + i, y + 1, c);
+  } else {
+    p(x, y + 1, c);
+    p(x + 3, y + 1, c);
+    p(x + 1, y, c);
+    p(x + 2, y, c);
+  }
+  if (st.stage === 'possession') {
+    p(x + 1, y + 2, '#e8e8e0');
+    p(x + 2, y + 2, '#e8e8e0');
+  }
+}
+
+export function drawEgg(ctx: Ctx, vessel: VesselId, s: number, ox: number, oy: number, wobble = 0, cracks = 0): void {
+  const rows = egg(vessel);
+  const colors = eggPalette(vessel);
+  rows.forEach((row, y) => {
+    for (let x = 0; x < row.length; x++) {
+      const c = colors[row[x]];
+      if (!c) continue;
+      px(ctx, c, x + wobble, y, s, ox, oy);
+    }
+  });
+  const crack = [[6, 3], [5, 4], [6, 5], [7, 6], [6, 7], [5, 8], [6, 9]];
+  crack.slice(0, Math.min(crack.length, cracks)).forEach(([x, y]) => px(ctx, '#10080c', x + wobble, y, s, ox, oy));
+}
+
+/** Which mutation layer is under a point, in canvas pixels. Returns null for the plain body. Pure, so testable. */
+export function hitTest(st: SpriteState, s: number, ox: number, oy: number, cx: number, cy: number): string | null {
+  const gx0 = Math.floor((cx - ox) / s);
+  const gy = Math.floor((cy - oy) / s);
+  const gx = st.facingLeft ? GRID_W - 1 - gx0 : gx0;
+  const order = ['head.halo', 'head.horns', 'eyes.hypnotic', 'eyes.caffeine', 'mouth.jaws', 'arms.claws', 'body.tentacles', 'body.treasure', 'back.wings'];
+  for (const id of order) {
+    if (!st.layers.includes(id)) continue;
+    const r = PART_RECTS[id];
+    if (gx >= r.x && gx < r.x + r.w && gy >= r.y && gy < r.y + r.h) return id;
+  }
+  return null;
+}
+
+/** Whether a point is on the creature at all (bounding box of the body grid). */
+export function onBody(s: number, ox: number, oy: number, cx: number, cy: number): boolean {
+  const gx = (cx - ox) / s;
+  const gy = (cy - oy) / s;
+  return gx >= BODY_X && gx <= BODY_X + 16 && gy >= BODY_Y && gy <= BODY_Y + 16;
+}
+
+export const SPRITE_PX = { w: GRID_W, h: GRID_H };
