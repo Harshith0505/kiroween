@@ -11,7 +11,7 @@ npm install
 npm run dev        # start the dev server
 npm run typecheck  # tsc --noEmit
 npm test -- --run  # vitest + fast-check
-npm run build      # production build into dist/
+npm run build      # production build into dist/ (VITE_BASE sets the base path)
 ```
 
 Requires Node 20 or newer.
@@ -32,6 +32,48 @@ Settings include mute, reduced motion, horror intensity (0 turns scares and even
 ## Privacy
 
 Transactions stay in your browser's localStorage. Settings can export your data and fully delete or reset it. Browser speech recognition may send audio to your browser vendor's speech service. The optional camera gesture serves the MediaPipe WASM runtime from this app (copied from node_modules by `scripts/copy-mediapipe.mjs`) and downloads only the hand model from a public host on first use, after consent. Without it, the ritual falls back to a hold button.
+
+## How Kiro built this
+
+- **Steering** (`.kiro/steering/`): financial integrity (integer cents, no advice), accessibility and privacy, testing standards, game design and architecture rules shaped every change.
+- **Specs** (`.kiro/specs/`): requirements, design and tasks per area, with `CHECKLIST.md` tracking progress.
+- **Hooks** (`.kiro/hooks/`): ledger-guardian runs finance tests on edits, monster-inspector, secret-exorcist and grimoire-keeper guard other areas.
+- **Property tests** (fast-check): mutation determinism, parallel scenarios never mutate input, the pet is never dead, refund matching is order independent, storage migration keeps data.
+
+## Demo dataset
+
+`src/finance/demoData.ts` builds three months of fictional transactions. All merchants are invented (Cafe Cobweb, Streamly, Greenleaf Grocers and so on). It is deterministic, with no randomness and no clock. A growing coffee habit, subscriptions, late night orders and delivery spending trigger the mutations. Choose "demo" in the Summoning Ritual to use it.
+
+![Ritual](docs/screenshots/ritual.png)
+![Console](docs/screenshots/console.png)
+![Grimoire](docs/screenshots/grimoire.png)
+![Parallel Universe](docs/screenshots/parallel.png)
+![Settings](docs/screenshots/settings.png)
+
+## Privacy model
+
+- Transactions are stored only in browser localStorage. There is no backend, account or upload.
+- Export and delete are in Settings.
+- Optional camera and microphone features ask for consent. Browser speech recognition may reach your browser vendor. The MediaPipe hand model is the only third-party download, after a consent click.
+- Voice output uses the browser by default. See Optional AWS for opt-in alternatives that never receive raw data.
+
+## Deploy
+
+Static site: `npm run build`, then publish `dist/`. Amplify (`amplify.yml`) and an S3 + CloudFront CloudFormation template (`deploy/aws/template.yaml`) are provided. Set `VITE_BASE` for sub-path hosting. Details and the CSP are in [deploy/README.md](deploy/README.md).
+
+## Optional AWS
+
+Amazon Polly voice and Bedrock flavor text are documented in [docs/aws-optional.md](docs/aws-optional.md). They are off by default, need no SDK in this repo, and may only receive generated text or aggregate percentages, never raw financial data.
+
+## Frankenstein category mapping
+
+| Criterion | How Debt Goblin answers it |
+| --- | --- |
+| Stitched from unlike parts | A finance engine, a Tamagotchi simulation, procedural mutations, a retro canvas renderer, speech and camera rituals |
+| Kiro usage | Steering, specs, hooks and property tests drive the build |
+| Creativity | Your spending literally grows horns, wings and tentacles |
+| Polish | Accessibility settings, reduced motion, dismissible horror, offline and local first |
+| Responsible | No advice, roasts behavior not people, data never leaves the device |
 
 ## Using with Kiro
 

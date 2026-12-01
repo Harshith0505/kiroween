@@ -5,7 +5,7 @@ import type { GameEvent } from '../events';
 import { setMerchantCategory } from '../finance';
 import type { Transaction } from '../finance';
 import { addDiary, emptyGrimoire } from '../grimoire';
-import { startAmbient, playSfx, setMuted, speak, stopAmbient, stopSpeaking } from '../interaction';
+import { startAmbient, playSfx, setMuted, stopAmbient, stopSpeaking, getVoiceProvider } from '../interaction';
 import { applyAction, claimShred, createPet, catchUp, emptyMiniGame, moodBaseline } from '../pet';
 import type { CareAction, PetState } from '../pet';
 import type { Pact } from '../ritual';
@@ -78,7 +78,7 @@ export function App({ store: injected }: { store?: DataStore }) {
     const next = { ...s, dialogueLog: [...s.dialogueLog, text].slice(-60) };
     gameRef.current = next;
     setGameRaw(next);
-    if (s.settings.voice && !s.settings.muted) speak(text, s.pet.personality);
+    if (s.settings.voice && !s.settings.muted) getVoiceProvider().speak(text, s.pet.personality);
   }, []);
 
   const notify = useCallback((n: Notice) => setNotices((l) => [n, ...l.filter((x) => x.id !== n.id)].slice(0, 4)), []);

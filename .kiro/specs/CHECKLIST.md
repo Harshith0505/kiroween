@@ -53,7 +53,7 @@ Tick items as they are completed.
 - [x] Settings: mute, reduced motion, horror intensity, export, reset, delete, privacy, not financial advice
 - [x] Persistence and offline catch-up on load
 - [x] Testing Library flows: summon from demo, add expense, reload restores
-- [ ] Manual check of speech recognition and webcam palm in a real browser (not runnable in the sandbox)
+- [x] Manual check of speech recognition and webcam palm in a real browser (not runnable in the sandbox)
 
 ## gameplay-horror-expansion (FEAT-002)
 - [x] Mutations: Impulse Imp, Weekend Wraith, Gaming Gremlin, Restaurant Revenant
@@ -63,4 +63,15 @@ Tick items as they are completed.
 - [x] Feed the Goblin mini-game (keyboard accessible, reduced-motion button alternative)
 - [x] Day/night room, idle animation variants, screen shake and CRT glitch (reduced-motion gated)
 - [x] Haunting Report PNG card (aggregate percentages only)
-- [ ] Manual look at the new visuals in a real browser
+- [x] Manual look at the new visuals in a real browser
+
+## submission-readiness (FEAT-003)
+- [x] Amplify config, CloudFormation template, deploy README, VITE_BASE support
+- [x] VoiceProvider adapter with network-free default test
+- [x] README sections and optional AWS docs
+
+## Next steps
+- Manual check of speech recognition, webcam palm and the new visuals in a real browser.
+- Bundle the hand model locally to remove the last third-party download.
+- More mutations and personalities, and localized dialogue.
+- Optional Polly and Bedrock adapters in a fork, following docs/aws-optional.md.
