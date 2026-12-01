@@ -171,6 +171,7 @@ function Gesture({ onResult }: { onResult: (r: 'done' | 'skipped') => void }) {
   const open = useRef(false);
   const holding = useRef(false);
   const prog = useRef(0);
+  const unmounted = useRef(false);
 
   useEffect(() => {
     let last = performance.now();
@@ -186,6 +187,7 @@ function Gesture({ onResult }: { onResult: (r: 'done' | 'skipped') => void }) {
       }
     }, 100);
     return () => {
+      unmounted.current = true;
       clearInterval(t);
       session.current?.stop();
     };
@@ -195,7 +197,12 @@ function Gesture({ onResult }: { onResult: (r: 'done' | 'skipped') => void }) {
   const startCamera = async () => {
     setStatus('Loading the hand tracker...');
     try {
-      session.current = await startPalmWatch(video.current as HTMLVideoElement, (o) => (open.current = o));
+      const started = await startPalmWatch(video.current as HTMLVideoElement, (o) => (open.current = o));
+      if (unmounted.current) {
+        started.stop();
+        return;
+      }
+      session.current = started;
       setCamera(true);
       setStatus('Show an open palm to the camera and hold it still.');
     } catch {

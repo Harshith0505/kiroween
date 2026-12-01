@@ -268,14 +268,14 @@ export function GrimoireView({ state, d, today }: ViewProps) {
           ) : (
             <ul className="list">
               {state.pacts.map((p, i) => {
-                const pr = pactProgress(p, state.transactions);
+                const pr = pactProgress(p, state.transactions, state.config);
                 return (
                   <li key={i}>
                     {p.label} (sworn {p.sworn}): {pr.purchasesSince} matching purchases, {formatMoney(-pr.spentSinceCents)} since. {p.description}
                   </li>
                 );
               })}
-              <li>Pacts kept so far: {pactsKept(state.pacts, state.transactions, today)}</li>
+              <li>Pacts kept so far: {pactsKept(state.pacts, state.transactions, today, state.config)}</li>
             </ul>
           ))}
         {tab === 'Artifacts' && (

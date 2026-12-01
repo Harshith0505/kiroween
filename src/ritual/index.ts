@@ -1,4 +1,5 @@
-import type { Transaction } from '../finance';
+import { isEssential, isLateNight } from '../finance';
+import type { CategoryConfig, Transaction } from '../finance';
 import type { Mutation } from '../mutation';
 import type { PetState } from '../pet';
 import { clamp } from '../util';
@@ -99,8 +100,18 @@ const PACT_CATEGORY: Record<string, string> = {
 };
 
 /** Observe how a pact is going from real transactions. Never writes. */
-export function pactProgress(pact: Pact, txs: readonly Transaction[]): PactProgress {
+export function pactProgress(pact: Pact, txs: readonly Transaction[], config: CategoryConfig): PactProgress {
   const cat = PACT_CATEGORY[pact.mutationId];
-  const rows = txs.filter((t) => t.date >= pact.sworn && t.amountCents < 0 && (cat ? t.category === cat : true) && t.category !== 'transfer');
+  const lateNight = pact.mutationId === 'nocturnal-wings';
+  // Essentials are never counted against the user, whatever the pact.
+  const rows = txs.filter(
+    (t) =>
+      t.date >= pact.sworn &&
+      t.amountCents < 0 &&
+      t.category !== 'transfer' &&
+      !isEssential(t.category, config) &&
+      (cat ? t.category === cat : true) &&
+      (lateNight ? isLateNight(t) : true),
+  );
   return { spentSinceCents: rows.reduce((s, t) => s - t.amountCents, 0), purchasesSince: rows.length };
 }

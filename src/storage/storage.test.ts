@@ -22,3 +22,23 @@ describe('storage', () => {
     expect(createStore(kv).load()).toEqual(emptyData());
   });
 });
+
+describe('storage hardening', () => {
+  it('keeps a backup of unreadable data before it can be overwritten', () => {
+    const kv = memoryKv();
+    kv.setItem('k', '{not json');
+    const store = createStore(kv, 'k');
+    expect(store.load().transactions).toEqual([]);
+    store.save(emptyData());
+    expect(kv.getItem('k:corrupt')).toBe('{not json');
+    store.reset();
+    expect(kv.getItem('k:corrupt')).toBeNull();
+  });
+
+  it('drops malformed transactions on import', () => {
+    const store = createStore(memoryKv());
+    const good = { id: 'a#1', date: '2025-03-01', description: 'x', amountCents: -500, category: 'coffee' };
+    const json = JSON.stringify({ transactions: [good, { id: 'b' }, { ...good, amountCents: 1.5 }, null] });
+    expect(store.importJson(json).transactions).toEqual([good]);
+  });
+});

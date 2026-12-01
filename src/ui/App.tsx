@@ -51,6 +51,7 @@ export function App({ store: injected }: { store?: DataStore }) {
   const [notices, setNotices] = useState<Notice[]>([]);
   const [dismissed, setDismissed] = useState(false);
   const [showReport, setShowReport] = useState(true);
+  const [saveFailed, setSaveFailed] = useState(false);
   const pokes = useRef<number[]>([]);
   const counter = useRef(0);
   const booted = useRef(false);
@@ -127,7 +128,13 @@ export function App({ store: injected }: { store?: DataStore }) {
 
   // Persist. A deleted game is never written back until onboarding finishes.
   useEffect(() => {
-    if (game.onboarded) store.save(toAppData(game, Date.now()));
+    if (!game.onboarded) return;
+    try {
+      store.save(toAppData(game, Date.now()));
+      setSaveFailed(false);
+    } catch {
+      setSaveFailed(true);
+    }
   }, [game, store]);
 
   useEffect(() => {
@@ -325,6 +332,11 @@ export function App({ store: injected }: { store?: DataStore }) {
         <h1 className="logo">DEBT GOBLIN</h1>
         <p className="tagline">Your spending habits have come back to haunt you.</p>
       </header>
+      {saveFailed && (
+        <div className="notices" role="alert">
+          <div className="notice fake">Your data could not be saved. Browser storage is full or blocked. Export your data now so nothing is lost.</div>
+        </div>
+      )}
       {notices.length > 0 && (
         <div className="notices" role="region" aria-label="Notices">
           {notices.map((n) => (

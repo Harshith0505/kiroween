@@ -81,8 +81,8 @@ export function derive(s: GameState, today: string): Derived {
   return { asOf, ctx, mutations: detectMutations(ctx) };
 }
 
-export function pactsKept(pacts: Pact[], txs: Transaction[], asOf: string): number {
-  return pacts.filter((p) => dayNumber(asOf) - dayNumber(p.sworn) >= 3 && pactProgress(p, txs).purchasesSince === 0).length;
+export function pactsKept(pacts: Pact[], txs: Transaction[], asOf: string, config: CategoryConfig): number {
+  return pacts.filter((p) => dayNumber(asOf) - dayNumber(p.sworn) >= 3 && pactProgress(p, txs, config).purchasesSince === 0).length;
 }
 
 function underBudgetPeriods(s: GameState, current: string): number {
@@ -121,7 +121,7 @@ export function recompute(s: GameState, today: string, now: number): Recomputed 
       hasCategoryBudgets: Object.keys(s.budget.perCategory ?? {}).length > 0,
       overBudgetCategories: d.ctx.health.overBudgetCategories.length,
       ritualsCompleted: s.ritualsCompleted,
-      pactsKept: pactsKept(s.pacts, s.transactions, today),
+      pactsKept: pactsKept(s.pacts, s.transactions, today, s.config),
       underBudgetPeriods: underBudgetPeriods(s, d.asOf),
     },
     today,

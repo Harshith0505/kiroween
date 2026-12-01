@@ -35,6 +35,20 @@ export function emptyData(): AppData {
   return { version: STORAGE_VERSION, transactions: [], categoryConfig: null, budget: null, period: null, lastSeen: null, extras: {} };
 }
 
+function isTransaction(t: unknown): t is Transaction {
+  if (!t || typeof t !== 'object') return false;
+  const x = t as Record<string, unknown>;
+  return (
+    typeof x.id === 'string' &&
+    typeof x.date === 'string' &&
+    /^\d{4}-\d{2}-\d{2}$/.test(x.date) &&
+    typeof x.description === 'string' &&
+    typeof x.amountCents === 'number' &&
+    Number.isInteger(x.amountCents) &&
+    typeof x.category === 'string'
+  );
+}
+
 /** Upgrade older shapes and fill gaps. Unknown or corrupt input yields empty data. */
 export function migrate(raw: unknown): AppData {
   if (!raw || typeof raw !== 'object') return emptyData();
@@ -42,7 +56,7 @@ export function migrate(raw: unknown): AppData {
   const base = emptyData();
   return {
     version: STORAGE_VERSION,
-    transactions: Array.isArray(r.transactions) ? r.transactions : base.transactions,
+    transactions: Array.isArray(r.transactions) ? r.transactions.filter(isTransaction) : base.transactions,
     categoryConfig: r.categoryConfig ?? null,
     budget: r.budget ?? null,
     period: r.period ?? null,
@@ -52,11 +66,21 @@ export function migrate(raw: unknown): AppData {
 }
 
 export function createStore(kv: KeyValueStore, key: string = KEY): DataStore {
+  /** Keep the unreadable raw string under a separate key so a later save cannot destroy it. */
+  const backupCorrupt = () => {
+    try {
+      const raw = kv.getItem(key);
+      if (raw !== null && kv.getItem(`${key}:corrupt`) === null) kv.setItem(`${key}:corrupt`, raw);
+    } catch {
+      /* storage unavailable, nothing more to do */
+    }
+  };
   const load = (): AppData => {
     try {
       const s = kv.getItem(key);
       return s ? migrate(JSON.parse(s)) : emptyData();
     } catch {
+      backupCorrupt();
       return emptyData();
     }
   };
@@ -69,7 +93,10 @@ export function createStore(kv: KeyValueStore, key: string = KEY): DataStore {
       kv.setItem(key, JSON.stringify(data));
       return data;
     },
-    reset: () => kv.removeItem(key),
+    reset: () => {
+      kv.removeItem(key);
+      kv.removeItem(`${key}:corrupt`);
+    },
   };
 }
 

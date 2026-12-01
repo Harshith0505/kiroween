@@ -42,7 +42,7 @@ describe('ritual', () => {
     expect(out.pet.trust).toBeGreaterThan(pet.trust);
     expect(out.pet.calmUntil).toBeGreaterThan(1000);
     expect(JSON.stringify(txs)).toBe(before);
-    pactProgress(out.pact, txs);
+    pactProgress(out.pact, txs, defaultCategoryConfig());
     expect(JSON.stringify(txs)).toBe(before);
   });
 
@@ -65,7 +65,17 @@ describe('ritual', () => {
 
   it('pact progress counts real spend since the oath', () => {
     const p = { mutationId: 'caffeine-eyes', actionId: 'brew-at-home', label: '', description: '', sworn: '2025-03-20' };
-    const prog = pactProgress(p, txs);
+    const prog = pactProgress(p, txs, defaultCategoryConfig());
     expect(prog.spentSinceCents).toBeGreaterThanOrEqual(0);
+  });
+
+  it('pact progress never counts essentials and honors the late-night rule', () => {
+    const cfg = defaultCategoryConfig();
+    const essential = cfg.categories.find((c) => c.essential)!.id;
+    const mk = (id: string, category: string, time?: string) => ({ id, date: '2025-03-21', time, description: id, amountCents: -1000, category });
+    const rows = [mk('a', essential, '23:30'), mk('b', 'shopping', '12:00'), mk('c', 'shopping', '23:30')];
+    const base = { actionId: 'x', label: '', description: '', sworn: '2025-03-20' };
+    expect(pactProgress({ ...base, mutationId: 'hypnotic-eyes' }, rows, cfg).purchasesSince).toBe(2);
+    expect(pactProgress({ ...base, mutationId: 'nocturnal-wings' }, rows, cfg).purchasesSince).toBe(1);
   });
 });
