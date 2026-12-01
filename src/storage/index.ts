@@ -27,6 +27,8 @@ export interface DataStore {
   save(data: AppData): void;
   exportJson(): string;
   importJson(json: string): AppData;
+  /** Rows dropped as invalid by the most recent load(); the raw blob is kept under a `:corrupt` key. */
+  skippedRows(): number;
   /** Delete every byte this app stored. */
   reset(): void;
 }
@@ -75,17 +77,29 @@ export function createStore(kv: KeyValueStore, key: string = KEY): DataStore {
       /* storage unavailable, nothing more to do */
     }
   };
+  let skipped = 0;
   const load = (): AppData => {
     try {
       const s = kv.getItem(key);
-      return s ? migrate(JSON.parse(s)) : emptyData();
+      if (!s) {
+        skipped = 0;
+        return emptyData();
+      }
+      const parsed: unknown = JSON.parse(s);
+      const data = migrate(parsed);
+      const rawRows = (parsed as { transactions?: unknown } | null)?.transactions;
+      skipped = Array.isArray(rawRows) ? rawRows.length - data.transactions.length : 0;
+      if (skipped > 0) backupCorrupt();
+      return data;
     } catch {
+      skipped = 0;
       backupCorrupt();
       return emptyData();
     }
   };
   return {
     load,
+    skippedRows: () => skipped,
     save: (data) => kv.setItem(key, JSON.stringify({ ...data, version: STORAGE_VERSION })),
     exportJson: () => JSON.stringify(load(), null, 2),
     importJson(json) {

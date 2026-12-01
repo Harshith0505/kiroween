@@ -43,6 +43,7 @@ interface Notice {
 export function App({ store: injected }: { store?: DataStore }) {
   const store = useMemo(() => injected ?? browserStore(), [injected]);
   const [game, setGameRaw] = useState<GameState>(() => fromAppData(store.load(), Date.now()));
+  const [skippedRows] = useState(() => store.skippedRows());
   const gameRef = useRef(game);
   const [view, setView] = useState<View>('status');
   const [selected, setSelected] = useState<string | null>(null);
@@ -332,6 +333,11 @@ export function App({ store: injected }: { store?: DataStore }) {
         <h1 className="logo">DEBT GOBLIN</h1>
         <p className="tagline">Your spending habits have come back to haunt you.</p>
       </header>
+      {skippedRows > 0 && (
+        <div className="notices" role="alert">
+          <div className="notice fake">{skippedRows} saved transaction{skippedRows === 1 ? ' was' : 's were'} unreadable and skipped. The original data is kept in a backup key in browser storage until you reset.</div>
+        </div>
+      )}
       {saveFailed && (
         <div className="notices" role="alert">
           <div className="notice fake">Your data could not be saved. Browser storage is full or blocked. Export your data now so nothing is lost.</div>

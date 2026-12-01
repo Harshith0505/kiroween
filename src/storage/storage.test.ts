@@ -41,4 +41,22 @@ describe('storage hardening', () => {
     const json = JSON.stringify({ transactions: [good, { id: 'b' }, { ...good, amountCents: 1.5 }, null] });
     expect(store.importJson(json).transactions).toEqual([good]);
   });
+
+  it('backs up and reports rows dropped as invalid', () => {
+    const kv = memoryKv();
+    const good = { id: 'a#1', date: '2025-03-01', description: 'x', amountCents: -500, category: 'coffee' };
+    const raw = JSON.stringify({ transactions: [good, { id: 'bad' }, null] });
+    kv.setItem('k', raw);
+    const store = createStore(kv, 'k');
+    expect(store.load().transactions).toEqual([good]);
+    expect(store.skippedRows()).toBe(2);
+    store.save(emptyData());
+    expect(kv.getItem('k:corrupt')).toBe(raw);
+  });
+
+  it('reports zero skipped rows for clean data', () => {
+    const store = createStore(memoryKv());
+    store.load();
+    expect(store.skippedRows()).toBe(0);
+  });
 });
