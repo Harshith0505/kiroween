@@ -1,28 +1,53 @@
 import type { Cents } from './types';
 
-/** Parse a money string into integer cents without floating point. Returns null if invalid. */
+const CURRENCY = /^(?:[$€£¥₹]|(?:USD|EUR|GBP|CAD|AUD|JPY|INR)\b)\s*/i;
+const CURRENCY_END = /\s*(?:[$€£¥₹]|\b(?:USD|EUR|GBP|CAD|AUD|JPY|INR))$/i;
+
+/**
+ * Parse a money string into integer cents without floating point. Returns null if invalid.
+ *
+ * Supported: optional sign (leading or trailing "-", leading "+"), parentheses for negatives,
+ * a currency symbol or ISO code at either end, CR/DR/DEBIT/CREDIT suffix, grouping with comma,
+ * dot, space or apostrophe, and a comma or dot decimal separator with at most 2 decimals.
+ * Anything else (letters inside the number such as "1O0.00", stray symbols) is rejected rather
+ * than silently stripped, so a typo can never become a different amount.
+ */
 export function parseAmountToCents(input: string): Cents | null {
   let s = input.trim();
   if (!s) return null;
   let negative = false;
   if (/^\(.*\)$/.test(s)) {
     negative = true;
-    s = s.slice(1, -1);
+    s = s.slice(1, -1).trim();
   }
   if (/\b(DR|DEBIT)\s*$/i.test(s)) negative = true;
-  s = s.replace(/\b(CR|DR|DEBIT|CREDIT)\s*$/i, '').trim();
+  s = s.replace(/\s*\b(CR|DR|DEBIT|CREDIT)\s*$/i, '').trim();
+  let currency = false;
+  const stripCurrency = () => {
+    const t = s.replace(CURRENCY, '').replace(CURRENCY_END, '').trim();
+    if (t !== s) {
+      if (currency) return false;
+      currency = true;
+      s = t;
+    }
+    return true;
+  };
+  if (!stripCurrency()) return null;
   if (s.endsWith('-')) {
     negative = true;
-    s = s.slice(0, -1);
+    s = s.slice(0, -1).trim();
   }
   if (s.startsWith('-')) {
     negative = true;
-    s = s.slice(1);
+    s = s.slice(1).trim();
   } else if (s.startsWith('+')) {
-    s = s.slice(1);
+    s = s.slice(1).trim();
   }
-  s = s.replace(/[^\d.,\s']/g, '').replace(/[\s']/g, '');
-  if (!/^[\d.,]*\d[\d.,]*$/.test(s)) return null;
+  if (!stripCurrency()) return null;
+  // Grouping spaces and apostrophes are only valid between digits.
+  if (!/^\d(?:[\d.,]|[ '](?=\d))*$/.test(s) && !/^[.,]\d+$/.test(s)) return null;
+  if (/[.,]{2}/.test(s)) return null;
+  s = s.replace(/[\s']/g, '');
   const sep = Math.max(s.lastIndexOf('.'), s.lastIndexOf(','));
   let intPart = s;
   let frac = '';

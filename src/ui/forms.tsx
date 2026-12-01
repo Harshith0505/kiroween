@@ -85,18 +85,23 @@ export function DataImporter({ existing, config, onImport, showDemo = true }: { 
   const [invert, setInvert] = useState(false);
   const [dayFirst, setDayFirst] = useState(false);
   const [msg, setMsg] = useState('');
+  const [problems, setProblems] = useState<string[]>([]);
 
   const run = (raw: string, m?: ColumnMapping) => {
     const r = importCsv(raw, config, { mapping: m, invertSign: invert, dayFirst });
     if (r.needsMapping) {
       setHeaders(r.headers);
       setMapping(detectColumns(r.headers) ?? {});
+      setProblems([]);
       setMsg('I could not guess the columns. Choose them below.');
       return;
     }
     const merged = mergeImport(existing, r.transactions);
     setHeaders(null);
-    const note = `Imported ${merged.added} new, skipped ${merged.skipped} already known${r.skippedRows ? `, ${r.skippedRows} unreadable rows` : ''}.`;
+    const note = `Imported ${merged.added} new, skipped ${merged.skipped} already known${r.skippedRows ? `, ${r.skippedRows} rows not imported (see reasons below)` : ''}.`;
+    const shown = r.skipped.slice(0, 10).map((x) => `Row ${x.row}: ${x.reason} Fix it in the file and import again.`);
+    if (r.skipped.length > shown.length) shown.push(`...and ${r.skipped.length - shown.length} more rows with problems.`);
+    setProblems([...r.warnings, ...shown]);
     setMsg(note);
     onImport(merged.merged, note);
     setText('');
@@ -178,6 +183,13 @@ export function DataImporter({ existing, config, onImport, showDemo = true }: { 
         <p className="note" role="status">
           {msg}
         </p>
+      )}
+      {problems.length > 0 && (
+        <ul className="small import-problems" aria-label="Rows that were not imported">
+          {problems.map((p, i) => (
+            <li key={i}>{p}</li>
+          ))}
+        </ul>
       )}
       <p className="small">Your file is read in this browser only. Nothing is uploaded.</p>
     </div>

@@ -30,22 +30,44 @@ export function monthPeriod(isoDate: string): BudgetPeriod {
 const later = (a: Transaction, b: Transaction): boolean =>
   a.date !== b.date ? a.date > b.date : (a.time ?? '') !== (b.time ?? '') ? (a.time ?? '') > (b.time ?? '') : a.id > b.id;
 
-/** Which category a refund should reduce: the latest earlier spend at the same merchant. */
-function refundCategory(refund: Transaction, all: Transaction[]): string {
+/**
+ * Can `purchase` be the original of `refund`? Rules:
+ * - A purchase on an earlier date always can.
+ * - On the same date, when both have a time, the purchase must be at or before the refund time.
+ *   A refund can never match a later same-day purchase. Equal times are allowed.
+ * - On the same date, when either time is missing the order is unknown, so the pair is allowed
+ *   (a missing time is treated as the most permissive guess, not as midnight).
+ * - A purchase on a later date never matches.
+ */
+function canPrecede(purchase: Transaction, refund: Transaction): boolean {
+  if (purchase.date !== refund.date) return purchase.date < refund.date;
+  if (purchase.time && refund.time) return purchase.time <= refund.time;
+  return true;
+}
+
+/**
+ * Which category a refund should reduce: the latest eligible earlier spend at the same merchant.
+ * Among eligible purchases the latest by date, then time (untimed sorts first), then id wins, so
+ * ties and equal timestamps resolve the same way for any input order. When no purchase is
+ * eligible the refund is unmatched and reduces the 'other' category. Purchases are judged by
+ * their original amount so what-if reductions and exclusions do not move the attribution.
+ */
+export function refundCategory(refund: Transaction, all: readonly Transaction[]): string {
   const merchant = normalizeMerchant(refund.description);
   let found: Transaction | undefined;
   for (const t of all) {
-    if (t.amountCents < 0 && !isTransfer(t) && t.date <= refund.date && normalizeMerchant(t.description) === merchant) {
-      // Ties on date resolve by time, then id, so the result does not depend on input order.
-      if (!found || later(t, found)) found = t;
-    }
+    if ((t.originalAmountCents ?? t.amountCents) >= 0 || isTransfer(t) || !canPrecede(t, refund)) continue;
+    if (normalizeMerchant(t.description) !== merchant) continue;
+    if (!found || later(t, found)) found = t;
   }
   return found?.category ?? 'other';
 }
 
 /**
  * Summarize spending. Transfers and card repayments are excluded. Refunds net against spend in the
- * category of the original purchase. Per-category net spend never goes below zero.
+ * category of the original purchase (see refundCategory). Per-category net spend never goes below
+ * zero within the period. A refund in a later period than its purchase nets only against spend in
+ * its own period.
  * `all` is used to look up refund targets; only `period` rows are counted when given.
  */
 export function summarize(all: Transaction[], config: CategoryConfig, period?: BudgetPeriod): FinanceSummary {

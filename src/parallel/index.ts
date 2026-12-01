@@ -1,4 +1,4 @@
-import { dayNumber, isEssential, isTransfer, normalizeMerchant } from '../finance';
+import { dayNumber, isEssential, isTransfer, normalizeMerchant, summarize } from '../finance';
 import type { Budget, BudgetPeriod, CategoryConfig, Cents, Transaction } from '../finance';
 import { buildContext, detectMutations } from '../mutation';
 import type { Mutation } from '../mutation';
@@ -17,6 +17,8 @@ export interface Scenario {
 
 export interface WhatIfResult {
   scenario: Scenario;
+  /** Every scenario applied, in order. Overlapping scenarios combine multiplicatively. */
+  scenarios: Scenario[];
   hypothetical: true;
   label: string;
   removedCents: Cents;
@@ -57,8 +59,7 @@ function matches(t: Transaction, s: Scenario, config: CategoryConfig): boolean {
 }
 
 /**
- * Deterministic what-if. Returns a new transaction list with matching spend reduced and the
- * savings per week, month and year. The input is never modified.
+ * Deterministic what-if for one scenario. See whatIfMany.
  */
 export function whatIf(
   all: readonly Transaction[],
@@ -68,21 +69,45 @@ export function whatIf(
   period: BudgetPeriod,
   scenario: Scenario,
 ): WhatIfResult {
-  const fraction = clamp(scenario.fraction, 0, 1);
-  const s = { ...scenario, fraction };
-  let removed = 0;
+  return whatIfMany(all, config, budget, asOf, period, [scenario]);
+}
+
+/**
+ * Deterministic what-if for several scenarios at once. Returns a new transaction list and the
+ * savings per week, month and year. The input is never modified.
+ *
+ * Savings are the drop in NET discretionary spend inside the period (spend minus refunds, see
+ * summarize) between the real ledger and the hypothetical one, so removing a purchase that was
+ * fully refunded saves $0, and a partly refunded purchase saves only the unrefunded part.
+ * Overlapping scenarios on one transaction keep (1 - f1) * (1 - f2) of it and round once.
+ * Cents are aggregated first; the per-day rate is projected and rounded once at the end.
+ */
+export function whatIfMany(
+  all: readonly Transaction[],
+  config: CategoryConfig,
+  budget: Budget,
+  asOf: string,
+  period: BudgetPeriod,
+  scenarios: readonly Scenario[],
+): WhatIfResult {
+  const applied = scenarios.map((sc) => ({ ...sc, fraction: clamp(sc.fraction, 0, 1) }));
   const hypo = all.map((t) => {
-    if (!matches(t, s, config)) return { ...t };
-    const cut = Math.round(-t.amountCents * fraction);
-    if (cut > 0 && t.date >= period.start && t.date <= period.end) removed += cut;
-    return { ...t, amountCents: t.amountCents + cut };
+    let keep = 1;
+    for (const sc of applied) if (matches(t, sc, config)) keep *= 1 - sc.fraction;
+    if (keep === 1) return { ...t };
+    const cut = Math.round(-t.amountCents * (1 - keep));
+    return { ...t, amountCents: t.amountCents + cut, originalAmountCents: t.originalAmountCents ?? t.amountCents };
   });
+  const before = summarize(all as Transaction[], config, period).discretionaryCents;
+  const after = summarize(hypo, config, period).discretionaryCents;
+  const removed = Math.max(0, before - after);
   // Rate from the period itself, so the numbers match what the user sees.
   const days = Math.max(1, dayNumber(asOf < period.end ? asOf : period.end) - dayNumber(period.start) + 1);
   const perDay = removed / days;
   const ctx = buildContext(hypo, config, budget, asOf, period);
   return {
-    scenario: s,
+    scenario: applied[0] ?? { id: 'none', label: 'No change', category: null, fraction: 0 },
+    scenarios: applied,
     hypothetical: true,
     label: HYPOTHETICAL_LABEL,
     removedCents: removed,

@@ -11,6 +11,11 @@ export interface Transaction {
   amountCents: Cents;
   /** Category id, see CategoryDef */
   category: string;
+  /**
+   * Only set on hypothetical copies made by the Parallel Universe. The amount before the what-if
+   * change, so a refund still finds the purchase it belongs to after that purchase is reduced.
+   */
+  originalAmountCents?: Cents;
 }
 
 export interface CategoryDef {

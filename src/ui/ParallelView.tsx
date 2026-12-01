@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { defaultScenarios, HYPOTHETICAL_LABEL, whatIf } from '../parallel';
+import { defaultScenarios, HYPOTHETICAL_LABEL, whatIfMany } from '../parallel';
 import { buildContext, detectMutations } from '../mutation';
 import { stageFor } from '../pet';
 import { formatMoney } from '../util';
@@ -11,20 +11,11 @@ export function ParallelView({ state, d }: ViewProps) {
   const scenarios = useMemo(() => defaultScenarios(state.transactions, state.config, d.ctx.recurring), [state.transactions, state.config, d.ctx.recurring]);
   const [fractions, setFractions] = useState<Record<string, number>>({});
   const result = useMemo(() => {
-    let txs = state.transactions;
-    let weekly = 0;
-    let monthly = 0;
-    let annual = 0;
-    for (const sc of scenarios) {
-      const f = fractions[sc.id] ?? 0;
-      if (f <= 0) continue;
-      const r = whatIf(txs, state.config, state.budget, d.asOf, d.ctx.period, { ...sc, fraction: f });
-      txs = r.transactions;
-      weekly += r.weeklyCents;
-      monthly += r.monthlyCents;
-      annual += r.annualCents;
-    }
-    const ctx = buildContext(txs, state.config, state.budget, d.asOf, d.ctx.period);
+    const active = scenarios.map((sc) => ({ ...sc, fraction: fractions[sc.id] ?? 0 })).filter((sc) => sc.fraction > 0);
+    // One combined what-if: overlapping sliders multiply and cents are summed before projecting.
+    const r = whatIfMany(state.transactions, state.config, state.budget, d.asOf, d.ctx.period, active);
+    const { weeklyCents: weekly, monthlyCents: monthly, annualCents: annual } = r;
+    const ctx = buildContext(r.transactions, state.config, state.budget, d.asOf, d.ctx.period);
     return { ctx, weekly, monthly, annual, mutations: detectMutations(ctx) };
   }, [fractions, scenarios, state.transactions, state.config, state.budget, d.asOf, d.ctx.period]);
 
