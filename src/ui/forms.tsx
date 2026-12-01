@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { demoTransactions, detectColumns, importCsv, mergeImport } from '../finance';
 import type { CategoryConfig, ColumnMapping, Transaction } from '../finance';
 import { formatMoney } from '../util';
-import { buildManual } from './state';
+import { buildManual, DEFAULT_BUDGET } from './state';
 import type { GameState } from './state';
 
 export function AddExpenseForm({ state, defaultDate, onAdd, submitLabel = 'Feed it this transaction' }: { state: GameState; defaultDate: string; onAdd: (tx: Transaction) => void; submitLabel?: string }) {
@@ -191,6 +191,7 @@ export function BudgetEditor({ state, onChange }: { state: GameState; onChange: 
     const n = Number(v);
     return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) : undefined;
   };
+  const [monthly, setMonthly] = useState(dollars(state.budget.monthlyCents));
   const cats = state.config.categories.filter((c) => !c.essential && !['income', 'transfer', 'refund'].includes(c.id));
   return (
     <div className="form">
@@ -199,13 +200,17 @@ export function BudgetEditor({ state, onChange }: { state: GameState; onChange: 
         <input
           type="number"
           min={1}
-          value={dollars(state.budget.monthlyCents)}
+          placeholder={dollars(DEFAULT_BUDGET.monthlyCents)}
+          value={monthly}
           onChange={(e) => {
+            setMonthly(e.target.value);
+            if (e.target.value.trim() === '') return onChange({ ...state.budget, monthlyCents: DEFAULT_BUDGET.monthlyCents });
             const c = toCents(e.target.value);
             if (c !== undefined && c > 0) onChange({ ...state.budget, monthlyCents: c });
           }}
         />
       </label>
+      <p className="small">Leave it empty to use the default of ${dollars(DEFAULT_BUDGET.monthlyCents)}.</p>
       <p className="small">Rent, groceries, utilities and other essentials are never counted against this budget.</p>
       <h4>Category limits (optional)</h4>
       {cats.map((c) => (

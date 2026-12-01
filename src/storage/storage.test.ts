@@ -30,9 +30,23 @@ describe('storage hardening', () => {
     const store = createStore(kv, 'k');
     expect(store.load().transactions).toEqual([]);
     store.save(emptyData());
-    expect(kv.getItem('k:corrupt')).toBe('{not json');
+    expect(kv.getItem('k:corrupt.1')).toBe('{not json');
     store.reset();
-    expect(kv.getItem('k:corrupt')).toBeNull();
+    expect(kv.getItem('k:corrupt.1')).toBeNull();
+  });
+
+  it('rotates backup slots, keeps the newest three and skips duplicates', () => {
+    const kv = memoryKv();
+    const store = createStore(kv, 'k');
+    for (const raw of ['{a', '{b', '{b', '{c', '{d']) {
+      kv.setItem('k', raw);
+      store.load();
+    }
+    expect(kv.getItem('k:corrupt.1')).toBe('{d');
+    expect(kv.getItem('k:corrupt.2')).toBe('{c');
+    expect(kv.getItem('k:corrupt.3')).toBe('{b');
+    store.reset();
+    for (const i of [1, 2, 3]) expect(kv.getItem(`k:corrupt.${i}`)).toBeNull();
   });
 
   it('drops malformed transactions on import', () => {
@@ -51,7 +65,7 @@ describe('storage hardening', () => {
     expect(store.load().transactions).toEqual([good]);
     expect(store.skippedRows()).toBe(2);
     store.save(emptyData());
-    expect(kv.getItem('k:corrupt')).toBe(raw);
+    expect(kv.getItem('k:corrupt.1')).toBe(raw);
   });
 
   it('reports zero skipped rows for clean data', () => {

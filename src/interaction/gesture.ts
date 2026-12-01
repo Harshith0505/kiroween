@@ -29,8 +29,10 @@ export interface GestureSession {
   stop(): void;
 }
 
-const WASM = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3/wasm';
-const MODEL = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
+/** MediaPipe WASM is self-hosted. scripts/copy-mediapipe.mjs copies it from node_modules into public/mediapipe. */
+export const WASM_PATH = `${import.meta.env.BASE_URL}mediapipe`;
+/** The hand model (7.8 MB) is the only remote asset. It is fetched only after an explicit click and consent. */
+export const MODEL_URL = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
 
 export function canUseCamera(): boolean {
   return typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia;
@@ -38,8 +40,8 @@ export function canUseCamera(): boolean {
 
 /**
  * Start webcam open-palm detection. Called only from a user click. MediaPipe is loaded lazily with a
- * dynamic import. Frames are analyzed in memory and never recorded, stored or uploaded. The
- * MediaPipe runtime and model are fetched from public CDNs the first time, which the UI discloses.
+ * dynamic import. Frames are analyzed in memory and never recorded, stored or uploaded. The WASM
+ * runtime is served from this app. Only the hand model is fetched from a public host, which the UI discloses.
  */
 export async function startPalmWatch(video: HTMLVideoElement, onOpen: (open: boolean) => void): Promise<GestureSession> {
   const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
@@ -51,8 +53,8 @@ export async function startPalmWatch(video: HTMLVideoElement, onOpen: (open: boo
   };
   try {
     const vision = await import('@mediapipe/tasks-vision');
-    const fileset = await vision.FilesetResolver.forVisionTasks(WASM);
-    const landmarker = await vision.HandLandmarker.createFromOptions(fileset, { baseOptions: { modelAssetPath: MODEL }, runningMode: 'VIDEO', numHands: 1 });
+    const fileset = await vision.FilesetResolver.forVisionTasks(WASM_PATH);
+    const landmarker = await vision.HandLandmarker.createFromOptions(fileset, { baseOptions: { modelAssetPath: MODEL_URL }, runningMode: 'VIDEO', numHands: 1 });
     video.srcObject = stream;
     await video.play();
     const tick = () => {

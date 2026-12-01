@@ -31,14 +31,14 @@ Settings include mute, reduced motion, horror intensity (0 turns scares and even
 
 ## Privacy
 
-Transactions stay in your browser's localStorage. Settings can export your data and fully delete or reset it. Browser speech recognition may send audio to your browser vendor's speech service. The optional camera gesture downloads the MediaPipe runtime and model from public CDNs on first use.
+Transactions stay in your browser's localStorage. Settings can export your data and fully delete or reset it. Browser speech recognition may send audio to your browser vendor's speech service. The optional camera gesture serves the MediaPipe WASM runtime from this app (copied from node_modules by `scripts/copy-mediapipe.mjs`) and downloads only the hand model from a public host on first use, after consent. Without it, the ritual falls back to a hold button.
 
 ## Using with Kiro
 
 Project guidance lives in `.kiro/` and is tracked in git:
 
 - `.kiro/steering/` holds product, architecture, financial integrity, game design, accessibility and testing rules.
-- `.kiro/specs/` holds requirements, design and tasks for seven areas, plus `CHECKLIST.md`.
+- `.kiro/specs/` holds requirements, design and tasks for seven areas, plus `CHECKLIST.md` (the single canonical checklist).
 - `.kiro/hooks/` holds agent hooks: ledger-guardian, monster-inspector, secret-exorcist, grimoire-keeper.
 
 Example prompts:

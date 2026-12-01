@@ -424,7 +424,7 @@ export function SettingsView({ state, onSettings, onBudget, onReset, onDeleteAll
       <h4>Privacy</h4>
       <p>
         All data stays in this browser (local storage). There are no accounts and no servers. CSV files are read locally. Microphone and camera are used only when you press a button, are never recorded or stored, and are
-        optional. Browser speech recognition may send audio to your browser's speech service. The optional camera gesture downloads the MediaPipe runtime and model from public CDNs the first time you use it.
+        optional. Browser speech recognition may send audio to your browser's speech service. The optional camera gesture runs the MediaPipe runtime from this app and downloads the hand model (about 8 MB) from a public host the first time you use it.
       </p>
       <p>
         <strong>Not financial advice.</strong> Debt Goblin is a game. Its creatures, scares and error messages are fictional. Check real balances with your bank.

@@ -2,6 +2,7 @@ import type { BudgetPeriod, Budget, CategoryConfig, Transaction } from '../finan
 
 export const STORAGE_VERSION = 1;
 const KEY = 'debt-goblin:v1';
+const BACKUP_SLOTS = 3;
 
 /** Minimal key-value surface so a Supabase-backed store can replace localStorage later. */
 export interface KeyValueStore {
@@ -27,7 +28,7 @@ export interface DataStore {
   save(data: AppData): void;
   exportJson(): string;
   importJson(json: string): AppData;
-  /** Rows dropped as invalid by the most recent load(); the raw blob is kept under a `:corrupt` key. */
+  /** Rows dropped as invalid by the most recent load(); the raw blob is kept in `:corrupt.1` to `:corrupt.3` slots. */
   skippedRows(): number;
   /** Delete every byte this app stored. */
   reset(): void;
@@ -68,11 +69,21 @@ export function migrate(raw: unknown): AppData {
 }
 
 export function createStore(kv: KeyValueStore, key: string = KEY): DataStore {
-  /** Keep the unreadable raw string under a separate key so a later save cannot destroy it. */
+  /**
+   * Keep the unreadable raw string in rotating slots (`:corrupt.1` newest to `:corrupt.3` oldest) so a
+   * later save or another corruption cannot destroy it. An identical blob is not stored twice.
+   */
   const backupCorrupt = () => {
     try {
       const raw = kv.getItem(key);
-      if (raw !== null && kv.getItem(`${key}:corrupt`) === null) kv.setItem(`${key}:corrupt`, raw);
+      if (raw === null) return;
+      const slots = [1, 2, 3].map((i) => `${key}:corrupt.${i}`);
+      if (slots.some((k) => kv.getItem(k) === raw)) return;
+      for (let i = BACKUP_SLOTS - 1; i > 0; i--) {
+        const prev = kv.getItem(slots[i - 1]);
+        if (prev !== null) kv.setItem(slots[i], prev);
+      }
+      kv.setItem(slots[0], raw);
     } catch {
       /* storage unavailable, nothing more to do */
     }
@@ -110,6 +121,7 @@ export function createStore(kv: KeyValueStore, key: string = KEY): DataStore {
     reset: () => {
       kv.removeItem(key);
       kv.removeItem(`${key}:corrupt`);
+      for (let i = 1; i <= BACKUP_SLOTS; i++) kv.removeItem(`${key}:corrupt.${i}`);
     },
   };
 }

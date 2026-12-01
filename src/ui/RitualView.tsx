@@ -240,7 +240,7 @@ function Gesture({ onResult }: { onResult: (r: 'done' | 'skipped') => void }) {
       {canUseCamera() && !camera && (
         <div>
           <label className="check">
-            <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} /> Use my camera for the open palm. Video stays on this device, is analyzed live, and is never recorded or stored. The hand tracker is downloaded from public CDNs when you start.
+            <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} /> Use my camera for the open palm. Video stays on this device, is analyzed live, and is never recorded or stored. The hand model (about 8 MB) is downloaded from a public host when you start.
           </label>
           <button type="button" className="btn alt" disabled={!consent} onClick={startCamera}>
             Use camera
