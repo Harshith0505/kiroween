@@ -1,0 +1,190 @@
+import { formatMoney } from '../util';
+import { lateNightPurchases, merchantsOf, purchases, totalOf } from './context';
+import type { AnalysisContext, MutationDef, MutationEvidence, Severity, Mutation } from './types';
+import type { Transaction } from '../finance';
+
+function level(n: number, t1: number, t2: number, t3: number): Severity | null {
+  return n >= t3 ? 3 : n >= t2 ? 2 : n >= t1 ? 1 : null;
+}
+
+function evidenceOf(label: string, txs: Transaction[]): MutationEvidence {
+  const total = totalOf(txs);
+  return {
+    summary: `${txs.length} ${label} totaling ${formatMoney(total)}`,
+    totalCents: total,
+    count: txs.length,
+    merchants: merchantsOf(txs).slice(0, 3),
+    txIds: txs.map((t) => t.id),
+  };
+}
+
+/** Merchant bought most often outside the categories that have their own mutation. */
+function repeatPurchases(ctx: AnalysisContext): Transaction[] {
+  const own = new Set(['coffee', 'delivery', 'subscriptions', 'income', 'refund', 'transfer']);
+  const groups = new Map<string, Transaction[]>();
+  for (const t of ctx.txs) {
+    if (t.amountCents >= 0 || own.has(t.category) || purchases(ctx, t.category).length === 0) continue;
+    const key = merchantsOf([t])[0];
+    groups.set(key, [...(groups.get(key) ?? []), t]);
+  }
+  let best: Transaction[] = [];
+  for (const [k, v] of [...groups.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
+    if (v.length > best.length || (v.length === best.length && k < merchantsOf(best)[0])) best = v;
+  }
+  return best;
+}
+
+export const MUTATION_REGISTRY: MutationDef[] = [
+  {
+    id: 'caffeine-eyes',
+    name: 'Caffeine Eyes',
+    benign: false,
+    layers: ['eyes.caffeine'],
+    animations: ['twitch', 'vibrate'],
+    personality: { mood: -4, energy: 6, traits: ['jittery'] },
+    recovery: { id: 'brew-at-home', label: 'Brew at home', description: 'Skip the coffee shop for three days and keep the receipts honest.' },
+    detect(ctx) {
+      const list = purchases(ctx, 'coffee');
+      const severity = level(list.length, 6, 12, 20);
+      return severity ? { severity, evidence: evidenceOf('coffee purchases', list) } : null;
+    },
+  },
+  {
+    id: 'impulse-horns',
+    name: 'Impulse Horns',
+    benign: false,
+    layers: ['head.horns'],
+    animations: ['horn-glow'],
+    personality: { mood: -3, energy: 2, traits: ['impulsive'] },
+    recovery: { id: 'cooling-off', label: 'Cooling-off ritual', description: 'Wait 24 hours before the next shopping purchase.' },
+    detect(ctx) {
+      const list = purchases(ctx, 'shopping');
+      const severity = level(list.length, 3, 6, 10);
+      return severity ? { severity, evidence: evidenceOf('shopping purchases', list) } : null;
+    },
+  },
+  {
+    id: 'subscription-tentacles',
+    name: 'Subscription Tentacles',
+    benign: false,
+    layers: ['body.tentacles'],
+    animations: ['writhe'],
+    personality: { mood: -3, energy: -2, traits: ['clingy', 'cultish'] },
+    recovery: { id: 'cancel-one', label: 'Sever a tentacle', description: 'Cancel one subscription you have not used this month.' },
+    detect(ctx) {
+      const severity = level(ctx.recurring.length, 3, 5, 7);
+      if (!severity) return null;
+      const monthly = ctx.recurring.reduce((s, r) => s + (r.cadence === 'weekly' ? Math.round((r.amountCents * 52) / 12) : r.amountCents), 0);
+      return {
+        severity,
+        evidence: {
+          summary: `${ctx.recurring.length} recurring charges, about ${formatMoney(monthly)} per month`,
+          totalCents: monthly,
+          count: ctx.recurring.length,
+          merchants: ctx.recurring.slice(0, 3).map((r) => r.merchant),
+          txIds: [],
+        },
+      };
+    },
+  },
+  {
+    id: 'delivery-jaws',
+    name: 'Delivery Jaws and Claws',
+    benign: false,
+    layers: ['mouth.jaws', 'arms.claws'],
+    animations: ['chomp'],
+    personality: { mood: -2, energy: -3, traits: ['ravenous'] },
+    recovery: { id: 'cook-night', label: 'Cook one night', description: 'Replace two delivery orders with a home meal.' },
+    detect(ctx) {
+      const list = purchases(ctx, 'delivery');
+      const severity = level(list.length, 4, 8, 14);
+      return severity ? { severity, evidence: evidenceOf('delivery orders', list) } : null;
+    },
+  },
+  {
+    id: 'hypnotic-eyes',
+    name: 'Hypnotic Eyes',
+    benign: false,
+    layers: ['eyes.hypnotic'],
+    animations: ['spiral'],
+    personality: { mood: -2, energy: 0, traits: ['fixated'] },
+    recovery: { id: 'break-the-loop', label: 'Break the loop', description: 'Skip your most repeated merchant for one week.' },
+    detect(ctx) {
+      const list = repeatPurchases(ctx);
+      const severity = level(list.length, 5, 10, 16);
+      return severity ? { severity, evidence: evidenceOf('repeat purchases at one merchant', list) } : null;
+    },
+  },
+  {
+    id: 'nocturnal-wings',
+    name: 'Nocturnal Wings',
+    benign: false,
+    layers: ['back.wings'],
+    animations: ['flap'],
+    personality: { mood: -2, energy: -4, traits: ['nocturnal'] },
+    recovery: { id: 'sleep-first', label: 'Sleep on it', description: 'No discretionary purchases between 23:00 and 04:00 this week.' },
+    detect(ctx) {
+      // Only meaningful when timestamps are present on most transactions.
+      if (!ctx.timestampsReliable) return null;
+      const list = lateNightPurchases(ctx);
+      const severity = level(list.length, 2, 4, 8);
+      return severity ? { severity, evidence: evidenceOf('late-night purchases', list) } : null;
+    },
+  },
+  {
+    id: 'healthy-halo',
+    name: 'Healthy Halo',
+    benign: true,
+    layers: ['head.halo'],
+    animations: ['halo-pulse'],
+    personality: { mood: 6, energy: 4, traits: ['serene'] },
+    recovery: { id: 'keep-going', label: 'Keep the halo', description: 'Keep the current pace. Nothing needs exorcising.' },
+    detect(ctx) {
+      const severity = level(ctx.health.health, 85, 92, 98);
+      if (!severity || ctx.txs.length === 0) return null;
+      return {
+        severity,
+        evidence: { summary: `Financial health ${ctx.health.health} out of 100`, totalCents: ctx.summary.discretionaryCents, count: ctx.txs.length, merchants: [], txIds: [] },
+      };
+    },
+  },
+  {
+    id: 'healthy-treasure',
+    name: 'Treasure Hoard',
+    benign: true,
+    layers: ['body.treasure'],
+    animations: ['sparkle'],
+    personality: { mood: 5, energy: 2, traits: ['smug'] },
+    recovery: { id: 'stash-it', label: 'Stash the surplus', description: 'Move the unspent budget toward savings, outside this app.' },
+    detect(ctx) {
+      if (ctx.summary.discretionaryCents === 0 || ctx.health.pace > 0.75) return null;
+      const severity: Severity = ctx.health.pace <= 0.4 ? 3 : ctx.health.pace <= 0.55 ? 2 : 1;
+      const left = Math.max(0, ctx.budget.monthlyCents - ctx.summary.discretionaryCents);
+      return {
+        severity,
+        evidence: { summary: `Pace ${Math.round(ctx.health.pace * 100)}% of budget, ${formatMoney(left)} unspent`, totalCents: left, count: ctx.txs.length, merchants: [], txIds: [] },
+      };
+    },
+  },
+];
+
+/** Deterministic and coexisting: every matching mutation applies, ordered by registry order. */
+export function detectMutations(ctx: AnalysisContext, registry: MutationDef[] = MUTATION_REGISTRY): Mutation[] {
+  const out: Mutation[] = [];
+  for (const def of registry) {
+    const hit = def.detect(ctx);
+    if (!hit) continue;
+    out.push({
+      id: def.id,
+      name: def.name,
+      severity: hit.severity,
+      layers: [...def.layers],
+      animations: [...def.animations],
+      personality: { ...def.personality, traits: [...def.personality.traits] },
+      evidence: hit.evidence,
+      recovery: { ...def.recovery },
+      benign: def.benign,
+    });
+  }
+  return out;
+}

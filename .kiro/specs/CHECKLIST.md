@@ -9,33 +9,33 @@ Tick items as they are completed.
 - [ ] Audit trail UI
 
 ## living-pet-simulation
-- [ ] State machine
-- [ ] Timestamp catch-up
-- [ ] Care actions
-- [ ] Property test: never dead
+- [x] State machine
+- [x] Timestamp catch-up
+- [x] Care actions
+- [x] Property test: never dead
 
 ## procedural-mutation
-- [ ] Registry and types
-- [ ] Criteria for coffee, delivery, subscriptions, shopping, late night
-- [ ] Evidence builder
-- [ ] Determinism property tests
+- [x] Registry and types
+- [x] Criteria for coffee, delivery, subscriptions, shopping, late night
+- [x] Evidence builder
+- [x] Determinism property tests
 
 ## personality-horror-events
-- [ ] Template engine
-- [ ] Personality effects from mutations
-- [ ] Event triggers and cooldowns
+- [x] Template engine
+- [x] Personality effects from mutations
+- [x] Event triggers and cooldowns
 - [ ] Skip and reduced-motion handling
 
 ## financial-exorcism
-- [ ] Action definitions
-- [ ] Progress tracking
+- [x] Action definitions
+- [x] Progress tracking
 - [ ] Ritual UI
-- [ ] Tests
+- [x] Tests
 
 ## parallel-universe
-- [ ] Scenario transforms
+- [x] Scenario transforms
 - [ ] Side by side view
-- [ ] Tests: scenario never mutates input
+- [x] Tests: scenario never mutates input
 
 ## retro-console-renderer
 - [ ] Sprite data and palette
