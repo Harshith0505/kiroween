@@ -146,3 +146,13 @@ describe('engine', () => {
 });
 
 export type { Transaction };
+
+describe('refund target tie-break', () => {
+  it('picks the same category regardless of input order', () => {
+    const base = { date: '2025-01-18', description: 'Shop B', amountCents: -1 };
+    const a = { ...base, category: 'coffee', id: 'a' };
+    const b = { ...base, category: 'shopping', id: 'b' };
+    const r = { ...base, amountCents: 1, category: 'refund', id: 'r' };
+    expect(summarize([a, b, r], config, period)).toEqual(summarize([r, b, a], config, period));
+  });
+});

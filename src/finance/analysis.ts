@@ -27,13 +27,17 @@ export function monthPeriod(isoDate: string): BudgetPeriod {
   return { start: `${y}-${mm}-01`, end: `${y}-${mm}-${String(last).padStart(2, '0')}` };
 }
 
+const later = (a: Transaction, b: Transaction): boolean =>
+  a.date !== b.date ? a.date > b.date : (a.time ?? '') !== (b.time ?? '') ? (a.time ?? '') > (b.time ?? '') : a.id > b.id;
+
 /** Which category a refund should reduce: the latest earlier spend at the same merchant. */
 function refundCategory(refund: Transaction, all: Transaction[]): string {
   const merchant = normalizeMerchant(refund.description);
   let found: Transaction | undefined;
   for (const t of all) {
     if (t.amountCents < 0 && !isTransfer(t) && t.date <= refund.date && normalizeMerchant(t.description) === merchant) {
-      if (!found || t.date >= found.date) found = t;
+      // Ties on date resolve by time, then id, so the result does not depend on input order.
+      if (!found || later(t, found)) found = t;
     }
   }
   return found?.category ?? 'other';
