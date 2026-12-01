@@ -65,3 +65,15 @@ export function merchantsOf(txs: Transaction[]): string[] {
 export function lateNightPurchases(ctx: AnalysisContext): Transaction[] {
   return ctx.txs.filter((t) => t.amountCents < 0 && !isTransfer(t) && !isEssential(t.category, ctx.config) && isLateNight(t));
 }
+
+/** True for Saturday and Sunday in an ISO date. Uses UTC so the result never depends on the machine time zone. */
+export function isWeekend(isoDate: string): boolean {
+  const [y, m, d] = isoDate.split('-').map(Number);
+  const day = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+  return day === 0 || day === 6;
+}
+
+/** Discretionary spending (money out, not transfers, not essential) inside the period. */
+export function discretionarySpend(ctx: AnalysisContext): Transaction[] {
+  return ctx.txs.filter((t) => t.amountCents < 0 && !isTransfer(t) && !isEssential(t.category, ctx.config));
+}

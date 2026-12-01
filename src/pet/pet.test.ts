@@ -2,7 +2,7 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { defaultCategoryConfig } from '../finance';
 import type { HealthReport } from '../finance';
-import { applyAction, catchUp, createPet, reactToTransaction, stageFor } from './index';
+import { applyAction, canPlayToday, catchUp, claimShred, createPet, emptyMiniGame, reactToTransaction, shredBonus, SHRED_TARGET, stageFor } from './index';
 import type { CareAction, PetState } from './index';
 
 const HOUR = 3_600_000;
@@ -73,5 +73,41 @@ describe('pet', () => {
     const tx = (category: string, amountCents: number) => ({ id: 'x', date: '2025-03-01', description: 'x', amountCents, category });
     expect(reactToTransaction(p, tx('rent', -100000), cfg, 1).pet.mood).toBe(p.mood);
     expect(reactToTransaction(p, tx('shopping', -2000), cfg, 1).pet.mood).toBeLessThan(p.mood);
+  });
+});
+
+describe('Feed the Goblin scoring', () => {
+  it('bonus is small, monotonic and bounded', () => {
+    expect(shredBonus(0)).toEqual({ mood: 0, trust: 0 });
+    expect(shredBonus(2).mood).toBe(0);
+    expect(shredBonus(3).mood).toBe(1);
+    expect(shredBonus(SHRED_TARGET)).toEqual({ mood: 4, trust: 1 });
+    expect(shredBonus(999)).toEqual(shredBonus(SHRED_TARGET));
+    expect(shredBonus(-5)).toEqual({ mood: 0, trust: 0 });
+    expect(shredBonus(Number.NaN)).toEqual({ mood: 0, trust: 0 });
+  });
+
+  it('grants once per day and never lowers any stat', () => {
+    fc.assert(
+      fc.property(fc.integer({ min: -5, max: 40 }), fc.integer({ min: 0, max: 100 }), fc.integer({ min: 0, max: 100 }), (n, mood, trust) => {
+        const pet = { ...createPet('G', 'sarcastic-accountant', 0), mood, trust };
+        const first = claimShred(pet, emptyMiniGame(), n, '2025-03-01', 5);
+        expect(first.granted).toBe(true);
+        expect(first.pet.mood).toBeGreaterThanOrEqual(mood);
+        expect(first.pet.trust).toBeGreaterThanOrEqual(trust);
+        expect(inBounds(first.pet)).toBe(true);
+        const again = claimShred(first.pet, first.game, 12, '2025-03-01', 6);
+        expect(again.granted).toBe(false);
+        expect(again.pet).toBe(first.pet);
+        expect(canPlayToday(first.game, '2025-03-02')).toBe(true);
+      }),
+    );
+  });
+
+  it('tracks plays and best score', () => {
+    const pet = createPet('G', 'chaotic-goblin', 0);
+    const a = claimShred(pet, emptyMiniGame(), 9, '2025-03-01', 1);
+    const b = claimShred(a.pet, a.game, 4, '2025-03-02', 2);
+    expect(b.game).toEqual({ lastPlayed: '2025-03-02', plays: 2, best: 9 });
   });
 });

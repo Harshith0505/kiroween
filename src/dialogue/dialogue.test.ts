@@ -4,7 +4,7 @@ import { assignIds, defaultCategoryConfig, demoTransactions } from '../finance';
 import { buildContext, detectMutations } from '../mutation';
 import { PERSONALITY_IDS } from '../pet';
 import type { Stage } from '../pet';
-import { buildIncidentReport, candidateLines, generateLine, IDENTITY_WORDS } from './index';
+import { buildIncidentReport, candidateLines, generateLine, IDENTITY_WORDS, PERSONALITIES, TEMPLATES } from './index';
 import type { DialogueContext } from './index';
 
 const config = defaultCategoryConfig();
@@ -87,5 +87,36 @@ describe('dialogue', () => {
     expect(report).toContain('INCIDENT REPORT');
     expect(report).toContain('Caffeine Eyes');
     expect(report).toContain('not financial advice');
+  });
+
+  describe('Corporate Lich', () => {
+    const lich = TEMPLATES.filter((t) => t.personality === 'corporate-lich');
+
+    it('is a registered personality with its own voice and roast lines', () => {
+      expect(PERSONALITY_IDS).toContain('corporate-lich');
+      expect(PERSONALITIES['corporate-lich'].name).toBe('Corporate Lich');
+      expect(lich.length).toBeGreaterThanOrEqual(5);
+    });
+
+    it('every roast line cites a figure and never attacks the person', () => {
+      for (const t of lich.filter((x) => x.roast)) expect(t.text).toMatch(/\{\w+(Total|Amount|Count|Monthly)\}/);
+      for (const stage of ['ghost', 'glitching', 'mutated', 'possession'] as Stage[]) {
+        const lines = candidateLines(dc(demoTransactions(), stage), 'corporate-lich');
+        const own = lines.filter((x) => lich.some((t) => t.id === x.id));
+        expect(own.some((l) => l.roast)).toBe(true);
+        for (const l of own.filter((x) => x.roast)) {
+          expect(Object.keys(l.facts).length).toBeGreaterThan(0);
+          expect(l.text).toMatch(/[$\d]/);
+          expect(IDENTITY_WORDS.some((w) => new RegExp(`\\b${w}\\b`, 'i').test(l.text))).toBe(false);
+          expect(l.text).not.toMatch(/\byou(?:'re| are)\b/i);
+          expect(l.text).not.toContain('\u2014');
+        }
+      }
+    });
+
+    it('stays quiet about essentials', () => {
+      const txs = assignIds([{ date: '2025-03-02', description: 'Greenleaf Grocers', amountCents: -5000, category: 'groceries' }]);
+      expect(candidateLines(dc(txs, 'ghost'), 'corporate-lich').some((l) => l.roast)).toBe(false);
+    });
   });
 });

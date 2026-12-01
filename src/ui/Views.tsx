@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { upsertCategory } from '../finance';
 import type { Transaction } from '../finance';
-import { ARTIFACTS } from '../grimoire';
+import { ARTIFACTS, BADGES, buildHauntingReport, noDeliveryStreak } from '../grimoire';
 import { MUTATION_REGISTRY } from '../mutation';
 import type { Mutation } from '../mutation';
 import { buildIncidentReport, PERSONALITIES } from '../dialogue';
@@ -11,6 +11,8 @@ import type { CareAction } from '../pet';
 import { pactProgress } from '../ritual';
 import { formatMoney } from '../util';
 import { BudgetEditor, DataImporter } from './forms';
+import { HauntingCard } from './HauntingCard';
+import { MiniGame } from './MiniGame';
 import { titleOf } from './lines';
 import { pactsKept } from './state';
 import type { Derived, GameState } from './state';
@@ -100,7 +102,7 @@ export function StatusView({ state, d, onInspect, onNav }: ViewProps & { onInspe
   );
 }
 
-export function InteractView({ state, onAct, onTalk }: ViewProps & { onAct: (a: CareAction) => void; onTalk: () => void }) {
+export function InteractView({ state, today, onAct, onTalk, onShred }: ViewProps & { onAct: (a: CareAction) => void; onTalk: () => void; onShred: (n: number) => void }) {
   const p = state.pet;
   return (
     <div>
@@ -126,6 +128,7 @@ export function InteractView({ state, onAct, onTalk }: ViewProps & { onAct: (a: 
           Ask it to talk
         </button>
       </div>
+      <MiniGame game={state.minigame} today={today} reduced={state.settings.reducedMotion} creature={p.name} onClaim={onShred} />
       <p className="small">Pokes: {p.pokes}. You can also poke by clicking the creature. Click a mutation to inspect it.</p>
       <h4>Trinkets found</h4>
       <p>{p.trinkets.length === 0 ? 'None. Keep poking, carefully.' : p.trinkets.map((t) => t.replace('-', ' ')).join(', ')} ({p.trinkets.length}/{TRINKETS.length})</p>
@@ -195,7 +198,7 @@ function MutationCard({ m, txById, onRitual, state }: { m: Mutation; txById: Map
   );
 }
 
-const TABS = ['Mutations', 'Evidence', 'Transactions', 'Evolution', 'Rituals', 'Pacts', 'Artifacts', 'Dialogue'] as const;
+const TABS = ['Mutations', 'Evidence', 'Transactions', 'Evolution', 'Rituals', 'Pacts', 'Artifacts', 'Badges', 'Haunting Report', 'Dialogue'] as const;
 
 export function GrimoireView({ state, d, today }: ViewProps) {
   const [tab, setTab] = useState<(typeof TABS)[number]>('Mutations');
@@ -290,6 +293,24 @@ export function GrimoireView({ state, d, today }: ViewProps) {
             })}
           </ul>
         )}
+        {tab === 'Badges' && (
+          <div>
+            <p>
+              Visit streak: {g.visits.streak} day{g.visits.streak === 1 ? '' : 's'} (best {g.visits.best}). Days without delivery: {noDeliveryStreak(state.transactions, state.config, d.asOf)}. Feedings: {state.minigame.plays}.
+            </p>
+            <ul className="list">
+              {BADGES.map((b) => {
+                const got = g.badges.find((x) => x.id === b.id);
+                return (
+                  <li key={b.id} className={got ? 'good' : 'dim'}>
+                    {got ? `${b.name} (earned ${got.date})` : `??? ${b.name}`}: {b.description}
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
+        {tab === 'Haunting Report' && <HauntingCard report={buildHauntingReport(d.ctx, d.mutations, state.pet.stage, state.pet.name, g.visits.streak)} />}
         {tab === 'Dialogue' && (
           <div>
             <ul className="list">{state.dialogueLog.length === 0 ? <li>Silence so far.</li> : [...state.dialogueLog].reverse().map((l, i) => <li key={i}>{l}</li>)}</ul>

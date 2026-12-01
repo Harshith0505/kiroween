@@ -1,5 +1,5 @@
 import { formatMoney } from '../util';
-import { lateNightPurchases, merchantsOf, purchases, totalOf } from './context';
+import { discretionarySpend, isWeekend, lateNightPurchases, merchantsOf, purchases, totalOf } from './context';
 import type { AnalysisContext, MutationDef, MutationEvidence, Severity, Mutation } from './types';
 import type { Transaction } from '../finance';
 
@@ -33,6 +33,9 @@ function repeatPurchases(ctx: AnalysisContext): Transaction[] {
   }
   return best;
 }
+
+/** Purchases below this count as small impulse buys. */
+export const SMALL_CENTS = 1000;
 
 export const MUTATION_REGISTRY: MutationDef[] = [
   {
@@ -129,6 +132,68 @@ export const MUTATION_REGISTRY: MutationDef[] = [
       const list = lateNightPurchases(ctx);
       const severity = level(list.length, 2, 4, 8);
       return severity ? { severity, evidence: evidenceOf('late-night purchases', list) } : null;
+    },
+  },
+  {
+    id: 'impulse-imp',
+    name: 'Impulse Imp',
+    benign: false,
+    layers: ['side.imp'],
+    animations: ['hop'],
+    personality: { mood: -2, energy: 3, traits: ['mischievous'] },
+    recovery: { id: 'round-up-pause', label: 'Pause the small stuff', description: 'Skip small impulse purchases for three days. Tiny amounts add up.' },
+    detect(ctx) {
+      const list = discretionarySpend(ctx).filter((t) => -t.amountCents < SMALL_CENTS);
+      const severity = level(list.length, 8, 14, 22);
+      return severity ? { severity, evidence: evidenceOf(`small purchases under ${formatMoney(SMALL_CENTS)}`, list) } : null;
+    },
+  },
+  {
+    id: 'weekend-wraith',
+    name: 'Weekend Wraith',
+    benign: false,
+    layers: ['body.wisp'],
+    animations: ['drift'],
+    personality: { mood: -2, energy: -1, traits: ['haunting'] },
+    recovery: { id: 'plan-saturday', label: 'Plan the weekend', description: 'Pick one weekend activity that costs nothing and put it on the calendar.' },
+    detect(ctx) {
+      const all = discretionarySpend(ctx);
+      const list = all.filter((t) => isWeekend(t.date));
+      const share = all.length === 0 ? 0 : list.length / all.length;
+      // A weekend is 2 of 7 days, so only a clear majority of purchases counts as haunting.
+      if (share < 0.5) return null;
+      const severity = level(list.length, 5, 9, 14);
+      if (!severity) return null;
+      const evidence = evidenceOf('weekend purchases', list);
+      return { severity, evidence: { ...evidence, summary: `${evidence.summary}, ${Math.round(share * 100)}% of discretionary purchases` } };
+    },
+  },
+  {
+    id: 'gaming-gremlin',
+    name: 'Gaming Gremlin',
+    benign: false,
+    layers: ['hand.controller'],
+    animations: ['button-mash'],
+    personality: { mood: -1, energy: 2, traits: ['distracted'] },
+    recovery: { id: 'backlog-first', label: 'Play the backlog', description: 'Finish something you already own before buying the next one.' },
+    detect(ctx) {
+      const list = purchases(ctx, 'entertainment');
+      const severity = level(list.length, 3, 6, 10);
+      return severity ? { severity, evidence: evidenceOf('entertainment purchases', list) } : null;
+    },
+  },
+  {
+    id: 'restaurant-revenant',
+    name: 'Restaurant Revenant',
+    benign: false,
+    layers: ['head.toque'],
+    animations: ['simmer'],
+    personality: { mood: -2, energy: -1, traits: ['peckish'] },
+    recovery: { id: 'pack-lunch', label: 'Pack a lunch', description: 'Replace two restaurant meals with food from home.' },
+    detect(ctx) {
+      const list = purchases(ctx, 'dining');
+      const severity = level(list.length, 3, 6, 10);
+      return severity ? { severity, evidence: evidenceOf('restaurant meals', list) } : null;
     },
   },
   {

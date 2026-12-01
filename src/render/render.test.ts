@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { STAGES } from '../pet';
+import { MUTATION_REGISTRY } from '../mutation';
+import { PART_RECTS } from './sprites';
+import { dayPhase, idleOffset, idleVariant } from './painter';
 import { BODIES, LAYERS, defaultSprite, hitTest, onBody, paletteFor } from './index';
 import { holdProgress, isOpenPalm } from '../interaction/gesture';
 
@@ -14,6 +17,14 @@ describe('sprites', () => {
     for (const l of Object.values(LAYERS)) {
       expect(l.y + l.rows.length).toBeLessThanOrEqual(22);
       for (const r of l.rows) expect(l.x + r.length).toBeLessThanOrEqual(20);
+    }
+  });
+  it('every mutation layer has a sprite or eye drawing and a click rect', () => {
+    for (const def of MUTATION_REGISTRY) {
+      for (const id of def.layers) {
+        expect(PART_RECTS[id], id).toBeDefined();
+        if (!id.startsWith('eyes.')) expect(LAYERS[id], id).toBeDefined();
+      }
     }
   });
   it('possession palette is crimson', () => {
@@ -44,5 +55,39 @@ describe('open palm', () => {
     expect(holdProgress(0.5, true, 500, 2000)).toBeCloseTo(0.75);
     expect(holdProgress(0.5, false, 500, 2000)).toBe(0);
     expect(holdProgress(0.9, true, 5000, 2000)).toBe(1);
+  });
+});
+
+describe('day and night room', () => {
+  it('maps hours to phases and wraps out of range input', () => {
+    expect(dayPhase(12)).toBe('day');
+    expect(dayPhase(7)).toBe('day');
+    expect(dayPhase(18)).toBe('dusk');
+    expect(dayPhase(6)).toBe('dusk');
+    expect(dayPhase(23)).toBe('night');
+    expect(dayPhase(3)).toBe('night');
+    expect(dayPhase(24 + 12)).toBe('day');
+    expect(dayPhase(-1)).toBe('night');
+    const seen = new Set(Array.from({ length: 24 }, (_, h) => dayPhase(h)));
+    expect(seen).toEqual(new Set(['day', 'dusk', 'night']));
+  });
+});
+
+describe('idle animation variants', () => {
+  it('is deterministic, uses every variant, and moves at most one cell', () => {
+    const seen = new Set<string>();
+    for (let ms = 0; ms < 60000; ms += 50) {
+      expect(idleVariant(ms)).toBe(idleVariant(ms));
+      seen.add(idleVariant(ms));
+      const { dx, dy } = idleOffset(ms);
+      expect(Math.abs(dx)).toBeLessThanOrEqual(1);
+      expect(Math.abs(dy)).toBeLessThanOrEqual(1);
+    }
+    expect(seen).toEqual(new Set(['none', 'hop', 'sway', 'shiver']));
+  });
+  it('rests most of the time', () => {
+    let still = 0;
+    for (let ms = 0; ms < 18000; ms += 50) if (idleVariant(ms) === 'none') still++;
+    expect(still / 360).toBeGreaterThan(0.6);
   });
 });

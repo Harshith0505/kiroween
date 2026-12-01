@@ -147,6 +147,31 @@ export const LAYERS: Record<string, Layer> = {
   },
 };
 
+LAYERS['side.imp'] = {
+  id: 'side.imp',
+  x: 16,
+  y: 15,
+  rows: ['r..r', 'rrrr', 'rkkr', '.rr.'],
+};
+LAYERS['body.wisp'] = {
+  id: 'body.wisp',
+  x: 0,
+  y: 15,
+  rows: ['..P..P...', '.PP.PP.P.', 'P..P..PP.', '...P...P.'],
+};
+LAYERS['hand.controller'] = {
+  id: 'hand.controller',
+  x: 6,
+  y: 19,
+  rows: ['.kkkkkkkk.', 'kk.wk.rwkk', 'kkkkkkkkkk'],
+};
+LAYERS['head.toque'] = {
+  id: 'head.toque',
+  x: 6,
+  y: 0,
+  rows: ['.wwww.', 'wwwwww', 'wwwwww', '.wwww.'],
+};
+
 /** Where each mutation layer can be clicked, as grid rects for inspect hit testing. */
 export const PART_RECTS: Record<string, { x: number; y: number; w: number; h: number }> = {
   'head.horns': { x: 4, y: 0, w: 12, h: 5 },
@@ -158,6 +183,10 @@ export const PART_RECTS: Record<string, { x: number; y: number; w: number; h: nu
   'back.wings': { x: 0, y: 5, w: 20, h: 8 },
   'body.tentacles': { x: 3, y: 16, w: 16, h: 6 },
   'body.treasure': { x: 6, y: 17, w: 10, h: 5 },
+  'side.imp': { x: 16, y: 15, w: 4, h: 4 },
+  'body.wisp': { x: 0, y: 15, w: 9, h: 4 },
+  'hand.controller': { x: 6, y: 19, w: 10, h: 3 },
+  'head.toque': { x: 6, y: 0, w: 6, h: 4 },
 };
 
 export const EYE_BOXES = { left: { x: 6, y: 9 }, right: { x: 11, y: 9 }, size: 3 };

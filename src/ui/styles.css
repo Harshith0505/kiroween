@@ -130,3 +130,24 @@ fieldset { border: 1px solid #355040; padding: 8px; }
 .mapping { display: grid; gap: 6px; margin: 8px 0; }
 .app.horror-0 .escape, .app.horror-0 .scanlines::after { display: none; }
 @media (prefers-reduced-motion: reduce) { .console.broken, .escape .peek, .escape .eyes-out, .scanlines::after { animation: none !important; } .bar-fill { transition: none; } }
+
+/* Expansion: screen shake and CRT glitch. Both stop under reduced motion (setting or OS) and at horror 0. */
+.console.shake { animation: screen-shake 0.6s steps(1) 1; }
+@keyframes screen-shake { 0% { transform: translate(0, 0); } 15% { transform: translate(-3px, 1px); } 30% { transform: translate(3px, -1px); } 45% { transform: translate(-2px, 0); } 60% { transform: translate(2px, 1px); } 80% { transform: translate(-1px, 0); } 100% { transform: none; } }
+.app.horror-2.stage-mutated:not(.reduced) .screen, .app.horror-2.stage-possession:not(.reduced) .screen, .app.horror-3.stage-glitching:not(.reduced) .screen, .app.horror-3.stage-mutated:not(.reduced) .screen, .app.horror-3.stage-possession:not(.reduced) .screen { animation: crt-glitch 9s infinite steps(1); }
+.app.horror-3.stage-possession:not(.reduced) .screen { animation-duration: 5s; }
+@keyframes crt-glitch { 0%, 92%, 100% { filter: none; transform: none; } 93% { filter: hue-rotate(40deg) contrast(1.2); transform: translateX(-2px); } 95% { filter: hue-rotate(-40deg) saturate(1.6); transform: translateX(2px) skewX(1deg); } 97% { filter: none; transform: none; } }
+.app.reduced .console.shake, .app.reduced .screen, .app.reduced .receipt.shredded { animation: none !important; }
+.app.horror-0 .console.shake, .app.horror-0 .screen { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { .console.shake, .screen, .receipt.shredded { animation: none !important; } }
+
+/* Feed the Goblin */
+.minigame { margin-top: 12px; border-top: 1px dashed #3a5a4a; padding-top: 8px; }
+.receipts { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; margin: 8px 0; }
+.receipt { font: inherit; font-size: 12px; padding: 8px 4px; background: #e8e4cc; color: #20201a; border: 2px solid #8a8660; cursor: pointer; min-height: 44px; }
+.receipt:focus-visible { outline: 3px solid #f0c030; outline-offset: 2px; }
+.receipt.shredded { opacity: 0.3; text-decoration: line-through; animation: shred 0.4s steps(4) 1; cursor: default; }
+@keyframes shred { from { transform: scaleY(1); } to { transform: scaleY(0.6) rotate(3deg); } }
+
+/* Haunting Report */
+.haunting-card { display: block; max-width: 100%; height: auto; border: 2px solid #3a5a4a; image-rendering: pixelated; margin: 8px 0; }

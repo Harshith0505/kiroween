@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { demoTransactions } from '../finance/demoData';
-import { createStore, emptyData, memoryKv } from './index';
+import { createStore, emptyData, memoryKv, migrate, STORAGE_VERSION } from './index';
 
 describe('storage', () => {
   it('saves, exports, imports and resets', () => {
@@ -72,5 +72,63 @@ describe('storage hardening', () => {
     const store = createStore(memoryKv());
     store.load();
     expect(store.skippedRows()).toBe(0);
+  });
+});
+
+describe('storage schema migration', () => {
+  const v1 = {
+    version: 1,
+    transactions: demoTransactions().slice(0, 3),
+    categoryConfig: null,
+    budget: { monthlyCents: 55000 },
+    period: null,
+    lastSeen: '2025-03-01T00:00:00.000Z',
+    extras: {
+      game: {
+        onboarded: true,
+        pet: { name: 'Mortimer', trust: 77 },
+        ritualsCompleted: 2,
+        grimoire: { artifacts: [{ id: 'silver-coffin', date: '2025-02-01' }], diary: [{ date: '2025-02-01', text: 'Hello.' }], evolutions: [] },
+      },
+    },
+  };
+
+  it('bumps the version to 2', () => {
+    expect(STORAGE_VERSION).toBe(2);
+    expect(migrate(v1).version).toBe(2);
+  });
+
+  it('keeps every v1 field and adds the new ones', () => {
+    const m = migrate(v1);
+    expect(m.transactions).toHaveLength(3);
+    expect(m.budget).toEqual({ monthlyCents: 55000 });
+    expect(m.lastSeen).toBe(v1.lastSeen);
+    const g = m.extras.game as { pet: { name: string; trust: number }; ritualsCompleted: number; onboarded: boolean; grimoire: Record<string, unknown>; minigame: unknown };
+    expect(g.pet).toEqual({ name: 'Mortimer', trust: 77 });
+    expect(g.ritualsCompleted).toBe(2);
+    expect(g.onboarded).toBe(true);
+    expect(g.grimoire.artifacts).toEqual([{ id: 'silver-coffin', date: '2025-02-01' }]);
+    expect(g.grimoire.diary).toHaveLength(1);
+    expect(g.grimoire.badges).toEqual([]);
+    expect(g.grimoire.visits).toEqual({ last: null, streak: 0, best: 0 });
+    expect(g.minigame).toEqual({ lastPlayed: null, plays: 0, best: 0 });
+  });
+
+  it('does not overwrite v2 data and does not mutate its input', () => {
+    const snapshot = JSON.stringify(v1);
+    migrate(v1);
+    expect(JSON.stringify(v1)).toBe(snapshot);
+    const v2 = { ...v1, version: 2, extras: { game: { grimoire: { badges: [{ id: 'first-exorcism', date: 'x' }] }, minigame: { lastPlayed: 'd', plays: 3, best: 9 } } } };
+    const g = migrate(v2).extras.game as { grimoire: { badges: unknown[] }; minigame: { plays: number } };
+    expect(g.grimoire.badges).toHaveLength(1);
+    expect(g.minigame.plays).toBe(3);
+  });
+
+  it('loads a stored v1 blob through the store', () => {
+    const kv = memoryKv();
+    kv.setItem('debt-goblin:v1', JSON.stringify(v1));
+    const loaded = createStore(kv).load();
+    expect(loaded.version).toBe(2);
+    expect(loaded.transactions).toHaveLength(3);
   });
 });

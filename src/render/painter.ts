@@ -36,6 +36,37 @@ export function breathOffset(ms: number): number {
   return Math.sin(ms / 600) > 0.4 ? 1 : 0;
 }
 
+export type DayPhase = 'day' | 'dusk' | 'night';
+
+/** Room lighting from the local hour (0 to 23). Out of range hours wrap. */
+export function dayPhase(hour: number): DayPhase {
+  const h = ((Math.floor(hour) % 24) + 24) % 24;
+  if (h >= 7 && h < 17) return 'day';
+  if ((h >= 17 && h < 21) || (h >= 5 && h < 7)) return 'dusk';
+  return 'night';
+}
+
+export type IdleVariant = 'none' | 'hop' | 'sway' | 'shiver';
+
+const IDLE_CYCLE: IdleVariant[] = ['none', 'sway', 'none', 'hop', 'none', 'shiver'];
+const IDLE_SLOT_MS = 3000;
+
+/** Which small idle animation plays at `ms`. A short burst at the start of each slot, then still. */
+export function idleVariant(ms: number): IdleVariant {
+  const slot = Math.floor(ms / IDLE_SLOT_MS) % IDLE_CYCLE.length;
+  return ms % IDLE_SLOT_MS < 900 ? IDLE_CYCLE[slot] : 'none';
+}
+
+/** Pixel offset (in grid cells) for an idle variant at `ms`. Always within one cell. */
+export function idleOffset(ms: number): { dx: number; dy: number } {
+  const v = idleVariant(ms);
+  const phase = Math.floor((ms % IDLE_SLOT_MS) / 150) % 2;
+  if (v === 'hop') return { dx: 0, dy: phase ? 0 : -1 };
+  if (v === 'sway') return { dx: phase ? 1 : -1, dy: 0 };
+  if (v === 'shiver') return { dx: phase ? 1 : 0, dy: 0 };
+  return { dx: 0, dy: 0 };
+}
+
 type Ctx = CanvasRenderingContext2D;
 
 function px(ctx: Ctx, color: string, x: number, y: number, s: number, ox: number, oy: number) {
@@ -59,7 +90,9 @@ export function drawPet(ctx: Ctx, st: SpriteState, s: number, ox: number, oy: nu
   const flip = st.facingLeft;
   const bob = st.reducedMotion || st.sleeping ? 0 : breathOffset(st.ms);
   const step = st.walking && !st.reducedMotion ? Math.floor(st.ms / 220) % 2 : 0;
-  const y0 = oy + (bob + step) * s;
+  const idle = st.reducedMotion || st.sleeping || st.walking ? { dx: 0, dy: 0 } : idleOffset(st.ms);
+  const y0 = oy + (bob + step + idle.dy) * s;
+  ox += idle.dx * s;
   const pal = paletteFor(st.vessel, st.stage);
   const colors: Record<string, string> = { ...EXTRA_COLORS, o: pal.o, b: pal.b, l: pal.l, d: pal.d };
   const gl = st.reducedMotion ? 0 : st.glitch;
@@ -94,7 +127,7 @@ export function drawPet(ctx: Ctx, st: SpriteState, s: number, ox: number, oy: nu
   drawEyes(ctx, st, s, ox, y0, flip, w);
   drawMouth(ctx, st, s, ox, y0, flip, w);
 
-  for (const id of ['body.tentacles', 'body.treasure', 'arms.claws', 'mouth.jaws', 'head.horns', 'head.halo']) {
+  for (const id of ['body.wisp', 'body.tentacles', 'body.treasure', 'arms.claws', 'mouth.jaws', 'hand.controller', 'side.imp', 'head.toque', 'head.horns', 'head.halo']) {
     if (id === 'mouth.jaws' && st.sleeping) continue;
     if (st.layers.includes(id)) drawRows(ctx, LAYERS[id].rows, colors, LAYERS[id].x, LAYERS[id].y, s, ox, y0, flip, w);
   }
@@ -190,7 +223,7 @@ export function hitTest(st: SpriteState, s: number, ox: number, oy: number, cx: 
   const gx0 = Math.floor((cx - ox) / s);
   const gy = Math.floor((cy - oy) / s);
   const gx = st.facingLeft ? GRID_W - 1 - gx0 : gx0;
-  const order = ['head.halo', 'head.horns', 'eyes.hypnotic', 'eyes.caffeine', 'mouth.jaws', 'arms.claws', 'body.tentacles', 'body.treasure', 'back.wings'];
+  const order = ['head.halo', 'head.horns', 'head.toque', 'side.imp', 'hand.controller', 'body.wisp', 'eyes.hypnotic', 'eyes.caffeine', 'mouth.jaws', 'arms.claws', 'body.tentacles', 'body.treasure', 'back.wings'];
   for (const id of order) {
     if (!st.layers.includes(id)) continue;
     const r = PART_RECTS[id];

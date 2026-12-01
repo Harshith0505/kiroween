@@ -4,9 +4,9 @@ import { rollEvents } from '../events';
 import type { GameEvent } from '../events';
 import { setMerchantCategory } from '../finance';
 import type { Transaction } from '../finance';
-import { addDiary } from '../grimoire';
+import { addDiary, emptyGrimoire } from '../grimoire';
 import { startAmbient, playSfx, setMuted, speak, stopAmbient, stopSpeaking } from '../interaction';
-import { applyAction, createPet, catchUp, moodBaseline } from '../pet';
+import { applyAction, claimShred, createPet, catchUp, emptyMiniGame, moodBaseline } from '../pet';
 import type { CareAction, PetState } from '../pet';
 import type { Pact } from '../ritual';
 import { browserStore } from '../storage';
@@ -53,6 +53,7 @@ export function App({ store: injected }: { store?: DataStore }) {
   const [dismissed, setDismissed] = useState(false);
   const [showReport, setShowReport] = useState(true);
   const [saveFailed, setSaveFailed] = useState(false);
+  const [shaking, setShaking] = useState(false);
   const pokes = useRef<number[]>([]);
   const counter = useRef(0);
   const booted = useRef(false);
@@ -88,6 +89,10 @@ export function App({ store: injected }: { store?: DataStore }) {
         notify({ id: `art-${a.id}`, title: `Artifact found: ${a.name}`, text: a.description });
         playSfx('chime');
       }
+      for (const b of r.badges) {
+        notify({ id: `badge-${b.id}`, title: `Badge earned: ${b.name}`, text: b.description });
+        playSfx('chime');
+      }
       if (r.evolved) {
         const stage = r.state.pet.stage;
         notify({ id: `evo-${stage}`, title: `${r.state.pet.name} evolved`, text: `Stage: ${stage}. See the Grimoire for the history.` });
@@ -102,7 +107,7 @@ export function App({ store: injected }: { store?: DataStore }) {
       const s = gameRef.current;
       const now = Date.now();
       const dd = derive(s, todayIso(now));
-      const evs: GameEvent[] = rollEvents({ ctx: dd.ctx, stage: s.pet.stage, intensity: s.settings.horror, now, lastFired: s.lastFired, seed });
+      const evs: GameEvent[] = rollEvents({ ctx: dd.ctx, stage: s.pet.stage, intensity: s.settings.horror, now, lastFired: s.lastFired, seed, allTxs: s.transactions });
       if (evs.length === 0) return;
       const lastFired = { ...s.lastFired };
       for (const e of evs) lastFired[e.kind] = now;
@@ -110,6 +115,10 @@ export function App({ store: injected }: { store?: DataStore }) {
       setGameRaw(gameRef.current);
       for (const e of evs) notify({ id: e.id, title: e.title, text: e.text, fictional: e.fictional });
       playSfx(evs.some((e) => e.fictional) ? 'glitch' : 'creak');
+      if (s.settings.horror >= 2 && !s.settings.reducedMotion) {
+        setShaking(true);
+        setTimeout(() => setShaking(false), 650);
+      }
     },
     [notify],
   );
@@ -198,6 +207,21 @@ export function App({ store: injected }: { store?: DataStore }) {
     say(pickLine(table[cur.pet.personality], `${now}|${a}`));
   };
 
+  const shred = (n: number) => {
+    const now = Date.now();
+    let granted = false;
+    const r = commit((s) => {
+      const res = claimShred(s.pet, s.minigame, n, todayIso(now), now);
+      granted = res.granted;
+      return res.granted ? { ...s, pet: res.pet, minigame: res.game } : s;
+    });
+    afterRecompute(r);
+    if (granted) {
+      playSfx('good');
+      say(n >= 12 ? 'Every receipt gone. I feel full of paper and light.' : `${n} receipts eaten. Crunchy.`);
+    }
+  };
+
   const talk = () => {
     const s = gameRef.current;
     const line = generateLine({ analysis: d.ctx, stage: s.pet.stage, mutations: d.mutations }, s.pet.personality, `talk|${Date.now()}`, s.recentLines);
@@ -270,7 +294,7 @@ export function App({ store: injected }: { store?: DataStore }) {
   const resetPet = () => {
     commit((s) => {
       const fresh = createPet(s.pet.name, s.pet.personality, Date.now());
-      return { ...s, pet: fresh, grimoire: { artifacts: [], diary: [], evolutions: [] }, pacts: [], ritualsCompleted: 0, lastFired: {}, dialogueLog: [], recentLines: [] };
+      return { ...s, pet: fresh, grimoire: emptyGrimoire(), minigame: emptyMiniGame(), pacts: [], ritualsCompleted: 0, lastFired: {}, dialogueLog: [], recentLines: [] };
     });
     say('A fresh start. I remember nothing. Your ledger remembers everything.');
   };
@@ -383,7 +407,7 @@ export function App({ store: injected }: { store?: DataStore }) {
       <div className="layout">
         <div className="console-wrap">
           {possessed && <EscapeFx vessel={game.vessel} reduced={reduced} />}
-          <div className={`console ${possessed ? 'broken' : ''}`}>
+          <div className={`console ${possessed ? 'broken' : ''} ${shaking ? 'shake' : ''}`}>
             <div className="console-top">
               <span className="brand">GOBLINTCHI</span>
               <span className="led" aria-hidden />
@@ -431,7 +455,7 @@ export function App({ store: injected }: { store?: DataStore }) {
           </nav>
           <div className="panel-body">
             {view === 'status' && <StatusView state={game} d={d} today={today} onInspect={(id) => (setSelected(id), setView('inspect'))} onNav={(v) => setView(v as View)} />}
-            {view === 'interact' && <InteractView state={game} d={d} today={today} onAct={act} onTalk={talk} />}
+            {view === 'interact' && <InteractView state={game} d={d} today={today} onAct={act} onTalk={talk} onShred={shred} />}
             {view === 'inspect' && <InspectView state={game} d={d} today={today} selected={selected} onSelect={setSelected} txById={txById} onRitual={(id) => (setRitualFor(id), setView('ritual'))} />}
             {view === 'grimoire' && <GrimoireView state={game} d={d} today={today} />}
             {view === 'ritual' && <RitualView key={ritualFor ?? 'any'} mutations={d.mutations} pet={pet} today={today} reduced={reduced} initialMutation={ritualFor} onComplete={completeRitualUi} onCancel={() => setView('status')} />}

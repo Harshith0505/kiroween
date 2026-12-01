@@ -1,10 +1,13 @@
+import { isEssential, monthPeriod, summarize } from '../finance';
+import type { Transaction } from '../finance';
 import { lateNightPurchases } from '../mutation';
 import type { AnalysisContext } from '../mutation';
 import { STAGES } from '../pet';
+import { defaultScenarios, whatIf } from '../parallel';
 import type { Stage } from '../pet';
 import { clamp, formatMoney, rng } from '../util';
 
-export type EventKind = 'forgotten-subscription' | 'midnight-visitor' | 'receipt-poltergeist' | 'escape-attempt' | 'fake-system-error' | 'intervention';
+export type EventKind = 'forgotten-subscription' | 'midnight-visitor' | 'receipt-poltergeist' | 'escape-attempt' | 'fake-system-error' | 'intervention' | 'ledger-seance' | 'budget-ghost-knock' | 'mirror-self';
 
 export interface GameEvent {
   id: string;
@@ -27,6 +30,9 @@ export const EVENT_COOLDOWN_MS: Record<EventKind, number> = {
   'escape-attempt': 48 * 3_600_000,
   'fake-system-error': 24 * 3_600_000,
   intervention: 72 * 3_600_000,
+  'ledger-seance': 7 * 24 * 3_600_000,
+  'budget-ghost-knock': 24 * 3_600_000,
+  'mirror-self': 3 * 24 * 3_600_000,
 };
 
 const BASE_CHANCE: Record<EventKind, number> = {
@@ -36,6 +42,9 @@ const BASE_CHANCE: Record<EventKind, number> = {
   'escape-attempt': 0.3,
   'fake-system-error': 0.4,
   intervention: 0.3,
+  'ledger-seance': 0.35,
+  'budget-ghost-knock': 0.5,
+  'mirror-self': 0.3,
 };
 
 const MIN_STAGE: Record<EventKind, Stage> = {
@@ -45,6 +54,9 @@ const MIN_STAGE: Record<EventKind, Stage> = {
   'escape-attempt': 'mutated',
   'fake-system-error': 'possession',
   intervention: 'possession',
+  'ledger-seance': 'ghost',
+  'budget-ghost-knock': 'ghost',
+  'mirror-self': 'ghost',
 };
 
 /** Probability of an event firing, scaled by intensity. */
@@ -53,7 +65,7 @@ export function eventChance(kind: EventKind, intensity: HorrorIntensity): number
 }
 
 /** Build the event text from calculated data, or null when the data does not support it. */
-function build(kind: EventKind, ctx: AnalysisContext, asOf: string): GameEvent | null {
+function build(kind: EventKind, ctx: AnalysisContext, asOf: string, allTxs: Transaction[]): GameEvent | null {
   const id = `${kind}:${asOf}`;
   const base = { id, kind, fictional: false, skippable: true as const };
   switch (kind) {
@@ -77,11 +89,44 @@ function build(kind: EventKind, ctx: AnalysisContext, asOf: string): GameEvent |
       return { ...base, title: 'Escape Attempt', text: `I tried to leave the console. The budget is ${Math.round(ctx.utilization * 100)}% used, and the walls are thin.` };
     case 'fake-system-error':
       return { ...base, fictional: true, title: 'Fake System Error', text: 'ERROR 666: WALLET INTEGRITY COMPROMISED. (This error is fictional. Your real accounts are untouched.)' };
+    case 'ledger-seance': {
+      const prev = previousMonth(ctx.period.start);
+      const sum = summarize(allTxs, ctx.config, prev);
+      if (sum.discretionaryCents <= 0) return null;
+      const top = Object.entries(sum.byCategory)
+        .filter(([c, v]) => v > 0 && !isEssential(c, ctx.config))
+        .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0];
+      const topName = top ? ctx.config.categories.find((c) => c.id === top[0])?.name ?? top[0] : null;
+      return {
+        ...base,
+        fictional: true,
+        title: 'Ledger Seance',
+        text: `Candles lit. The spirits of ${prev.start.slice(0, 7)} speak: ${formatMoney(sum.discretionaryCents)} of discretionary spend${topName ? `, mostly ${topName} (${formatMoney(top[1])})` : ''}. (The seance is theater. The arithmetic is real, and nothing was changed.)`,
+      };
+    }
+    case 'budget-ghost-knock': {
+      if (ctx.utilization < 0.8 || ctx.utilization > 1) return null;
+      const left = Math.max(0, ctx.budget.monthlyCents - ctx.summary.discretionaryCents);
+      return { ...base, title: 'Budget Ghost Knocks', text: `Knock, knock. The budget is ${Math.round(ctx.utilization * 100)}% used, with ${formatMoney(left)} left before the limit.` };
+    }
+    case 'mirror-self': {
+      const scenarios = defaultScenarios(ctx.txs, ctx.config, ctx.recurring);
+      const results = scenarios.map((sc) => whatIf(allTxs, ctx.config, ctx.budget, ctx.asOf, ctx.period, sc)).filter((r) => r.removedCents > 0);
+      const best = results.sort((a, b) => b.removedCents - a.removedCents || a.scenario.id.localeCompare(b.scenario.id))[0];
+      if (!best) return null;
+      return { ...base, title: 'Mirror Self', text: `In the cracked mirror, another me appears. In that universe: ${best.scenario.label.toLowerCase()}. About ${formatMoney(best.monthlyCents)} per month stays in the pocket. ${best.label}` };
+    }
     case 'intervention': {
       const c = ctx.health.overBudgetCategories.length;
       return { ...base, title: 'Intervention', text: `I gathered the mutations. Pace is ${Math.round(ctx.health.pace * 100)}% of budget${c > 0 ? ` and ${c} categor${c === 1 ? 'y is' : 'ies are'} over limit` : ''}. An exorcism is available whenever you are ready.` };
     }
   }
+}
+
+/** The calendar month before the one that starts on `start`. */
+function previousMonth(start: string) {
+  const [y, m] = start.split('-').map(Number);
+  return monthPeriod(new Date(Date.UTC(y, m - 2, 1)).toISOString().slice(0, 10));
 }
 
 export interface EventInput {
@@ -93,6 +138,8 @@ export interface EventInput {
   /** Epoch ms each kind last fired. */
   lastFired: Partial<Record<EventKind, number>>;
   seed: string | number;
+  /** Full ledger, needed by events that look outside the current period. Those events are skipped when absent. */
+  allTxs?: Transaction[];
 }
 
 /** Deterministic for the same input. Respects cooldowns, stage gating and intensity. */
@@ -105,7 +152,7 @@ export function rollEvents(input: EventInput): GameEvent[] {
     const last = input.lastFired[kind];
     if (last !== undefined && input.now - last < EVENT_COOLDOWN_MS[kind]) continue;
     if (rng(`${input.seed}|${kind}`)() >= eventChance(kind, input.intensity)) continue;
-    const ev = build(kind, input.ctx, input.ctx.asOf);
+    const ev = build(kind, input.ctx, input.ctx.asOf, input.allTxs ?? []);
     if (ev) out.push(ev);
   }
   return out;

@@ -3,8 +3,8 @@ import type { CategoryConfig, HealthReport, Transaction } from '../finance';
 import type { AnalysisContext, Mutation } from '../mutation';
 import { clamp, rng } from '../util';
 
-export type PersonalityId = 'sarcastic-accountant' | 'chaotic-goblin' | 'passive-aggressive-ghost' | 'dramatic-victorian-demon';
-export const PERSONALITY_IDS: PersonalityId[] = ['sarcastic-accountant', 'chaotic-goblin', 'passive-aggressive-ghost', 'dramatic-victorian-demon'];
+export type PersonalityId = 'sarcastic-accountant' | 'chaotic-goblin' | 'passive-aggressive-ghost' | 'dramatic-victorian-demon' | 'corporate-lich';
+export const PERSONALITY_IDS: PersonalityId[] = ['sarcastic-accountant', 'chaotic-goblin', 'passive-aggressive-ghost', 'dramatic-victorian-demon', 'corporate-lich'];
 
 export type Stage = 'ghost' | 'glitching' | 'mutated' | 'possession';
 export const STAGES: Stage[] = ['ghost', 'glitching', 'mutated', 'possession'];
@@ -155,4 +155,40 @@ export function reactToTransaction(pet: PetState, tx: Transaction, config: Categ
   else if (-tx.amountCents >= 5000) reaction = { kind: 'big-spend', moodDelta: -6 };
   else reaction = { kind: 'spend', moodDelta: -2 };
   return { pet: normalize({ ...pet, mood: pet.mood + reaction.moodDelta, lastUpdated: now }), reaction };
+}
+
+/** Feed the Goblin: a once-a-day receipt shredding game. Pure scoring, no clock, no randomness. */
+export interface MiniGameState {
+  /** ISO date of the last claimed round, or null. */
+  lastPlayed: string | null;
+  /** Number of days a round was claimed. */
+  plays: number;
+  best: number;
+}
+
+export const emptyMiniGame = (): MiniGameState => ({ lastPlayed: null, plays: 0, best: 0 });
+
+/** Receipts in one round. */
+export const SHRED_TARGET = 12;
+
+export function canPlayToday(m: MiniGameState, today: string): boolean {
+  return m.lastPlayed !== today;
+}
+
+/** Shredded receipts to a mood bonus: 1 per 3 receipts, at most 4. Small by design. */
+export function shredBonus(shredded: number): { mood: number; trust: number } {
+  const n = clamp(Math.floor(Number.isFinite(shredded) ? shredded : 0), 0, SHRED_TARGET);
+  return { mood: Math.min(4, Math.floor(n / 3)), trust: n >= SHRED_TARGET ? 1 : 0 };
+}
+
+/** Claim a round. A second claim on the same day changes nothing. Trust and mood only go up. */
+export function claimShred(pet: PetState, m: MiniGameState, shredded: number, today: string, now: number): { pet: PetState; game: MiniGameState; granted: boolean } {
+  if (!canPlayToday(m, today)) return { pet, game: m, granted: false };
+  const n = clamp(Math.floor(Number.isFinite(shredded) ? shredded : 0), 0, SHRED_TARGET);
+  const b = shredBonus(n);
+  return {
+    pet: normalize({ ...pet, mood: pet.mood + b.mood, trust: pet.trust + b.trust, lastUpdated: Math.max(pet.lastUpdated, now) }),
+    game: { lastPlayed: today, plays: m.plays + 1, best: Math.max(m.best, n) },
+    granted: true,
+  };
 }

@@ -1,6 +1,7 @@
 import type { BudgetPeriod, Budget, CategoryConfig, Transaction } from '../finance/types';
 
-export const STORAGE_VERSION = 1;
+/** 2 added grimoire badges and visit streaks and the Feed the Goblin mini-game state, all under extras.game. */
+export const STORAGE_VERSION = 2;
 const KEY = 'debt-goblin:v1';
 const BACKUP_SLOTS = 3;
 
@@ -57,6 +58,18 @@ export function migrate(raw: unknown): AppData {
   if (!raw || typeof raw !== 'object') return emptyData();
   const r = raw as Partial<AppData>;
   const base = emptyData();
+  const extras = r.extras && typeof r.extras === 'object' ? { ...r.extras } : {};
+  // v1 -> v2: give the saved game the new fields. Everything already saved is kept untouched.
+  const game = extras.game;
+  if ((typeof r.version !== 'number' || r.version < 2) && game && typeof game === 'object') {
+    const g = game as Record<string, unknown>;
+    const grim = g.grimoire && typeof g.grimoire === 'object' ? (g.grimoire as Record<string, unknown>) : {};
+    extras.game = {
+      ...g,
+      grimoire: { badges: [], visits: { last: null, streak: 0, best: 0 }, ...grim },
+      minigame: g.minigame ?? { lastPlayed: null, plays: 0, best: 0 },
+    };
+  }
   return {
     version: STORAGE_VERSION,
     transactions: Array.isArray(r.transactions) ? r.transactions.filter(isTransaction) : base.transactions,
@@ -64,7 +77,7 @@ export function migrate(raw: unknown): AppData {
     budget: r.budget ?? null,
     period: r.period ?? null,
     lastSeen: typeof r.lastSeen === 'string' ? r.lastSeen : null,
-    extras: r.extras && typeof r.extras === 'object' ? r.extras : {},
+    extras,
   };
 }
 

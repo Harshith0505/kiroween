@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { Stage } from '../pet';
-import { GRID_H, GRID_W, defaultSprite, drawEgg, drawPet, hitTest, onBody } from '../render';
+import { GRID_H, GRID_W, dayPhase, defaultSprite, drawEgg, drawPet, hitTest, onBody } from '../render';
+import type { DayPhase } from '../render';
 import type { SpriteState, VesselId } from '../render';
 
 const W = 160;
@@ -25,7 +26,10 @@ export interface PetCanvasProps {
   onBody?: () => void;
 }
 
-function drawRoom(ctx: CanvasRenderingContext2D, stage: Stage, corruption: number, ms: number, reduced: boolean) {
+const DAY_TINT: Record<DayPhase, string | null> = { day: 'rgba(240,220,150,0.10)', dusk: 'rgba(200,110,60,0.10)', night: null };
+const SKY: Record<DayPhase, string> = { day: '#5f8fa0', dusk: '#6a4a5a', night: '#0a1510' };
+
+function drawRoom(ctx: CanvasRenderingContext2D, stage: Stage, corruption: number, ms: number, reduced: boolean, phase: DayPhase) {
   const tint: Record<Stage, string> = { ghost: '#13251f', glitching: '#161f2a', mutated: '#221a2e', possession: '#2a0d14' };
   ctx.fillStyle = tint[stage];
   ctx.fillRect(0, 0, W, H);
@@ -33,12 +37,18 @@ function drawRoom(ctx: CanvasRenderingContext2D, stage: Stage, corruption: numbe
   ctx.fillStyle = 'rgba(255,255,255,0.025)';
   for (let y = 0; y < H; y += 4) for (let x = (y / 4) % 2 ? 2 : 0; x < W; x += 4) ctx.fillRect(x, y, 2, 2);
   // Window with moon.
-  ctx.fillStyle = '#0a1510';
+  ctx.fillStyle = SKY[phase];
   ctx.fillRect(122, 14, 24, 28);
-  ctx.fillStyle = stage === 'possession' ? '#a82a3a' : '#d8e8c0';
-  ctx.fillRect(130, 20, 6, 6);
-  ctx.fillStyle = '#0a1510';
-  ctx.fillRect(132, 20, 3, 5);
+  if (phase === 'night') {
+    ctx.fillStyle = stage === 'possession' ? '#a82a3a' : '#d8e8c0';
+    ctx.fillRect(130, 20, 6, 6);
+    ctx.fillStyle = '#0a1510';
+    ctx.fillRect(132, 20, 3, 5);
+  } else {
+    // Sun by day, low red sun at dusk. Possession keeps the sun a dull red.
+    ctx.fillStyle = stage === 'possession' ? '#a82a3a' : phase === 'day' ? '#f0d860' : '#e08a3a';
+    ctx.fillRect(129, phase === 'day' ? 18 : 31, 7, 7);
+  }
   ctx.fillStyle = '#2a3a30';
   ctx.fillRect(133, 14, 2, 28);
   ctx.fillRect(122, 27, 24, 2);
@@ -56,6 +66,11 @@ function drawRoom(ctx: CanvasRenderingContext2D, stage: Stage, corruption: numbe
     ctx.fillStyle = 'rgba(138,88,200,0.35)';
     ctx.fillRect(40, 108, 80, 1);
     ctx.fillRect(52, 111, 56, 1);
+  }
+  const wash = DAY_TINT[phase];
+  if (wash) {
+    ctx.fillStyle = wash;
+    ctx.fillRect(0, 0, W, H);
   }
   ctx.fillStyle = `rgba(0,0,0,${Math.min(0.55, corruption / 180)})`;
   ctx.fillRect(0, 0, W, H);
@@ -145,7 +160,7 @@ export function PetCanvas(props: PetCanvasProps) {
         reducedMotion: p.reducedMotion,
         glitch: p.stage === 'glitching' ? 1 : p.stage === 'possession' ? Math.min(2, p.horror) : p.stage === 'mutated' ? Math.min(1, p.horror) : 0,
       };
-      drawRoom(ctx, p.stage, p.corruption, ms, p.reducedMotion);
+      drawRoom(ctx, p.stage, p.corruption, ms, p.reducedMotion, dayPhase(new Date().getHours()));
       const px = p.still ? (W - SPR_W) / 2 : Math.round(sm.x);
       drawPet(ctx, st, S, px, HEIGHT_OFFSET);
       (canvas as HTMLCanvasElement & { __pos?: number }).__pos = px;

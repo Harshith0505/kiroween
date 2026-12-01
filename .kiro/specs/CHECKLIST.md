@@ -54,3 +54,13 @@ Tick items as they are completed.
 - [x] Persistence and offline catch-up on load
 - [x] Testing Library flows: summon from demo, add expense, reload restores
 - [ ] Manual check of speech recognition and webcam palm in a real browser (not runnable in the sandbox)
+
+## gameplay-horror-expansion (FEAT-002)
+- [x] Mutations: Impulse Imp, Weekend Wraith, Gaming Gremlin, Restaurant Revenant
+- [x] Events: Ledger Seance, Budget Ghost Knock, Mirror Self
+- [x] Streaks and Badges of the Grimoire, storage schema v2 with migration test
+- [x] Corporate Lich personality
+- [x] Feed the Goblin mini-game (keyboard accessible, reduced-motion button alternative)
+- [x] Day/night room, idle animation variants, screen shake and CRT glitch (reduced-motion gated)
+- [x] Haunting Report PNG card (aggregate percentages only)
+- [ ] Manual look at the new visuals in a real browser

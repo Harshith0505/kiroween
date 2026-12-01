@@ -1,11 +1,11 @@
 import { assignIds, categorize, dayNumber, defaultCategoryConfig, monthPeriod, parseAmountToCents, summarize, transactionKey } from '../finance';
 import type { Budget, CategoryConfig, Transaction } from '../finance';
-import { awardArtifacts, emptyGrimoire, recordEvolution } from '../grimoire';
-import type { ArtifactDef, GrimoireState } from '../grimoire';
+import { awardArtifacts, awardBadges, emptyGrimoire, noDeliveryStreak, normalizeGrimoire, recordEvolution, recordVisit } from '../grimoire';
+import type { ArtifactDef, BadgeDef, GrimoireState } from '../grimoire';
 import { buildContext, detectMutations } from '../mutation';
 import type { AnalysisContext, Mutation } from '../mutation';
-import { catchUp, createPet, moodBaseline, reactToTransaction, syncPet } from '../pet';
-import type { PersonalityId, PetState, Reaction } from '../pet';
+import { catchUp, createPet, emptyMiniGame, moodBaseline, reactToTransaction, syncPet } from '../pet';
+import type { MiniGameState, PersonalityId, PetState, Reaction } from '../pet';
 import { pactProgress } from '../ritual';
 import type { Pact } from '../ritual';
 import type { EventKind, HorrorIntensity } from '../events';
@@ -36,6 +36,7 @@ export interface GameState {
   /** Everything the creature has said, newest last. Shown in the Grimoire. */
   dialogueLog: string[];
   settings: Settings;
+  minigame: MiniGameState;
 }
 
 export const DEFAULT_BUDGET: Budget = { monthlyCents: 40000, perCategory: {} };
@@ -64,6 +65,7 @@ export function defaultState(now: number): GameState {
     recentLines: [],
     dialogueLog: [],
     settings: { muted: false, reducedMotion: prefersReducedMotion(), horror: 2, voice: false },
+    minigame: emptyMiniGame(),
   };
 }
 
@@ -99,6 +101,7 @@ function underBudgetPeriods(s: GameState, current: string): number {
 export interface Recomputed {
   state: GameState;
   awarded: ArtifactDef[];
+  badges: BadgeDef[];
   evolved: boolean;
   derived: Derived;
 }
@@ -126,7 +129,20 @@ export function recompute(s: GameState, today: string, now: number): Recomputed 
     },
     today,
   );
-  return { state: { ...s, pet, grimoire: res.grimoire }, awarded: res.awarded, evolved, derived: d };
+  const visited = recordVisit(res.grimoire, today);
+  const badgeRes = awardBadges(
+    visited,
+    {
+      ritualsCompleted: s.ritualsCompleted,
+      pactsKept: pactsKept(s.pacts, s.transactions, today, s.config),
+      transactionCount: s.transactions.length,
+      noDeliveryDays: noDeliveryStreak(s.transactions, s.config, d.asOf),
+      visitStreak: visited.visits.streak,
+      goblinFeedings: s.minigame.plays,
+    },
+    today,
+  );
+  return { state: { ...s, pet, grimoire: badgeRes.grimoire }, awarded: res.awarded, badges: badgeRes.awarded, evolved, derived: d };
 }
 
 export interface ManualDraft {
@@ -192,7 +208,8 @@ export function fromAppData(data: AppData, now: number): GameState {
     config: data.categoryConfig ?? base.config,
     budget: data.budget ?? base.budget,
     settings: { ...base.settings, ...(saved.settings ?? {}) },
-    grimoire: { ...emptyGrimoire(), ...(saved.grimoire ?? {}) },
+    grimoire: normalizeGrimoire(saved.grimoire),
+    minigame: { ...emptyMiniGame(), ...(saved.minigame ?? {}) },
     pacts: saved.pacts ?? [],
     lastFired: saved.lastFired ?? {},
     recentLines: saved.recentLines ?? [],
