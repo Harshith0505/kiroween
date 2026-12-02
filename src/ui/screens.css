@@ -273,10 +273,22 @@ code { padding: 1px 5px; font-family: ui-monospace, 'Cascadia Mono', Menlo, mono
 /* ---------- Grimoire: a cursed encyclopedia ---------- */
 .book { position: relative; margin-top: var(--sp-3); background: linear-gradient(90deg, #160f1d 0, #1e1528 3%, #1b1325 97%, #120c18 100%); border: 2px solid #4a2f54; border-radius: 6px 14px 14px 6px; box-shadow: var(--sh-2), inset 8px 0 18px rgba(0, 0, 0, 0.45); }
 .book::before { content: ''; position: absolute; top: 0; bottom: 0; left: 10px; width: 2px; background: repeating-linear-gradient(180deg, #6e4a7a 0 6px, transparent 6px 12px); opacity: 0.6; }
-.panel .tabs.bookmarks { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; padding: var(--sp-2) var(--sp-3) 0 var(--sp-5); background: transparent; border: 0; border-bottom: 1px solid #4a2f54; border-radius: 0; }
-.panel .bookmarks .tab { min-height: 30px; padding: 4px 10px; font-size: 12px; color: var(--c-ink-dim); background: #241a30; border: 1px solid #4a2f54; border-bottom: 0; border-radius: 6px 6px 0 0; }
-.panel .bookmarks .tab:hover { color: var(--c-ink); background: #2e2140; }
-.panel .bookmarks .tab[aria-selected='true'] { color: #10160a; background: var(--c-lime); border-color: var(--c-lime); box-shadow: 0 -4px 12px rgba(182, 255, 59, 0.25); }
+.panel .tabs.bookmarks { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px 4px; margin: 0; padding: var(--sp-3) var(--sp-3) 0 var(--sp-5); background: transparent; border: 0; border-bottom: 2px solid #5a3a64; border-radius: 0; }
+/* Grimoire chapters are stitched leather bookmarks; the open chapter is a crimson ribbon with a lit candle. */
+.panel .bookmarks .tab {
+  min-height: 34px; padding: 6px 12px 7px; font-size: 13px; font-weight: 650; color: #d8cde4; transform-origin: 50% 100%;
+  background: radial-gradient(ellipse 60% 50% at 30% 20%, rgba(255, 255, 255, 0.06), transparent 70%), linear-gradient(180deg, #3b2b45, #2a1f33);
+  border: 1px solid #5a3f66; border-bottom: 0; border-radius: 7px 7px 0 0; box-shadow: inset 0 0 0 3px #2a1f33, inset 0 0 0 4px rgba(236, 217, 92, 0.16);
+}
+.panel .bookmarks .tab:nth-child(odd) { transform: rotate(-1deg); }
+.panel .bookmarks .tab:hover { color: #fff; transform: translateY(-2px) rotate(0); }
+.panel .bookmarks .tab[aria-selected='true'] {
+  min-height: 40px; padding-top: 9px; color: #ffe4e9; transform: none;
+  background: radial-gradient(ellipse 60% 60% at 50% 25%, rgba(236, 217, 92, 0.16), transparent 70%), linear-gradient(180deg, #8a1f35, #5a1022);
+  border-color: var(--c-crimson); box-shadow: inset 0 0 0 3px #5a1022, inset 0 0 0 4px rgba(255, 200, 210, 0.3), 0 -4px 14px rgba(226, 57, 79, 0.35);
+}
+.panel .bookmarks .tab[aria-selected='true']::before { content: ''; flex: none; width: 6px; height: 9px; border-radius: 50% 50% 40% 40%; background: var(--c-yellow); box-shadow: 0 0 8px var(--c-yellow), 0 0 14px rgba(236, 217, 92, 0.5); animation: candle 3.4s ease-in-out infinite; }
+@keyframes candle { 0%, 100% { transform: scale(1); } 50% { transform: scale(0.85, 1.12); } }
 .page { padding: var(--sp-3) var(--sp-4) var(--sp-4) var(--sp-5); background: repeating-linear-gradient(180deg, transparent 0 27px, rgba(185, 163, 232, 0.06) 27px 28px); animation: page-in var(--t-med) var(--ease-out) 1; min-height: 200px; }
 @keyframes page-in { from { opacity: 0; transform: translateX(8px); } to { opacity: 1; transform: none; } }
 .panel .page-intro { margin: 0 0 var(--sp-3); font-family: Georgia, 'Times New Roman', serif; font-style: italic; color: var(--c-lavender); }
