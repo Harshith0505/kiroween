@@ -200,10 +200,12 @@ export function toAppData(s: GameState, now: number): AppData {
 export function fromAppData(data: AppData, now: number): GameState {
   const base = defaultState(now);
   const saved = data.extras[EXTRA_KEY] as Partial<GameState> | undefined;
-  if (!saved || typeof saved !== 'object' || !saved.pet) return base;
+  if (!saved || typeof saved !== 'object') return { ...base, transactions: data.transactions, config: data.categoryConfig ?? base.config, budget: data.budget ?? base.budget };
   const merged: GameState = {
     ...base,
     ...saved,
+    pet: { ...base.pet, ...(saved.pet ?? {}) },
+    vessel: saved.vessel ?? base.vessel,
     transactions: data.transactions,
     config: data.categoryConfig ?? base.config,
     budget: data.budget ?? base.budget,

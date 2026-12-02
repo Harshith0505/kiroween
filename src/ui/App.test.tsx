@@ -69,4 +69,40 @@ describe('Debt Goblin app', () => {
     await waitFor(() => expect(store.load().transactions.length).toBe(0));
     expect(screen.getByText(/SUMMONING RITUAL/)).toBeTruthy();
   }, 30000);
+
+  it('opens malformed saved data with a recovery notice instead of crashing, keeping valid parts', async () => {
+    const kv = memoryKv();
+    const blob = {
+      version: 2,
+      transactions: [{ id: 'a#0', date: '2025-03-01', description: 'Fictional Owl Cafe', amountCents: -450, category: 'coffee' }, { id: 7 }],
+      categoryConfig: { categories: 'broken', merchantOverrides: 3 },
+      budget: { monthlyCents: 'lots', perCategory: { coffee: 'x' } },
+      extras: { game: { onboarded: true, pet: { name: 'Mortimer', health: 'max', stage: 'zombie', mutationIds: 'none' }, settings: 5, grimoire: { diary: 'x', visits: [] }, pacts: 'x' } },
+    };
+    const raw = JSON.stringify(blob);
+    kv.setItem('debt-goblin:v1', raw);
+    const store = createStore(kv);
+    render(<App store={store} />);
+    expect(await screen.findByText('Ledger status')).toBeTruthy();
+    expect(screen.getByText(/Some saved data was damaged/)).toBeTruthy();
+    expect(kv.getItem('debt-goblin:v1:corrupt.1')).toBe(raw);
+    fireEvent.click(screen.getByText('Ledger', { selector: '.tab' }));
+    expect(screen.getByText('Fictional Owl Cafe')).toBeTruthy();
+    fireEvent.click(screen.getByText('Start fresh (backups are kept)'));
+    expect(await screen.findByText(/SUMMONING RITUAL/)).toBeTruthy();
+    expect(kv.getItem('debt-goblin:v1:corrupt.1')).toBe(raw);
+  }, 30000);
+
+  it('a stale tab returns to onboarding and writes nothing after another tab deletes all data', async () => {
+    const kv = memoryKv();
+    const store = createStore(kv);
+    await summon(store);
+    await waitFor(() => expect(kv.getItem('debt-goblin:v1')).not.toBeNull());
+    createStore(kv).reset();
+    fireEvent.click(screen.getByText('Sleep', { selector: '.cbtn' }));
+    expect(await screen.findByText(/deleted in another tab/)).toBeTruthy();
+    expect(screen.getByText(/SUMMONING RITUAL/)).toBeTruthy();
+    expect(kv.getItem('debt-goblin:v1')).toBeNull();
+    expect(kv.getItem('debt-goblin:v1:good')).toBeNull();
+  }, 30000);
 });

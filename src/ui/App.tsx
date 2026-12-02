@@ -9,8 +9,9 @@ import { startAmbient, playSfx, setMuted, stopAmbient, stopSpeaking, getVoicePro
 import { applyAction, claimShred, createPet, catchUp, emptyMiniGame, moodBaseline } from '../pet';
 import type { CareAction, PetState } from '../pet';
 import type { Pact } from '../ritual';
-import { browserStore } from '../storage';
-import type { DataStore } from '../storage';
+import { browserStore, StaleGenerationError } from '../storage';
+import type { AppData, DataStore } from '../storage';
+import { RecoveryNotice } from './Recovery';
 import { PetCanvas } from './PetCanvas';
 import { Onboarding } from './Onboarding';
 import { AddExpenseForm } from './forms';
@@ -44,6 +45,9 @@ export function App({ store: injected }: { store?: DataStore }) {
   const store = useMemo(() => injected ?? browserStore(), [injected]);
   const [game, setGameRaw] = useState<GameState>(() => fromAppData(store.load(), Date.now()));
   const [skippedRows] = useState(() => store.skippedRows());
+  const [recovery, setRecovery] = useState(() => store.recovery());
+  const [deletedElsewhere, setDeletedElsewhere] = useState(false);
+  const skipSave = useRef(false);
   const gameRef = useRef(game);
   const [view, setView] = useState<View>('status');
   const [selected, setSelected] = useState<string | null>(null);
@@ -136,16 +140,85 @@ export function App({ store: injected }: { store?: DataStore }) {
     runEvents(`boot|${todayIso(Date.now())}|${s.pet.name}`);
   }, [commit, afterRecompute, say, runEvents, store]);
 
-  // Persist. A deleted game is never written back until onboarding finishes.
+  /** All data was deleted from another tab: go back to onboarding and write nothing. */
+  const onDeletedElsewhere = useCallback(() => {
+    store.adopt();
+    stopAmbient();
+    stopSpeaking();
+    const fresh = defaultState(Date.now());
+    gameRef.current = fresh;
+    setGameRaw(fresh);
+    setNotices([]);
+    setBubble('');
+    setRitualFor(null);
+    setView('status');
+    setRecovery(null);
+    setDeletedElsewhere(true);
+  }, [store]);
+
+  /** Another tab's changes arrive as merged data. Show them without writing them back. */
+  const adoptMerged = useCallback((merged: AppData) => {
+    const g = fromAppData(merged, Date.now());
+    gameRef.current = g;
+    skipSave.current = true;
+    setGameRaw(g);
+  }, []);
+
+  const differs = (a: AppData, b: AppData) => JSON.stringify({ ...a, lastSeen: null }) !== JSON.stringify({ ...b, lastSeen: null });
+
+  // Persist. A deleted game is never written back until onboarding finishes. A stale tab is rejected at the storage boundary.
   useEffect(() => {
     if (!game.onboarded) return;
-    try {
-      store.save(toAppData(game, Date.now()));
-      setSaveFailed(false);
-    } catch {
-      setSaveFailed(true);
+    if (skipSave.current) {
+      skipSave.current = false;
+      return;
     }
-  }, [game, store]);
+    try {
+      const sent = toAppData(game, Date.now());
+      const merged = store.save(sent);
+      setSaveFailed(false);
+      if (differs(merged, sent)) adoptMerged(merged);
+    } catch (e) {
+      if (e instanceof StaleGenerationError) onDeletedElsewhere();
+      else setSaveFailed(true);
+    }
+  }, [game, store, adoptMerged, onDeletedElsewhere]);
+
+  // Cross-tab sync: another tab saved, or deleted everything.
+  useEffect(() => {
+    const sync = () => {
+      const st = store.status();
+      if (st === 'deleted') return onDeletedElsewhere();
+      if (st !== 'changed') return;
+      try {
+        if (gameRef.current.onboarded) {
+          const sent = toAppData(gameRef.current, Date.now());
+          const merged = store.refresh(sent);
+          if (differs(merged, sent)) adoptMerged(merged);
+        } else {
+          const data = store.load();
+          if ((data.extras.game as { onboarded?: boolean } | undefined)?.onboarded) {
+            adoptMerged(data);
+            setDeletedElsewhere(false);
+          }
+        }
+      } catch (e) {
+        if (e instanceof StaleGenerationError) onDeletedElsewhere();
+      }
+    };
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === null || e.key === 'debt-goblin:v1' || e.key === 'debt-goblin:v1:gen') sync();
+    };
+    const onVisible = () => document.visibilityState === 'visible' && sync();
+    window.addEventListener('storage', onStorage);
+    window.addEventListener('focus', sync);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      window.removeEventListener('storage', onStorage);
+      window.removeEventListener('focus', sync);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [store, adoptMerged, onDeletedElsewhere]);
 
   useEffect(() => {
     setMuted(game.settings.muted);
@@ -299,6 +372,14 @@ export function App({ store: injected }: { store?: DataStore }) {
     say('A fresh start. I remember nothing. Your ledger remembers everything.');
   };
 
+  const startFresh = () => {
+    store.startFresh();
+    const fresh = defaultState(Date.now());
+    gameRef.current = fresh;
+    setGameRaw(fresh);
+    setRecovery(null);
+  };
+
   const deleteAll = () => {
     store.reset();
     stopAmbient();
@@ -309,11 +390,31 @@ export function App({ store: injected }: { store?: DataStore }) {
     setNotices([]);
     setBubble('');
     setView('status');
+    setRecovery(null);
   };
 
   if (!game.onboarded) {
     return (
       <Shell game={game} reduced={reduced}>
+      {deletedElsewhere && (
+        <div className="notices" role="alert">
+          <div className="notice fake">
+            All data was deleted in another tab. This tab did not save anything. Start again below.
+            <button type="button" className="btn tiny alt" onClick={() => setDeletedElsewhere(false)}>
+              Dismiss
+            </button>
+          </div>
+        </div>
+      )}
+      {recovery && (
+        <RecoveryNotice
+          store={store}
+          issues={recovery.issues}
+          skippedRows={skippedRows}
+          onDone={() => (store.acknowledgeRecovery(), setRecovery(null))}
+          onStartFresh={startFresh}
+        />
+      )}
         <Onboarding
           state={game}
           today={today}
@@ -357,10 +458,24 @@ export function App({ store: injected }: { store?: DataStore }) {
         <h1 className="logo">DEBT GOBLIN</h1>
         <p className="tagline">Your spending habits have come back to haunt you.</p>
       </header>
-      {skippedRows > 0 && (
+      {deletedElsewhere && (
         <div className="notices" role="alert">
-          <div className="notice fake">{skippedRows} saved transaction{skippedRows === 1 ? ' was' : 's were'} unreadable and skipped. The original data is kept in a backup key in browser storage until you reset.</div>
+          <div className="notice fake">
+            All data was deleted in another tab. This tab did not save anything. Start again below.
+            <button type="button" className="btn tiny alt" onClick={() => setDeletedElsewhere(false)}>
+              Dismiss
+            </button>
+          </div>
         </div>
+      )}
+      {recovery && (
+        <RecoveryNotice
+          store={store}
+          issues={recovery.issues}
+          skippedRows={skippedRows}
+          onDone={() => (store.acknowledgeRecovery(), setRecovery(null))}
+          onStartFresh={startFresh}
+        />
       )}
       {saveFailed && (
         <div className="notices" role="alert">

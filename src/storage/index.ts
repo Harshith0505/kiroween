@@ -1,8 +1,12 @@
 import type { BudgetPeriod, Budget, CategoryConfig, Transaction } from '../finance/types';
+import { Issues, isRec, sanitizeBudget, sanitizeCategoryConfig, sanitizeExtras, sanitizePeriod, sanitizeTransactions } from './validate';
 
 /** 2 added grimoire badges and visit streaks and the Feed the Goblin mini-game state, all under extras.game. */
 export const STORAGE_VERSION = 2;
 const KEY = 'debt-goblin:v1';
+const GOOD = 'good';
+const V1 = 'v1-backup';
+const GEN = 'gen';
 const BACKUP_SLOTS = 3;
 
 /** Minimal key-value surface so a Supabase-backed store can replace localStorage later. */
@@ -24,9 +28,50 @@ export interface AppData {
   extras: Record<string, unknown>;
 }
 
+/** Thrown at the write boundary when another tab deleted all data after this tab loaded its generation. */
+export class StaleGenerationError extends Error {
+  constructor() {
+    super('Saved data was deleted in another tab. This tab must not write it back.');
+    this.name = 'StaleGenerationError';
+  }
+}
+
+export interface RecoveryInfo {
+  /** Human-readable list of what was invalid and dropped. */
+  issues: string[];
+}
+
+export interface RawBackup {
+  label: string;
+  key: string;
+  raw: string;
+}
+
 export interface DataStore {
   load(): AppData;
-  save(data: AppData): void;
+  /**
+   * Write data. Throws StaleGenerationError (and writes nothing, not even backups) when all data was
+   * deleted from another tab. When another tab saved since this tab last read, the two are merged
+   * (three-way, against what this tab last saw) and the merged result is returned and written.
+   */
+  save(data: AppData): AppData;
+  /**
+   * Fold another tab's saved changes into `current` WITHOUT writing, and return the merged data.
+   * Use on a cross-tab notification; the merged result is written by the next ordinary save.
+   * Throws StaleGenerationError after a delete-all elsewhere.
+   */
+  refresh(current: AppData): AppData;
+  /** Set when the last load found invalid saved data. Stays set until acknowledgeRecovery(). */
+  recovery(): RecoveryInfo | null;
+  acknowledgeRecovery(): void;
+  /** Every preserved raw payload (corrupt slots, last known-good, v1 pre-migration). */
+  rawBackups(): RawBackup[];
+  /** 'deleted': all data was deleted in another tab. 'changed': another tab saved. 'ok': nothing new. */
+  status(): 'ok' | 'changed' | 'deleted';
+  /** Accept the current generation after learning of a deletion, so this tab starts clean. */
+  adopt(): void;
+  /** Drop the current saved payload only. Backups are kept. For the recovery path. */
+  startFresh(): void;
   exportJson(): string;
   importJson(json: string): AppData;
   /** Rows dropped as invalid by the most recent load(); the raw blob is kept in `:corrupt.1` to `:corrupt.3` slots. */
@@ -39,26 +84,19 @@ export function emptyData(): AppData {
   return { version: STORAGE_VERSION, transactions: [], categoryConfig: null, budget: null, period: null, lastSeen: null, extras: {} };
 }
 
-function isTransaction(t: unknown): t is Transaction {
-  if (!t || typeof t !== 'object') return false;
-  const x = t as Record<string, unknown>;
-  return (
-    typeof x.id === 'string' &&
-    typeof x.date === 'string' &&
-    /^\d{4}-\d{2}-\d{2}$/.test(x.date) &&
-    typeof x.description === 'string' &&
-    typeof x.amountCents === 'number' &&
-    Number.isInteger(x.amountCents) &&
-    typeof x.category === 'string'
-  );
-}
-
-/** Upgrade older shapes and fill gaps. Unknown or corrupt input yields empty data. */
-export function migrate(raw: unknown): AppData {
-  if (!raw || typeof raw !== 'object') return emptyData();
-  const r = raw as Partial<AppData>;
-  const base = emptyData();
-  const extras = r.extras && typeof r.extras === 'object' ? { ...r.extras } : {};
+/**
+ * Validate and upgrade saved data. Never throws. Invalid parts are dropped and listed in `issues`,
+ * every independently valid part is kept.
+ */
+export function migrateWithIssues(raw: unknown): { data: AppData; issues: string[] } {
+  const issues = new Issues();
+  if (!isRec(raw)) {
+    if (raw !== null && raw !== undefined) issues.add('saved data is not an object');
+    return { data: emptyData(), issues: issues.list };
+  }
+  const r = raw;
+  if (typeof r.version === 'number' && r.version > STORAGE_VERSION) issues.add(`saved by a newer version (${r.version}), some fields may be lost`);
+  const extras = sanitizeExtras(r.extras, issues);
   // v1 -> v2: give the saved game the new fields. Everything already saved is kept untouched.
   const game = extras.game;
   if ((typeof r.version !== 'number' || r.version < 2) && game && typeof game === 'object') {
@@ -70,27 +108,141 @@ export function migrate(raw: unknown): AppData {
       minigame: g.minigame ?? { lastPlayed: null, plays: 0, best: 0 },
     };
   }
+  const data: AppData = {
+    version: STORAGE_VERSION,
+    transactions: sanitizeTransactions(r.transactions, issues),
+    categoryConfig: sanitizeCategoryConfig(r.categoryConfig, issues),
+    budget: sanitizeBudget(r.budget, issues),
+    period: sanitizePeriod(r.period, issues),
+    lastSeen: typeof r.lastSeen === 'string' && !Number.isNaN(Date.parse(r.lastSeen)) ? r.lastSeen : null,
+    extras,
+  };
+  if (r.lastSeen !== undefined && r.lastSeen !== null && data.lastSeen === null) issues.add('lastSeen is not a valid timestamp and was dropped');
+  return { data, issues: issues.list };
+}
+
+/** Upgrade older shapes and fill gaps. Unknown or corrupt input yields empty data. */
+export function migrate(raw: unknown): AppData {
+  return migrateWithIssues(raw).data;
+}
+
+const J = (v: unknown) => JSON.stringify(v ?? null);
+const txOrder = (a: Transaction, b: Transaction) => a.date.localeCompare(b.date) || (a.time ?? '').localeCompare(b.time ?? '') || a.id.localeCompare(b.id);
+
+/** Per key: this tab's value if it changed since `base`, otherwise the other tab's value. */
+function mergeRecord(base: Record<string, unknown>, ours: Record<string, unknown>, theirs: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const k of new Set([...Object.keys(base), ...Object.keys(ours), ...Object.keys(theirs)])) {
+    const v = J(ours[k]) !== J(base[k]) ? ours[k] : theirs[k];
+    if (v !== undefined) out[k] = v;
+  }
+  return out;
+}
+
+/**
+ * Three-way merge so two tabs editing at once do not lose each other's work.
+ * Transactions merge by id (added, removed and edited rows from this tab are applied onto the other tab's list).
+ * Other fields take this tab's value only when this tab changed it.
+ */
+export function mergeData(base: AppData, ours: AppData, theirs: AppData): AppData {
+  const baseTx = new Map(base.transactions.map((t) => [t.id, t]));
+  const oursIds = new Set(ours.transactions.map((t) => t.id));
+  const rows = new Map(theirs.transactions.filter((t) => !(baseTx.has(t.id) && !oursIds.has(t.id))).map((t) => [t.id, t]));
+  for (const t of ours.transactions) {
+    const b = baseTx.get(t.id);
+    if (!b || J(b) !== J(t)) rows.set(t.id, t);
+  }
+  const pick = <T,>(b: T, o: T, t: T): T => (J(o) !== J(b) ? o : t);
+  const extras = mergeRecord(base.extras, ours.extras, theirs.extras);
+  const og = ours.extras.game;
+  const tg = theirs.extras.game;
+  if (isRec(og) && isRec(tg)) {
+    const bg = isRec(base.extras.game) ? base.extras.game : {};
+    extras.game = mergeRecord(bg, og, tg);
+  }
+  const lastSeen = [ours.lastSeen, theirs.lastSeen].filter((x): x is string => !!x).sort().pop() ?? null;
   return {
     version: STORAGE_VERSION,
-    transactions: Array.isArray(r.transactions) ? r.transactions.filter(isTransaction) : base.transactions,
-    categoryConfig: r.categoryConfig ?? null,
-    budget: r.budget ?? null,
-    period: r.period ?? null,
-    lastSeen: typeof r.lastSeen === 'string' ? r.lastSeen : null,
+    transactions: [...rows.values()].sort(txOrder),
+    categoryConfig: pick(base.categoryConfig, ours.categoryConfig, theirs.categoryConfig),
+    budget: pick(base.budget, ours.budget, theirs.budget),
+    period: pick(base.period, ours.period, theirs.period),
+    lastSeen,
     extras,
   };
 }
 
+interface Stored {
+  raw: string | null;
+  data: AppData;
+  issues: string[];
+  rev: number;
+  salvaged: string[];
+  /** Version number found in the payload, or null when absent or unreadable. */
+  version: number | null;
+  unreadable: boolean;
+  rows: number;
+}
+
 export function createStore(kv: KeyValueStore, key: string = KEY): DataStore {
+  const slots = [1, 2, 3].map((i) => `${key}:corrupt.${i}`);
+  const genKey = `${key}:${GEN}`;
+  const goodKey = `${key}:${GOOD}`;
+  const v1Key = `${key}:${V1}`;
+  const readGen = (): string => {
+    try {
+      return kv.getItem(genKey) ?? '0';
+    } catch {
+      return '0';
+    }
+  };
+  /** The generation this tab believes is current. Only changes by reset() here or adopt(). */
+  let gen = readGen();
+  let baseData: AppData = emptyData();
+  let baseRev = 0;
+  let recoveryInfo: RecoveryInfo | null = null;
+  let skipped = 0;
+  let baseKnown = false;
+  let acknowledged = false;
+
+  const assertFresh = () => {
+    if (readGen() !== gen) throw new StaleGenerationError();
+  };
+
+  const readStored = (): Stored => {
+    const raw = kv.getItem(key);
+    const none = { raw, data: emptyData(), issues: [] as string[], rev: 0, salvaged: [] as string[], version: null, unreadable: false, rows: 0 };
+    if (raw === null || raw === '') return { ...none, raw: raw === '' ? raw : null, unreadable: raw === '' };
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      return { ...none, issues: ['saved data is not readable JSON'], unreadable: true };
+    }
+    const { data, issues } = migrateWithIssues(parsed);
+    const o = isRec(parsed) ? parsed : {};
+    const rows = Array.isArray(o.transactions) ? o.transactions.length : 0;
+    return {
+      raw,
+      data,
+      issues,
+      rev: typeof o.rev === 'number' && Number.isInteger(o.rev) && o.rev >= 0 ? o.rev : 0,
+      salvaged: Array.isArray(o.salvaged) ? o.salvaged.filter((x): x is string => typeof x === 'string') : [],
+      version: typeof o.version === 'number' ? o.version : null,
+      unreadable: !isRec(parsed),
+      rows,
+    };
+  };
+
   /**
    * Keep the unreadable raw string in rotating slots (`:corrupt.1` newest to `:corrupt.3` oldest) so a
    * later save or another corruption cannot destroy it. An identical blob is not stored twice.
+   * The last known-good copy lives in its own key and is never touched here.
    */
-  const backupCorrupt = () => {
+  const backupCorrupt = (raw: string | null) => {
     try {
-      const raw = kv.getItem(key);
       if (raw === null) return;
-      const slots = [1, 2, 3].map((i) => `${key}:corrupt.${i}`);
+      assertFresh();
       if (slots.some((k) => kv.getItem(k) === raw)) return;
       for (let i = BACKUP_SLOTS - 1; i > 0; i--) {
         const prev = kv.getItem(slots[i - 1]);
@@ -98,43 +250,165 @@ export function createStore(kv: KeyValueStore, key: string = KEY): DataStore {
       }
       kv.setItem(slots[0], raw);
     } catch {
-      /* storage unavailable, nothing more to do */
+      /* storage unavailable or stale, nothing more to do */
     }
   };
-  let skipped = 0;
+
+  const wipe = () => {
+    for (const k of [key, `${key}:corrupt`, ...slots, goodKey, v1Key]) kv.removeItem(k);
+  };
+
+  const readInto = (st: Stored) => {
+    baseData = st.data;
+    baseRev = st.rev;
+    baseKnown = true;
+    skipped = st.rows - st.data.transactions.length;
+  };
+
   const load = (): AppData => {
     try {
-      const s = kv.getItem(key);
-      if (!s) {
-        skipped = 0;
-        return emptyData();
+      const st = readStored();
+      readInto(st);
+      if (st.issues.length > 0) {
+        skipped = Math.max(0, skipped);
+        backupCorrupt(st.raw);
+        recoveryInfo = { issues: st.issues };
+      } else if (st.salvaged.length > 0 && !acknowledged) {
+        recoveryInfo = recoveryInfo ?? { issues: st.salvaged };
       }
-      const parsed: unknown = JSON.parse(s);
-      const data = migrate(parsed);
-      const rawRows = (parsed as { transactions?: unknown } | null)?.transactions;
-      skipped = Array.isArray(rawRows) ? rawRows.length - data.transactions.length : 0;
-      if (skipped > 0) backupCorrupt();
-      return data;
+      return st.data;
     } catch {
       skipped = 0;
-      backupCorrupt();
       return emptyData();
     }
   };
+
+  /** Back up what is about to be replaced. The caller has already checked the generation. */
+  const preserveBeforeWrite = (cur: Stored) => {
+    if (cur.raw === null) return;
+    if (cur.issues.length > 0) {
+      backupCorrupt(cur.raw);
+      return;
+    }
+    // Pre-v2 data is kept once, before the first v2 save replaces it.
+    if ((cur.version === null || cur.version < 2) && kv.getItem(v1Key) === null) kv.setItem(v1Key, cur.raw);
+    // Last known-good: only ever a payload that validated clean and was not a salvaged recovery.
+    if (cur.salvaged.length === 0 && kv.getItem(goodKey) !== cur.raw) kv.setItem(goodKey, cur.raw);
+  };
+
+  const write = (data: AppData, cur: Stored): AppData => {
+    const payload = JSON.stringify({ ...data, version: STORAGE_VERSION, rev: cur.rev + 1, ...(recoveryInfo ? { salvaged: recoveryInfo.issues } : {}) });
+    kv.setItem(key, payload);
+    // Close the check-then-write window: a delete-all that raced this write wins.
+    if (readGen() !== gen) {
+      wipe();
+      throw new StaleGenerationError();
+    }
+    baseData = data;
+    baseRev = cur.rev + 1;
+    baseKnown = true;
+    return data;
+  };
+
+  const canon = (a: AppData) => J({ ...a, lastSeen: null, transactions: [...a.transactions].sort(txOrder) });
+  const sameIgnoringSeen = (a: AppData, b: AppData) => canon(a) === canon(b);
+
   return {
     load,
     skippedRows: () => skipped,
-    save: (data) => kv.setItem(key, JSON.stringify({ ...data, version: STORAGE_VERSION })),
+    recovery: () => recoveryInfo,
+    acknowledgeRecovery: () => {
+      recoveryInfo = null;
+      acknowledged = true;
+    },
+    rawBackups() {
+      const out: RawBackup[] = [];
+      const add = (label: string, k: string) => {
+        const raw = kv.getItem(k);
+        if (raw !== null) out.push({ label, key: k, raw });
+      };
+      slots.forEach((k, i) => add(`Unreadable data copy ${i + 1}`, k));
+      add('Last known-good copy', goodKey);
+      add('Copy from before the version 2 upgrade', v1Key);
+      return out;
+    },
+    status() {
+      if (readGen() !== gen) return 'deleted';
+      try {
+        const raw = kv.getItem(key);
+        if (raw === null) return baseRev === 0 ? 'ok' : 'changed';
+        const parsed: unknown = JSON.parse(raw);
+        const rev = isRec(parsed) && typeof parsed.rev === 'number' ? parsed.rev : 0;
+        return rev === baseRev ? 'ok' : 'changed';
+      } catch {
+        return 'changed';
+      }
+    },
+    adopt() {
+      gen = readGen();
+      baseData = emptyData();
+      baseRev = 0;
+      baseKnown = false;
+      recoveryInfo = null;
+      skipped = 0;
+    },
+    startFresh() {
+      gen = readGen();
+      kv.removeItem(key);
+      baseData = emptyData();
+      baseRev = 0;
+      baseKnown = true;
+      recoveryInfo = null;
+      skipped = 0;
+    },
+    refresh(current) {
+      assertFresh();
+      const cur = readStored();
+      if (!baseKnown) readInto(cur);
+      if (cur.issues.length > 0 || cur.raw === null || cur.rev === baseRev) return current;
+      const merged = mergeData(baseData, current, cur.data);
+      // What this tab has now seen of storage. Its own edits stay "ours" until the next save.
+      baseData = cur.data;
+      baseRev = cur.rev;
+      return merged;
+    },
+    save(data) {
+      assertFresh();
+      const cur = readStored();
+      if (!baseKnown) readInto(cur);
+      preserveBeforeWrite(cur);
+      const clean = cur.issues.length === 0 && cur.raw !== null;
+      if (clean && cur.rev !== baseRev) {
+        const merged = mergeData(baseData, data, cur.data);
+        if (sameIgnoringSeen(merged, cur.data)) {
+          // Nothing of ours to add: adopt the other tab's state without writing, so tabs cannot ping-pong.
+          baseData = cur.data;
+          baseRev = cur.rev;
+          return cur.data;
+        }
+        return write(merged, cur);
+      }
+      return write(data, cur);
+    },
     exportJson: () => JSON.stringify(load(), null, 2),
     importJson(json) {
       const data = migrate(JSON.parse(json));
-      kv.setItem(key, JSON.stringify(data));
-      return data;
+      assertFresh();
+      const cur = readStored();
+      preserveBeforeWrite(cur);
+      return write(data, cur);
     },
     reset: () => {
-      kv.removeItem(key);
-      kv.removeItem(`${key}:corrupt`);
-      for (let i = 1; i <= BACKUP_SLOTS; i++) kv.removeItem(`${key}:corrupt.${i}`);
+      // Bump first: any tab still holding the old generation is rejected from here on.
+      const next = String((Number.parseInt(readGen(), 10) || 0) + 1);
+      kv.setItem(genKey, next);
+      gen = next;
+      wipe();
+      baseData = emptyData();
+      baseRev = 0;
+      baseKnown = true;
+      recoveryInfo = null;
+      skipped = 0;
     },
   };
 }
