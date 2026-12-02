@@ -169,6 +169,7 @@ const VIEWPORTS = [
   [1440, 900],
   [1280, 800],
   [390, 844],
+  [360, 800],
 ];
 const overlap = (a, b) => a.x < b.x + b.width - 0.5 && b.x < a.x + a.width - 0.5 && a.y < b.y + b.height - 0.5 && b.y < a.y + a.height - 0.5;
 
@@ -213,7 +214,7 @@ async function layoutScenario([w, h]) {
   check(`parallel ${w}x${h}: decorations do not cover captions or controls`, decorHits.length === 0, decorHits.join('; '));
   check(`parallel ${w}x${h}: no horizontal overflow`, boxes.scrollW <= boxes.innerW && boxes.panelW <= boxes.panelClient + 1, `page ${boxes.scrollW}/${boxes.innerW}, panel ${boxes.panelW}/${boxes.panelClient}`);
   const creature = boxes.out.filter((b) => b.name.startsWith('creature'));
-  const minW = w < 520 ? 300 : 200;
+  const minW = w < 520 ? Math.min(300, w * 0.8) : 200;
   check(`parallel ${w}x${h}: goblin is the focus (canvas wide enough)`, creature.length === 2 && creature.every((c) => c.width >= minW), creature.map((c) => Math.round(c.width)).join(', '));
   await ctx.close();
 }
@@ -767,7 +768,7 @@ async function viewportScenarios() {
     check(`viewport ${w}x${h}: settings has no horizontal overflow`, (await overflow()) <= 0);
     if (w < 520) {
       const small = await page.evaluate(() => [...document.querySelectorAll('button, .tab, input, select, textarea')].filter((e) => e.offsetParent && e.getBoundingClientRect().width > 0 && e.getBoundingClientRect().height < 24 && e.type !== 'checkbox' && e.type !== 'range').length);
-      check('mobile 390x844: interactive controls are at least 24px tall', small === 0, `${small} smaller`);
+      check(`mobile ${w}x${h}: interactive controls are at least 24px tall`, small === 0, `${small} smaller`);
     }
     await ctx.close();
   }
