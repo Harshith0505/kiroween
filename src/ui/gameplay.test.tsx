@@ -2,7 +2,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { resetAudioForTests } from '../interaction';
-import { createStore, memoryKv } from '../storage';
+import { createStore as createStoreWith, memoryKv, memoryLock } from '../storage';
+import type { KeyValueStore } from '../storage';
+
+const lock = memoryLock();
+const createStore = (kv: KeyValueStore, key?: string) => createStoreWith(kv, key, lock);
 import { App } from './App';
 
 HTMLCanvasElement.prototype.getContext = (() => null) as never;

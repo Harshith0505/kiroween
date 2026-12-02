@@ -1,11 +1,26 @@
 import { describe, expect, it } from 'vitest';
 import { demoTransactions } from '../finance/demoData';
-import { createStore, emptyData, memoryKv, mergeData, migrate, StaleGenerationError, STORAGE_VERSION } from './index';
-import type { AppData } from './index';
+import { createStore as createStoreWith, emptyData, LockUnavailableError, memoryKv, memoryLock, unavailableLock, webLock, mergeData, migrate, StaleGenerationError, STORAGE_VERSION } from './index';
+import type { AppData, KeyValueStore, ResetLock } from './index';
 import { fromAppData } from '../ui/state';
 
+/** One in-process lock shared by every store in this file, standing in for the origin-wide Web Lock. */
+const sharedLock = memoryLock();
+const createStore = (kv: KeyValueStore, key?: string, lock: ResetLock = sharedLock) => createStoreWith(kv, key, lock);
+
+/** Runs the body immediately with no mutual exclusion: models a tab that does not coordinate, and a body that lands mid-write in another tab. */
+const inlineLock: ResetLock = {
+  run: (_name, fn) => {
+    try {
+      return Promise.resolve(fn());
+    } catch (e) {
+      return Promise.reject(e);
+    }
+  },
+};
+
 describe('storage', () => {
-  it('saves, exports, imports and resets', () => {
+  it('saves, exports, imports and resets', async () => {
     const kv = memoryKv();
     const store = createStore(kv);
     expect(store.load()).toEqual(emptyData());
@@ -13,7 +28,7 @@ describe('storage', () => {
     store.save(data);
     expect(store.load().transactions).toHaveLength(5);
     const json = store.exportJson();
-    store.reset();
+    await store.reset();
     expect(kv.getItem('debt-goblin:v1')).toBeNull();
     expect(store.load().transactions).toHaveLength(0);
     expect(store.importJson(json).transactions).toHaveLength(5);
@@ -26,18 +41,18 @@ describe('storage', () => {
 });
 
 describe('storage hardening', () => {
-  it('keeps a backup of unreadable data before it can be overwritten', () => {
+  it('keeps a backup of unreadable data before it can be overwritten', async () => {
     const kv = memoryKv();
     kv.setItem('k', '{not json');
     const store = createStore(kv, 'k');
     expect(store.load().transactions).toEqual([]);
     store.save(emptyData());
     expect(kv.getItem('k:corrupt.1')).toBe('{not json');
-    store.reset();
+    await store.reset();
     expect(kv.getItem('k:corrupt.1')).toBeNull();
   });
 
-  it('rotates backup slots, keeps the newest three and skips duplicates', () => {
+  it('rotates backup slots, keeps the newest three and skips duplicates', async () => {
     const kv = memoryKv();
     const store = createStore(kv, 'k');
     for (const raw of ['{a', '{b', '{b', '{c', '{d']) {
@@ -47,7 +62,7 @@ describe('storage hardening', () => {
     expect(kv.getItem('k:corrupt.1')).toBe('{d');
     expect(kv.getItem('k:corrupt.2')).toBe('{c');
     expect(kv.getItem('k:corrupt.3')).toBe('{b');
-    store.reset();
+    await store.reset();
     for (const i of [1, 2, 3]) expect(kv.getItem(`k:corrupt.${i}`)).toBeNull();
   });
 
@@ -301,27 +316,27 @@ describe('backup policy', () => {
     expect(kv.getItem('k:v1-backup')).toBe(v1);
   });
 
-  it('reset removes every backup', () => {
+  it('reset removes every backup', async () => {
     const kv = memoryKv();
     kv.setItem('k', JSON.stringify({ version: 1, transactions: [tx('a#0')] }));
     const s = createStore(kv, 'k');
     s.save(s.load());
     s.save(s.load());
     kv.setItem('k:corrupt.1', 'x');
-    s.reset();
+    await s.reset();
     for (const k of ['k', 'k:good', 'k:v1-backup', 'k:corrupt.1']) expect(kv.getItem(k)).toBeNull();
   });
 });
 
 describe('cross-tab generation guard', () => {
-  it('rejects a stale tab write after delete-all and recreates nothing', () => {
+  it('rejects a stale tab write after delete-all and recreates nothing', async () => {
     const kv = memoryKv();
     const a = createStore(kv, 'k');
     const b = createStore(kv, 'k');
     a.save({ ...emptyData(), transactions: [tx('a#0')] });
     a.save({ ...emptyData(), transactions: [tx('a#0'), tx('a#1')] });
     b.load();
-    b.reset();
+    await b.reset();
     expect(a.status()).toBe('deleted');
     expect(() => a.save({ ...emptyData(), transactions: [tx('a#0'), tx('a#1'), tx('a#2')] })).toThrow(StaleGenerationError);
     expect(() => a.importJson('{"transactions":[]}')).toThrow(StaleGenerationError);
@@ -331,33 +346,33 @@ describe('cross-tab generation guard', () => {
     expect(kv.getItem('k:corrupt.1')).toBeNull();
   });
 
-  it('a stale tab cannot write corrupt-data backups either', () => {
+  it('a stale tab cannot write corrupt-data backups either', async () => {
     const kv = memoryKv();
     const a = createStore(kv, 'k');
-    createStore(kv, 'k').reset();
+    await createStore(kv, 'k').reset();
     kv.setItem('k', '{broken');
     a.load();
     expect(kv.getItem('k:corrupt.1')).toBeNull();
   });
 
-  it('after adopt() the stale tab can start over, and new tabs are not stale', () => {
+  it('after adopt() the stale tab can start over, and new tabs are not stale', async () => {
     const kv = memoryKv();
     const a = createStore(kv, 'k');
     a.save({ ...emptyData(), transactions: [tx('a#0')] });
-    createStore(kv, 'k').reset();
+    await createStore(kv, 'k').reset();
     a.adopt();
     expect(a.status()).toBe('ok');
     a.save({ ...emptyData(), transactions: [tx('n#0')] });
     expect(createStore(kv, 'k').load().transactions.map((t) => t.id)).toEqual(['n#0']);
   });
 
-  it('a tab that deletes twice keeps bumping the generation', () => {
+  it('a tab that deletes twice keeps bumping the generation', async () => {
     const kv = memoryKv();
     const a = createStore(kv, 'k');
     const b = createStore(kv, 'k');
-    a.reset();
+    await a.reset();
     b.adopt();
-    b.reset();
+    await b.reset();
     expect(() => a.save(emptyData())).toThrow(StaleGenerationError);
     expect(kv.getItem('k')).toBeNull();
   });
@@ -373,7 +388,7 @@ describe('cross-tab generation guard', () => {
           base.setItem(k, v);
           if (armed && k === 'k') {
             armed = false;
-            createStore(base, 'k').reset();
+            void createStore(base, 'k', inlineLock).reset();
           }
         },
       },
@@ -410,11 +425,11 @@ describe('stale write racing a delete-all and a new generation', () => {
     const a = createStore(aKv, 'k');
     a.save({ ...emptyData(), transactions: [tx('old#0')] });
     a.load();
-    const b = createStore(base, 'k');
+    const b = createStore(base, 'k', inlineLock);
     let bSaved: AppData | null = null;
     beforePrimaryWrite = () => {
       b.load();
-      b.reset();
+      void b.reset();
       bSaved = b.save({ ...emptyData(), transactions: [tx('new#0', 'Fresh')] });
       expect(createStore(base, 'k').load().transactions.map((t) => t.id)).toEqual(['new#0']);
     };
@@ -433,12 +448,12 @@ describe('stale write racing a delete-all and a new generation', () => {
     expect(writes.filter((k) => k.startsWith('k:g1'))).toEqual([]);
   });
 
-  it('a paused old-generation backup write cannot land in the new generation', () => {
+  it('a paused old-generation backup write cannot land in the new generation', async () => {
     const base = memoryKv();
     const a = createStore(base, 'k');
     a.save({ ...emptyData(), transactions: [tx('old#0')] });
     const b = createStore(base, 'k');
-    b.reset();
+    await b.reset();
     b.save({ ...emptyData(), transactions: [tx('new#0')] });
     const before = [...Array(1)].map(() => base.getItem('k:g1'));
     base.setItem('k:g1:corrupt.1', 'sentinel');
@@ -500,7 +515,7 @@ describe('simultaneous edits across tabs', () => {
     expect(b.status()).toBe('ok');
   });
 
-  it('refresh folds the other tab in without writing, and the next save keeps both', () => {
+  it('refresh folds the other tab in without writing, and the next save keeps both', async () => {
     const { kv, a, b, base } = seed();
     b.load();
     const mine = { ...base, transactions: [...base.transactions, tx('b#0')] };
@@ -511,7 +526,7 @@ describe('simultaneous edits across tabs', () => {
     expect(seen.transactions.map((t) => t.id).sort()).toEqual(['a#0', 'b#0', 'seed#0']);
     b.save(seen);
     expect(createStore(kv, 'k').load().transactions.map((t) => t.id).sort()).toEqual(['a#0', 'b#0', 'seed#0']);
-    createStore(kv, 'k').reset();
+    await createStore(kv, 'k').reset();
     expect(() => b.refresh(seen)).toThrow(StaleGenerationError);
   });
 
@@ -533,5 +548,188 @@ describe('peekLastSeen', () => {
     expect(b.peekLastSeen()).toBe('2026-01-01T00:00:00.000Z');
     expect(b.status()).toBe('changed');
     expect(createStore(memoryKv(), 'p').peekLastSeen()).toBeNull();
+  });
+});
+
+describe('cross-tab coordinated reset', () => {
+  const data = (...ids: string[]): AppData => ({ ...emptyData(), transactions: ids.map((i) => tx(i)) });
+  const ids = (kv: KeyValueStore) => createStore(kv, 'k').load().transactions.map((t) => t.id);
+
+  it('without mutual exclusion two resets from the same generation both bump (the race this design removes)', async () => {
+    const base = memoryKv();
+    const b = createStore(base, 'k', inlineLock);
+    let pb: Promise<string> | null = null;
+    // Tab B's whole reset lands after tab A has read the generation but before A's write.
+    const aStore = createStore(
+      { getItem: (k) => base.getItem(k), removeItem: (k) => base.removeItem(k), setItem: (k, v) => ((k === 'k:gen' && !pb ? (pb = b.reset()) : null), base.setItem(k, v)) },
+      'k',
+      inlineLock,
+    );
+    expect(await aStore.reset()).toBe('reset');
+    expect(await pb).toBe('reset');
+    // Both claimed the same new generation: B's data in it is now exposed to A's follow-up wipe/adopt logic.
+    expect(base.getItem('k:gen')).toBe('1');
+  });
+
+  it('two resets from the same generation bump once: the second is idempotent', async () => {
+    const kv = memoryKv();
+    const a = createStore(kv, 'k');
+    const b = createStore(kv, 'k');
+    a.save(data('x#0'));
+    b.load();
+    const [ra, rb] = await Promise.all([a.reset(), b.reset()]);
+    expect([ra, rb]).toEqual(['reset', 'already-reset']);
+    expect(kv.getItem('k:gen')).toBe('1');
+    expect(kv.getItem('k')).toBeNull();
+    expect(b.status()).toBe('ok');
+  });
+
+  it('the same race with a lock that interleaves a save: the survivor keeps its data', async () => {
+    const base = memoryKv();
+    const saver = { current: null as ReturnType<typeof createStore> | null };
+    let queuedB: Promise<string> | null = null;
+    let bStore: ReturnType<typeof createStore> | null = null;
+    const hooked: KeyValueStore = {
+      getItem: (k) => base.getItem(k),
+      removeItem: (k) => base.removeItem(k),
+      setItem: (k, v) => {
+        base.setItem(k, v);
+        if (k === 'k:gen' && !saver.current) {
+          // Right after A bumped (A still holds the lock): B's reset is queued, and a tab on the new generation saves.
+          queuedB = bStore!.reset();
+          saver.current = createStore(base, 'k');
+          saver.current.save(data('new#0', 'new#1'));
+        }
+      },
+    };
+    const a = createStore(hooked, 'k');
+    bStore = createStore(base, 'k');
+    a.save(data('old#0'));
+    bStore.load();
+    expect(await a.reset()).toBe('reset');
+    expect(await queuedB).toBe('already-reset');
+    expect(base.getItem('k:gen')).toBe('1');
+    expect(ids(base)).toEqual(['new#0', 'new#1']);
+    // B joined generation 1 and sees the saved data, not an empty tab it could write over it.
+    expect(bStore.load().transactions.map((t) => t.id)).toEqual(['new#0', 'new#1']);
+    expect(bStore.status()).toBe('ok');
+  });
+
+  it('a deliberate Delete All after a completed reset bumps again and removes the newer data', async () => {
+    const kv = memoryKv();
+    const a = createStore(kv, 'k');
+    const b = createStore(kv, 'k');
+    expect(await a.reset()).toBe('reset');
+    expect(await b.reset()).toBe('already-reset');
+    b.save(data('later#0'));
+    expect(ids(kv)).toEqual(['later#0']);
+    expect(await b.reset()).toBe('reset');
+    expect(kv.getItem('k:gen')).toBe('2');
+    expect(ids(kv)).toEqual([]);
+    expect(kv.getItem('k:g1')).toBeNull();
+    expect(() => a.save(data('a#0'))).toThrow(StaleGenerationError);
+  });
+
+  it('a stale tab saving after the deletion writes nothing anywhere', async () => {
+    const kv = memoryKv();
+    const writes: string[] = [];
+    const stale = createStore({ getItem: (k) => kv.getItem(k), removeItem: (k) => kv.removeItem(k), setItem: (k, v) => (writes.push(k), kv.setItem(k, v)) }, 'k');
+    stale.save(data('s#0'));
+    const other = createStore(kv, 'k');
+    other.load();
+    await other.reset();
+    writes.length = 0;
+    expect(() => stale.save(data('s#0', 's#1'))).toThrow(StaleGenerationError);
+    expect(() => stale.importJson('{"transactions":[]}')).toThrow(StaleGenerationError);
+    expect(kv.getItem('k')).toBeNull();
+    expect(kv.getItem('k:g1')).toBeNull();
+    expect(writes).toEqual([]);
+  });
+
+  it('reloading after the reset returns the surviving current generation', async () => {
+    const kv = memoryKv();
+    const a = createStore(kv, 'k');
+    const b = createStore(kv, 'k');
+    a.save(data('old#0'));
+    await Promise.all([a.reset(), b.reset()]);
+    b.save(data('keep#0', 'keep#1'));
+    const reloaded = createStore(kv, 'k');
+    expect(reloaded.load().transactions.map((t) => t.id)).toEqual(['keep#0', 'keep#1']);
+    expect(reloaded.status()).toBe('ok');
+    await reloaded.sweepStale();
+    expect(createStore(kv, 'k').load().transactions.map((t) => t.id)).toEqual(['keep#0', 'keep#1']);
+    expect(kv.getItem('k:gen')).toBe('1');
+  });
+
+  it('keeps generation-zero data on the plain key until the first reset', async () => {
+    const kv = memoryKv();
+    kv.setItem('k', JSON.stringify({ version: 2, transactions: [tx('legacy#0')] }));
+    const s = createStore(kv, 'k');
+    expect(s.load().transactions.map((t) => t.id)).toEqual(['legacy#0']);
+    await s.sweepStale();
+    expect(ids(kv)).toEqual(['legacy#0']);
+    await s.reset();
+    expect(kv.getItem('k')).toBeNull();
+  });
+
+  it('startup sweep removes leftovers of an interrupted stale tab and never the current generation', async () => {
+    const kv = memoryKv();
+    const a = createStore(kv, 'k');
+    await a.reset();
+    await a.reset();
+    a.save(data('cur#0'));
+    // A stale tab on generation 0 and 1 was killed after its primary write, before its own cleanup.
+    kv.setItem('k', 'stale0');
+    kv.setItem('k:good', 'stale0');
+    kv.setItem('k:g1', 'stale1');
+    kv.setItem('k:g1:corrupt.2', 'stale1');
+    const before = kv.getItem('k:g2');
+    await createStore(kv, 'k').sweepStale();
+    for (const key of ['k', 'k:good', 'k:g1', 'k:g1:corrupt.2']) expect(kv.getItem(key)).toBeNull();
+    expect(kv.getItem('k:g2')).toBe(before);
+    expect(kv.getItem('k:gen')).toBe('2');
+    expect(ids(kv)).toEqual(['cur#0']);
+    // Idempotent and safe to repeat, and a fresh store at generation 0 sweeps nothing.
+    await createStore(kv, 'k').sweepStale();
+    expect(ids(kv)).toEqual(['cur#0']);
+    const fresh = memoryKv();
+    fresh.setItem('k', JSON.stringify({ version: 2, transactions: [tx('z#0')] }));
+    await createStore(fresh, 'k').sweepStale();
+    expect(fresh.getItem('k')).not.toBeNull();
+  });
+
+  it('a reset after an interrupted stale write also sweeps the leftovers', async () => {
+    const kv = memoryKv();
+    const a = createStore(kv, 'k');
+    await a.reset();
+    kv.setItem('k', 'stale0');
+    await a.reset();
+    expect(kv.getItem('k')).toBeNull();
+    expect(kv.getItem('k:gen')).toBe('2');
+  });
+
+  it('reports LockUnavailableError and changes nothing when cross-tab coordination is unavailable', async () => {
+    const kv = memoryKv();
+    const s = createStore(kv, 'k', unavailableLock());
+    s.save(data('x#0'));
+    const snap = JSON.stringify([kv.getItem('k'), kv.getItem('k:gen')]);
+    await expect(s.reset()).rejects.toBeInstanceOf(LockUnavailableError);
+    await expect(s.sweepStale()).rejects.toBeInstanceOf(LockUnavailableError);
+    expect(JSON.stringify([kv.getItem('k'), kv.getItem('k:gen')])).toBe(snap);
+    expect(s.status()).toBe('ok');
+    // The default browser lock has no Web Locks in this environment and refuses the same way.
+    const dflt = createStoreWith(kv, 'k');
+    await expect(dflt.reset()).rejects.toThrow(/Web Locks is unavailable/);
+    await expect(webLock().run('n', () => 1)).rejects.toBeInstanceOf(LockUnavailableError);
+    expect(ids(kv)).toEqual(['x#0']);
+  });
+
+  it('memoryLock runs bodies one at a time in order', async () => {
+    const lock = memoryLock();
+    const log: string[] = [];
+    const first = lock.run('n', async () => (log.push('a1'), await Promise.resolve(), log.push('a2')));
+    const second = lock.run('n', () => log.push('b'));
+    await Promise.all([first, second]);
+    expect(log).toEqual(['a1', 'a2', 'b']);
   });
 });

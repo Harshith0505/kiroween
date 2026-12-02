@@ -103,4 +103,55 @@ describe('palm watch camera lifecycle (simulated camera and delayed model)', () 
     expect(close).toHaveBeenCalledTimes(1);
     expect(tracks.every((t) => t.stop.mock.calls.length === 1)).toBe(true);
   });
+
+  it('a throwing track.stop() does not stop cleanup: other tracks stop, landmarker closes, video detaches, fallback is offered', async () => {
+    const { stream, tracks } = fakeStream();
+    tracks[0].stop.mockImplementation(() => {
+      throw new Error('track stop failed');
+    });
+    const close = vi.fn();
+    const detect = vi.fn(() => {
+      throw new Error('detector exploded');
+    });
+    let cb: (() => void) | null = null;
+    const video = fakeVideo();
+    const onOpen = vi.fn();
+    const onError = vi.fn();
+    const session = startPalmWatch(video, onOpen, { getUserMedia: async () => stream, loadLandmarker: async () => ({ detect, close }), raf: (f) => (cb = f), now: () => 1 }, onError);
+    await session.ready;
+    expect(() => cb!()).not.toThrow();
+    expect(tracks[0].stop).toHaveBeenCalledTimes(1);
+    expect(tracks[1].stop).toHaveBeenCalledTimes(1);
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(video.srcObject).toBeNull();
+    expect(onOpen).toHaveBeenLastCalledWith(false);
+    expect(onError).toHaveBeenCalledTimes(1);
+    expect(session.stopped).toBe(true);
+    expect(() => {
+      session.stop();
+      session.stop();
+    }).not.toThrow();
+    cb!();
+    expect(detect).toHaveBeenCalledTimes(1);
+    expect(tracks[1].stop).toHaveBeenCalledTimes(1);
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+
+  it('a throwing landmarker.close() and throwing first track still stop everything on a manual stop', async () => {
+    const { stream, tracks } = fakeStream();
+    tracks[0].stop.mockImplementation(() => {
+      throw new Error('track stop failed');
+    });
+    const close = vi.fn(() => {
+      throw new Error('close failed');
+    });
+    const video = fakeVideo();
+    const session = startPalmWatch(video, () => {}, { getUserMedia: async () => stream, loadLandmarker: async () => ({ detect: () => [], close }), raf: () => {} });
+    await session.ready;
+    expect(() => session.stop()).not.toThrow();
+    expect(tracks[1].stop).toHaveBeenCalledTimes(1);
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(video.srcObject).toBeNull();
+    expect(() => session.stop()).not.toThrow();
+  });
 });

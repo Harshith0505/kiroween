@@ -19,7 +19,7 @@ Requires Node 20 or newer.
 ## Local-first architecture
 
 - A static Vite + React + TypeScript single page app. There is no backend, account system, database or analytics.
-- State lives in browser `localStorage` (versioned schema, three rotating backups of damaged payloads, a cross-tab generation guard so a deleted ledger is never resurrected by a stale tab).
+- State lives in browser `localStorage` (versioned schema, three rotating backups of damaged payloads, a cross-tab generation guard so a deleted ledger is never resurrected by a stale tab, and Delete All coordinated across tabs with Web Locks, so it needs a browser that has them).
 - Money is integer cents. Analysis, mutations, the pet simulation, the exorcism ritual and Parallel Universe are pure TypeScript modules under `src/` with colocated tests.
 - The hypothetical Parallel Universe and the exorcism ritual never change real transactions. Parallel savings are net of refunds.
 

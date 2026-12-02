@@ -8,6 +8,8 @@ const GOOD = 'good';
 const V1 = 'v1-backup';
 const GEN = 'gen';
 const BACKUP_SLOTS = 3;
+/** How many generations below the current one a sweep revisits. Resets are rare, so this covers every real history. */
+const SWEEP_WINDOW = 200;
 
 /** Minimal key-value surface so a Supabase-backed store can replace localStorage later. */
 export interface KeyValueStore {
@@ -35,6 +37,51 @@ export class StaleGenerationError extends Error {
     this.name = 'StaleGenerationError';
   }
 }
+
+/** Thrown when a reset or sweep cannot be coordinated across tabs. Nothing is changed when it is thrown. */
+export class LockUnavailableError extends Error {
+  constructor() {
+    super('Delete all could not run safely because this browser cannot coordinate between tabs (Web Locks is unavailable). Nothing was deleted. Close other Debt Goblin tabs or use a current browser, then try again.');
+    this.name = 'LockUnavailableError';
+  }
+}
+
+/** Cross-tab mutual exclusion. Only one `fn` per lock name runs at a time, across every tab of the origin. */
+export interface ResetLock {
+  run<T>(name: string, fn: () => T): Promise<T>;
+}
+
+/** The browser's Web Locks API (exclusive mode). Rejects with LockUnavailableError when it is missing. */
+export function webLock(): ResetLock {
+  return {
+    run: async (name, fn) => {
+      const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined;
+      if (!locks || typeof locks.request !== 'function') throw new LockUnavailableError();
+      return locks.request(name, { mode: 'exclusive' }, async () => fn());
+    },
+  };
+}
+
+/** Deterministic in-process lock for tests: first come, first served per name. */
+export function memoryLock(): ResetLock {
+  const tails = new Map<string, Promise<unknown>>();
+  return {
+    run(name, fn) {
+      const prev = tails.get(name) ?? Promise.resolve();
+      const result = prev.then(() => fn());
+      tails.set(name, result.catch(() => undefined));
+      return result;
+    },
+  };
+}
+
+/** A lock that is never available. For tests of the error path. */
+export function unavailableLock(): ResetLock {
+  return { run: () => Promise.reject(new LockUnavailableError()) };
+}
+
+/** 'reset': this call deleted everything and started a new generation. 'already-reset': another tab had already done it, so nothing newer was touched. */
+export type ResetOutcome = 'reset' | 'already-reset';
 
 export interface RecoveryInfo {
   /** Human-readable list of what was invalid and dropped. */
@@ -78,8 +125,19 @@ export interface DataStore {
   importJson(json: string): AppData;
   /** Rows dropped as invalid by the most recent load(); the raw blob is kept in `:corrupt.1` to `:corrupt.3` slots. */
   skippedRows(): number;
-  /** Delete every byte this app stored. */
-  reset(): void;
+  /**
+   * Delete every byte this app stored, coordinated across tabs under a lock. Resolves 'already-reset'
+   * (touching nothing) when another tab reset after this tab last synced, so concurrent requests cause one
+   * generation bump. A later deliberate call from a synced tab bumps again. Rejects with
+   * LockUnavailableError, changing nothing, when cross-tab coordination is unavailable.
+   */
+  reset(): Promise<ResetOutcome>;
+  /**
+   * Under the lock, delete every namespace older than the current generation (leftovers of tabs that
+   * were stale or closed mid-write). Generations only increase, so an older one can never be current
+   * again. Never touches the current or a newer generation. Rejects with LockUnavailableError if no lock.
+   */
+  sweepStale(): Promise<void>;
 }
 
 export function emptyData(): AppData {
@@ -195,8 +253,9 @@ export function generationBase(key: string, gen: string): string {
   return gen === '0' ? key : `${key}:g${gen}`;
 }
 
-export function createStore(kv: KeyValueStore, key: string = KEY): DataStore {
+export function createStore(kv: KeyValueStore, key: string = KEY, lock: ResetLock = webLock()): DataStore {
   const genKey = `${key}:${GEN}`;
+  const lockName = `${key}:reset-lock`;
   const readGen = (): string => {
     try {
       return kv.getItem(genKey) ?? '0';
@@ -271,10 +330,18 @@ export function createStore(kv: KeyValueStore, key: string = KEY): DataStore {
     }
   };
 
-  /** Remove every key of one generation. Only ever called for this tab's own (or an older) generation. */
+  /** Remove every key of one generation. Only ever called for this tab's own generation or one below the current one. */
   const wipe = (g: string = gen) => {
     const k = keysFor(g);
     for (const x of [k.primary, k.legacy, ...k.slots, k.good, k.v1]) kv.removeItem(x);
+  };
+
+  /** Wipe every generation below `current`. Generation 0 is the plain key. Bounded so a corrupt counter cannot loop. */
+  const sweepBelow = (current: string) => {
+    const n = Number.parseInt(current, 10) || 0;
+    if (n <= 0) return;
+    wipe('0');
+    for (let g = Math.max(1, n - SWEEP_WINDOW); g < n; g++) wipe(String(g));
   };
 
   const readInto = (st: Stored) => {
@@ -425,23 +492,34 @@ export function createStore(kv: KeyValueStore, key: string = KEY): DataStore {
       preserveBeforeWrite(cur);
       return write(data, cur);
     },
-    reset: () => {
-      // Bump first: any tab still holding the old generation is rejected from here on.
-      const prev = gen;
-      const stored = readGen();
-      const next = String((Number.parseInt(stored, 10) || 0) + 1);
-      kv.setItem(genKey, next);
-      setGen(next);
-      // Clear the generation this tab was on and the one just left behind, never any other tab's newer one.
-      wipe(prev);
-      if (stored !== prev) wipe(stored);
-      wipe(next);
-      baseData = emptyData();
-      baseRev = 0;
-      baseKnown = true;
-      recoveryInfo = null;
-      skipped = 0;
-    },
+    reset: () =>
+      lock.run(lockName, (): ResetOutcome => {
+        // Everything below runs while holding the lock, so the generation read here cannot change under us.
+        const stored = readGen();
+        const clear = () => {
+          baseData = emptyData();
+          baseRev = 0;
+          baseKnown = true;
+          recoveryInfo = null;
+          skipped = 0;
+        };
+        if (stored !== gen) {
+          // Another tab already reset after this tab last synced. Join it and do not wipe what it has saved since.
+          setGen(stored);
+          sweepBelow(stored);
+          clear();
+          return 'already-reset';
+        }
+        const next = String((Number.parseInt(stored, 10) || 0) + 1);
+        // Bump first: any tab still on an older generation is rejected from here on and can only write
+        // into namespaces that the sweep below removes. The new generation's keys are never touched.
+        kv.setItem(genKey, next);
+        setGen(next);
+        sweepBelow(next);
+        clear();
+        return 'reset';
+      }),
+    sweepStale: () => lock.run(lockName, () => sweepBelow(readGen())),
   };
 }
 

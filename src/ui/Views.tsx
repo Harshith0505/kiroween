@@ -436,9 +436,14 @@ export function LedgerView({ state, onSetCategory, onDelete, onConfig, onImport 
   );
 }
 
-export function SettingsView({ state, onSettings, onBudget, onReset, onDeleteAll, onExport, onReport, hasReport }: ViewProps & { onSettings: (p: Partial<GameState['settings']>) => void; onBudget: (b: GameState['budget']) => void; onReset: () => void; onDeleteAll: () => void; onExport: () => void; onReport: () => void; hasReport: boolean }) {
+/** Shown before Delete all runs. Delete all is global, so the stale-tab consequence is stated outright. */
+export const DELETE_ALL_WARNING = 'This will delete all Debt Goblin data across every open tab, including transactions and changes saved since this tab last synced. This cannot be undone.';
+
+export function SettingsView({ state, onSettings, onBudget, onReset, onDeleteAll, onExport, onReport, hasReport }: ViewProps & { onSettings: (p: Partial<GameState['settings']>) => void; onBudget: (b: GameState['budget']) => void; onReset: () => void; onDeleteAll: () => Promise<string | null>; onExport: () => void; onReport: () => void; hasReport: boolean }) {
   const st = state.settings;
   const [confirm, setConfirm] = useState<'' | 'reset' | 'delete'>('');
+  const [deleteMsg, setDeleteMsg] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
   return (
     <div>
       <h3>Settings</h3>
@@ -489,21 +494,34 @@ export function SettingsView({ state, onSettings, onBudget, onReset, onDeleteAll
         <button type="button" className="btn alt" onClick={() => setConfirm('reset')}>
           Reset creature
         </button>
-        <button type="button" className="btn danger" onClick={() => setConfirm('delete')}>
+        <button type="button" className="btn danger" onClick={() => (setDeleteMsg(null), setConfirm('delete'))}>
           Delete all data
         </button>
       </div>
+      {deleteMsg && (
+        <p className="card" role="alert">
+          {deleteMsg}
+        </p>
+      )}
       {confirm && (
         <div className="card" role="alertdialog" aria-label="Confirm">
-          <p>{confirm === 'reset' ? 'Reset the creature, grimoire and pacts? Your transactions are kept.' : 'Delete everything this app stored, including transactions? This cannot be undone.'}</p>
+          <p>{confirm === 'reset' ? 'Reset the creature, grimoire and pacts? Your transactions are kept.' : DELETE_ALL_WARNING}</p>
           <div className="row">
             <button
               type="button"
               className="btn danger"
+              disabled={deleting}
               onClick={() => {
-                if (confirm === 'reset') onReset();
-                else onDeleteAll();
-                setConfirm('');
+                if (confirm === 'reset') {
+                  onReset();
+                  setConfirm('');
+                  return;
+                }
+                setDeleting(true);
+                onDeleteAll().then(
+                  (msg) => (setDeleteMsg(msg), setDeleting(false), setConfirm('')),
+                  () => (setDeleteMsg('Delete all failed. Try again.'), setDeleting(false), setConfirm('')),
+                );
               }}
             >
               Yes, {confirm === 'reset' ? 'reset' : 'delete'}

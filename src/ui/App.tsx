@@ -9,8 +9,8 @@ import { startAmbient, playSfx, setMuted, stopAmbient, stopSpeaking, getVoicePro
 import { applyAction, claimShred, createPet, catchUp, emptyMiniGame, moodBaseline } from '../pet';
 import type { CareAction, PetState } from '../pet';
 import type { Pact } from '../ritual';
-import { browserStore, StaleGenerationError } from '../storage';
-import type { AppData, DataStore } from '../storage';
+import { browserStore, LockUnavailableError, StaleGenerationError } from '../storage';
+import type { AppData, DataStore, ResetOutcome } from '../storage';
 import { RecoveryNotice } from './Recovery';
 import { PetCanvas } from './PetCanvas';
 import { Onboarding } from './Onboarding';
@@ -184,6 +184,11 @@ export function App({ store: injected }: { store?: DataStore }) {
       else setSaveFailed(true);
     }
   }, [game, store, adoptMerged, onDeletedElsewhere]);
+
+  // Once at startup, remove leftovers of older generations. Needs the cross-tab lock, and is skipped quietly without it.
+  useEffect(() => {
+    store.sweepStale().catch(() => undefined);
+  }, [store]);
 
   // Cross-tab sync: another tab saved, or deleted everything.
   useEffect(() => {
@@ -385,8 +390,21 @@ export function App({ store: injected }: { store?: DataStore }) {
     setRecovery(null);
   };
 
-  const deleteAll = () => {
-    store.reset();
+  /** Resolves to a message to show in Settings when nothing was deleted or something else is worth saying, else null. */
+  const deleteAll = async (): Promise<string | null> => {
+    let outcome: ResetOutcome;
+    try {
+      outcome = await store.reset();
+    } catch (e) {
+      if (e instanceof LockUnavailableError) return e.message;
+      return 'Delete all failed and nothing was confirmed deleted. Your data may still be saved. Try again.';
+    }
+    const current = outcome === 'already-reset' ? store.load() : null;
+    if (current && fromAppData(current, Date.now()).onboarded) {
+      // Another tab had already deleted everything and has saved new data since. That newer data is not deleted.
+      adoptMerged(current);
+      return 'Another tab had already deleted all data, and this tab was behind. Nothing newer was removed. This tab now shows the current data. Choose Delete all data again to delete that too.';
+    }
     stopAmbient();
     stopSpeaking();
     const fresh = defaultState(Date.now());
@@ -396,6 +414,7 @@ export function App({ store: injected }: { store?: DataStore }) {
     setBubble('');
     setView('status');
     setRecovery(null);
+    return null;
   };
 
   if (!game.onboarded) {

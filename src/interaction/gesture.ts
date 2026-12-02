@@ -83,34 +83,56 @@ export function startPalmWatch(video: HTMLVideoElement, onOpen: (open: boolean) 
   let stopped = false;
   let stream: MediaStream | null = null;
   let landmarker: PalmLandmarker | null = null;
+  /** Give every track its own stop attempt so one throwing track cannot leave another one live. */
+  const stopTracks = (st: MediaStream | null) => {
+    let tracks: MediaStreamTrack[] = [];
+    try {
+      tracks = st ? [...st.getTracks()] : [];
+    } catch {
+      /* a stream that cannot list its tracks has nothing more to stop */
+    }
+    for (const t of tracks) {
+      try {
+        t.stop();
+      } catch {
+        /* keep going: the remaining tracks must still be stopped */
+      }
+    }
+  };
   const stop = () => {
     if (stopped) return;
     stopped = true;
-    // Each step is isolated so one failure cannot leave the camera running.
+    // Each step is isolated, so no failure can skip a later one or escape to the caller.
+    const s = stream;
+    const lm = landmarker;
+    stream = null;
+    landmarker = null;
+    stopTracks(s);
     try {
-      stream?.getTracks().forEach((t) => t.stop());
-    } finally {
-      stream = null;
       video.srcObject = null;
-      const lm = landmarker;
-      landmarker = null;
-      try {
-        lm?.close();
-      } catch {
-        /* already closed or failed, nothing more to release */
-      }
+    } catch {
+      /* element already gone */
+    }
+    try {
+      lm?.close();
+    } catch {
+      /* already closed or failed, nothing more to release */
     }
   };
   const run = async () => {
     const s = await deps.getUserMedia();
     if (stopped) {
-      s.getTracks().forEach((t) => t.stop());
+      stopTracks(s);
       return;
     }
     stream = s;
     const lm = await deps.loadLandmarker();
     if (stopped) {
-      lm.close();
+      try {
+        lm.close();
+      } catch {
+        /* nothing more to release */
+      }
       return;
     }
     landmarker = lm;
@@ -125,8 +147,11 @@ export function startPalmWatch(video: HTMLVideoElement, onOpen: (open: boolean) 
       } catch (e) {
         // A detector failure after startup releases the camera and tracker, and lets the UI offer the typed fallback.
         stop();
-        onOpen(false);
-        onError?.(e);
+        try {
+          onOpen(false);
+        } finally {
+          onError?.(e);
+        }
         return;
       }
       deps.raf(tick);

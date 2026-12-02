@@ -1,5 +1,6 @@
 // Browser regression: cross-tab deletion safety, simultaneous edits, Parallel Universe layout at three viewports,
-// and camera cleanup during a delayed hand-model download (fake camera device, simulated: no real camera or microphone).
+// camera cleanup during a delayed hand-model download and after an injected detector failure (fake camera device, simulated: no real
+// camera or microphone), and Delete All confirmation plus simultaneous Delete All across two tabs using the browser's real Web Locks.
 // Usage: npm run build, then node scripts/verify-release.mjs [url]. Without a url it serves dist/ on a free port.
 // NOTE: the two-tab scenarios run steps in a fixed sequence (A, then B, then A). They check the write boundary and merge for
 // those orderings. They do NOT prove arbitrary concurrent interleavings; the paused-write race is covered deterministically in
@@ -274,6 +275,131 @@ async function cameraScenario() {
   release?.();
   await page.waitForTimeout(300);
   check('camera: no track revives after the delayed model finishes', (await live()) === 0);
+  await camBrowser.close();
+}
+
+
+/** Delete All wording and cancel, a stale tab that cannot delete newer data, and two tabs deleting at the same moment (real Web Locks). */
+async function deleteAllScenarios() {
+  const WARNING = 'This will delete all Debt Goblin data across every open tab, including transactions and changes saved since this tab last synced. This cannot be undone.';
+  const gen = (page) => page.evaluate((k) => localStorage.getItem(`${k}:gen`), KEY);
+  const openDialog = async (page) => {
+    await page.locator('.tab', { hasText: 'Settings' }).click();
+    await page.getByRole('button', { name: 'Delete all data' }).click();
+    return page.getByRole('alertdialog');
+  };
+  // 1. Wording, cancel deletes nothing.
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1100, height: 800 } });
+    const page = await ctx.newPage();
+    watch(page, 'delete wording');
+    await quickDemo(page);
+    const rows = (await readJson(page)).transactions.length;
+    const dlg = await openDialog(page);
+    check('delete all: confirmation shows the exact cross-tab warning', (await dlg.innerText()).includes(WARNING));
+    check('delete all: opening the confirmation deletes nothing', (await gen(page)) === null && (await readJson(page)).transactions.length === rows);
+    await dlg.getByRole('button', { name: 'Cancel' }).click();
+    check('delete all: Cancel leaves every row and the generation untouched', (await page.getByRole('alertdialog').count()) === 0 && (await gen(page)) === null && (await readJson(page)).transactions.length === rows);
+    await ctx.close();
+  }
+  // 2. Stale tab A (never told, events blocked) cannot delete the newer generation B created, with or without confirming.
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1100, height: 800 } });
+    const a = await ctx.newPage();
+    await blockStorageEvents(a);
+    const b = await ctx.newPage();
+    watch(a, 'delete stale A');
+    watch(b, 'delete stale B');
+    await onboard(a);
+    await b.goto(url);
+    await b.getByText('Ledger status').waitFor();
+    await deleteAll(b);
+    await onboard(b);
+    const newer = (await readJson(b, `${KEY}:g1`))?.transactions?.length ?? 0;
+    check('delete all (stale tab): tab B deleted and saved new data in generation 1', (await gen(b)) === '1' && newer > 0, `${newer} rows`);
+    const dlg = await openDialog(a);
+    check('delete all (stale tab): stale tab A shows the same warning', (await dlg.innerText()).includes(WARNING));
+    await dlg.getByRole('button', { name: 'Cancel' }).click();
+    check('delete all (stale tab): without confirming, newer data is untouched', (await gen(b)) === '1' && ((await readJson(b, `${KEY}:g1`))?.transactions?.length ?? 0) === newer);
+    await ctx.close();
+  }
+  // 3. Two tabs confirm Delete All at the same moment. Real Web Locks: one generation bump, and nothing newer is lost.
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1100, height: 800 } });
+    const a = await ctx.newPage();
+    const b = await ctx.newPage();
+    await blockStorageEvents(a);
+    await blockStorageEvents(b);
+    watch(a, 'concurrent A');
+    watch(b, 'concurrent B');
+    await onboard(a);
+    await b.goto(url);
+    await b.getByText('Ledger status').waitFor();
+    check('concurrent delete: the browser provides Web Locks', await a.evaluate(() => !!navigator.locks));
+    const da = await openDialog(a);
+    const db = await openDialog(b);
+    await Promise.all([da.getByRole('button', { name: 'Yes, delete' }).click(), db.getByRole('button', { name: 'Yes, delete' }).click()]);
+    await a.getByLabel('Creature name').waitFor({ timeout: 10000 });
+    await b.getByLabel('Creature name').waitFor({ timeout: 10000 });
+    check('concurrent delete: two simultaneous Delete All requests advance the generation exactly once', (await gen(a)) === '1', `generation ${await gen(a)}`);
+    const keys = (await storageKeys(a)).filter((k) => k.startsWith('debt-goblin') && !k.endsWith(':gen'));
+    check('concurrent delete: no ledger or old-generation key remains', keys.length === 0, keys.join(','));
+    check('concurrent delete: both tabs are back at onboarding', (await a.getByLabel('Creature name').count()) === 1 && (await b.getByLabel('Creature name').count()) === 1);
+    // A later, deliberate Delete All after saving again bumps once more.
+    await onboard(a);
+    await deleteAll(a);
+    check('concurrent delete: a later deliberate Delete All still works (generation 2)', (await gen(a)) === '2');
+    await ctx.close();
+  }
+}
+
+/** Fake camera, and a stub hand-model module whose detector throws on its first frame. Camera is simulated, not real hardware. */
+async function cameraDetectorFailureScenario() {
+  const camBrowser = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
+  const ctx = await camBrowser.newContext({ viewport: { width: 1280, height: 800 }, permissions: ['camera'] });
+  await ctx.addInitScript(() => {
+    window.__streams = [];
+    window.__closed = 0;
+    const real = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+    navigator.mediaDevices.getUserMedia = async (c) => {
+      const s = await real(c);
+      window.__streams.push(s);
+      return s;
+    };
+  });
+  // Replaces the lazily loaded MediaPipe chunk with an injected detector that fails after the camera is live.
+  await ctx.route('**/assets/vision_bundle-*.js', (route) =>
+    route.fulfill({
+      contentType: 'text/javascript',
+      body: `export const FilesetResolver = { forVisionTasks: async () => ({}) };
+export const HandLandmarker = { createFromOptions: async () => ({ detectForVideo() { throw new Error('injected detector failure'); }, close() { window.__closed += 1; } }) };`,
+    }),
+  );
+  const page = await ctx.newPage();
+  watch(page, 'camera detector failure');
+  await quickDemo(page);
+  await page.getByRole('button', { name: 'Ritual', exact: true }).click();
+  await page.locator('.chip').first().click();
+  await page.getByText('I have seen the evidence').click();
+  await page.getByText('Choose a recovery action to pledge.').waitFor();
+  await page.locator('.panel-body button.btn').filter({ hasNotText: /Start over|Leave/ }).first().click();
+  await page.getByLabel('Incantation').fill('Begone spending demon');
+  await page.getByRole('button', { name: 'Speak', exact: true }).click();
+  await page.getByText('Hold to raise palm').waitFor();
+  const live = () => page.evaluate(() => window.__streams.flatMap((s) => s.getTracks()).filter((t) => t.readyState === 'live').length);
+  await page.getByRole('checkbox').check();
+  await page.getByRole('button', { name: 'Use camera' }).click();
+  const fallback = await appears(page.getByText(/camera or tracker stopped working/), 10000);
+  check('camera detector failure (simulated media device, injected detector): typed fallback message appears', fallback);
+  await page.waitForTimeout(200);
+  check('camera detector failure: every media track ended', (await page.evaluate(() => window.__streams.length)) > 0 && (await live()) === 0, `live tracks ${await live()}`);
+  check('camera detector failure: the landmarker was closed once', (await page.evaluate(() => window.__closed)) === 1);
+  check('camera detector failure: preview detached and camera controls reset', (await page.evaluate(() => document.querySelector('video.cam')?.srcObject === null)) && (await page.getByRole('button', { name: 'Stop camera' }).count()) === 0 && (await page.getByRole('button', { name: 'Use camera' }).count()) === 1);
+  await page.getByRole('button', { name: /Hold to raise palm/ }).focus();
+  await page.keyboard.down('Space');
+  await page.waitForTimeout(2600);
+  await page.keyboard.up('Space');
+  check('camera detector failure: the hold button still completes the ritual step', await appears(page.getByText('The air goes still.'), 15000));
   await camBrowser.close();
 }
 
@@ -625,6 +751,8 @@ try {
   for (const vp of VIEWPORTS) await layoutScenario(vp);
   await inspectScenario();
   await cameraScenario();
+  await cameraDetectorFailureScenario();
+  await deleteAllScenarios();
   await csvScenarios();
   await refundScenarios();
   await evidenceScenario();

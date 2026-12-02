@@ -1,8 +1,13 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { createStore, memoryKv } from '../storage';
+import { createStore as createStoreWith, memoryKv, memoryLock, unavailableLock } from '../storage';
+import type { AppData, KeyValueStore, ResetLock } from '../storage';
+import { DELETE_ALL_WARNING } from './Views';
 import { App } from './App';
+
+const lock = memoryLock();
+const createStore = (kv: KeyValueStore, key?: string, l: ResetLock = lock) => createStoreWith(kv, key, l);
 
 HTMLCanvasElement.prototype.getContext = (() => null) as never;
 
@@ -98,11 +103,71 @@ describe('Debt Goblin app', () => {
     const store = createStore(kv);
     await summon(store);
     await waitFor(() => expect(kv.getItem('debt-goblin:v1')).not.toBeNull());
-    createStore(kv).reset();
+    await createStore(kv).reset();
     fireEvent.click(screen.getByText('Sleep', { selector: '.cbtn' }));
     expect(await screen.findByText(/deleted in another tab/)).toBeTruthy();
     expect(screen.getByText(/SUMMONING RITUAL/)).toBeTruthy();
     expect(kv.getItem('debt-goblin:v1')).toBeNull();
     expect(kv.getItem('debt-goblin:v1:good')).toBeNull();
+  }, 30000);
+
+  async function openDelete() {
+    fireEvent.click(screen.getByText('Settings', { selector: '.tab' }));
+    fireEvent.click(screen.getByText('Delete all data'));
+    return screen.getByRole('alertdialog');
+  }
+
+  it('Delete all states its global scope and deletes nothing until confirmed or after cancel', async () => {
+    const kv = memoryKv();
+    const store = createStore(kv);
+    await summon(store);
+    await waitFor(() => expect(store.load().transactions.length).toBeGreaterThan(50));
+    const n = store.load().transactions.length;
+    const dlg = await openDelete();
+    expect(dlg.textContent).toContain('This will delete all Debt Goblin data across every open tab, including transactions and changes saved since this tab last synced. This cannot be undone.');
+    expect(DELETE_ALL_WARNING).toBe('This will delete all Debt Goblin data across every open tab, including transactions and changes saved since this tab last synced. This cannot be undone.');
+    expect(store.load().transactions.length).toBe(n);
+    fireEvent.click(within(dlg).getByText('Cancel'));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(kv.getItem('debt-goblin:v1:gen')).toBeNull();
+    expect(store.load().transactions.length).toBe(n);
+  }, 30000);
+
+  it('a stale tab that has not synced deletes nothing newer, and says so, when another tab already reset', async () => {
+    const kv = memoryKv();
+    const real = createStore(kv);
+    // Models a tab that has not yet noticed anything: no save or sync reaches storage until it is "unfrozen".
+    let frozen = false;
+    const stale = { ...real, save: (d: AppData) => (frozen ? d : real.save(d)), status: () => (frozen ? ('ok' as const) : real.status()) };
+    await summon(stale);
+    await waitFor(() => expect(kv.getItem('debt-goblin:v1')).not.toBeNull());
+    // Another tab deletes everything and saves new data, with no storage event reaching this tab.
+    const synced = real.load();
+    const other = createStore(kv);
+    other.load();
+    await other.reset();
+    other.save({ ...synced, transactions: [], extras: { ...synced.extras, marker: 'newer' } });
+    frozen = true;
+    const dlg = await openDelete();
+    expect(kv.getItem('debt-goblin:v1:g1')).not.toBeNull();
+    // Without clicking confirm, nothing changes at all.
+    expect(kv.getItem('debt-goblin:v1:gen')).toBe('1');
+    fireEvent.click(within(dlg).getByText(/Yes, delete/));
+    expect(await screen.findByText(/already deleted all data/)).toBeTruthy();
+    expect(kv.getItem('debt-goblin:v1:gen')).toBe('1');
+    expect(kv.getItem('debt-goblin:v1:g1')).not.toBeNull();
+    expect(createStore(kv).load().extras.marker).toBe('newer');
+  }, 30000);
+
+  it('a synced tab confirming Delete all removes everything, and shows an error when coordination is unavailable', async () => {
+    const kv = memoryKv();
+    const store = createStore(kv, undefined, unavailableLock());
+    await summon(store);
+    await waitFor(() => expect(kv.getItem('debt-goblin:v1')).not.toBeNull());
+    const dlg = await openDelete();
+    fireEvent.click(within(dlg).getByText(/Yes, delete/));
+    expect(await screen.findByText(/cannot coordinate between tabs/)).toBeTruthy();
+    expect(kv.getItem('debt-goblin:v1')).not.toBeNull();
+    expect(kv.getItem('debt-goblin:v1:gen')).toBeNull();
   }, 30000);
 });
