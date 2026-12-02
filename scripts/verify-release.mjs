@@ -486,7 +486,12 @@ async function csvScenarios() {
 }
 
 const fmt = (c) => `$${(c / 100).toFixed(2)}`;
-const statusFacts = (page) => page.locator('dl.facts').first().innerText();
+// The totals list lives in the Status "Details" disclosure. Open it like a user would, then read the rendered text.
+const statusFacts = async (page) => {
+  const more = page.locator('details.status-more');
+  if ((await more.count()) > 0 && !(await more.evaluate((d) => d.open))) await more.locator('summary').click();
+  return page.locator('dl.facts').first().innerText();
+};
 
 /** 4 and 5. Refund matching on the Status view and refund-aware Parallel Universe savings (full and partial). */
 async function refundScenarios() {

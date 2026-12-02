@@ -19,7 +19,8 @@ import { HauntingCard } from './HauntingCard';
 import { MiniGame } from './MiniGame';
 import { PetCanvas } from './PetCanvas';
 import { titleOf } from './lines';
-import { STAGE_LABEL, moodWord } from './Vitals';
+import { STAGE_LABEL, moodWord, topCause } from './Vitals';
+import { ReceiptSlip, evidenceIndex, overLimitIds } from './Receipts';
 import { pactsKept } from './state';
 import { PRIVACY_FILES, PRIVACY_LEDGER, PRIVACY_MODEL, PRIVACY_PERMISSIONS, PRIVACY_SPEECH } from './privacy';
 import type { Derived, GameState } from './state';
@@ -85,32 +86,40 @@ export function StatusView({ state, d, onInspect, onNav }: ViewProps & { onInspe
   const essentialIds = new Set(state.config.categories.filter((c) => c.essential).map((c) => c.id));
   // Discretionary categories first (they count against the budget), essentials after.
   cats.sort((a, b) => Number(essentialIds.has(a[0])) - Number(essentialIds.has(b[0])));
-  const recent = [...state.transactions].sort((a, b) => b.date.localeCompare(a.date) || (b.time ?? '').localeCompare(a.time ?? '')).slice(0, 5);
+  const byDate = (a: Transaction, b: Transaction) => b.date.localeCompare(a.date) || (b.time ?? '').localeCompare(a.time ?? '');
+  const recent = [...state.transactions].sort(byDate).slice(0, 4);
   const overCats = ctx.health.overBudgetCategories;
-  const paceText =
-    pace > 100
-      ? `You are spending ${ctx.health.pace.toFixed(1)} times faster than an even month allows. At this rate the budget runs out early.`
-      : pace >= 85
-        ? 'Close to an even pace: spending roughly matches how much of the month has passed.'
-        : 'Slower than an even month. If this holds you finish under budget.';
+  const evidence = evidenceIndex(d.mutations);
+  const overIds = overLimitIds(ctx.txs, overCats);
+  const cause = topCause(d.mutations);
+  // Exhibit A: the newest real transaction the top mutation cites. Nothing is invented: it is one of its evidence rows.
+  const txById = new Map(state.transactions.map((t) => [t.id, t]));
+  const exhibit = cause ? cause.evidence.txIds.map((id) => txById.get(id)).filter((t): t is Transaction => !!t).sort(byDate)[0] : undefined;
+  const paceText = pace > 100 ? `${ctx.health.pace.toFixed(1)} times faster than an even month allows.` : pace >= 85 ? 'Roughly in step with the month.' : 'Slower than an even month.';
   return (
     <div className="status">
-      <h3>Ledger status</h3>
-      <p className="small">
-        Period {ctx.period.start} to {ctx.period.end}, as of {d.asOf}. {ctx.txs.length} transactions this period.
-      </p>
+      <div className="status-head">
+        <h3>Ledger status</h3>
+        <p className="small">
+          {ctx.period.start} to {ctx.period.end} · as of {d.asOf}
+        </p>
+      </div>
 
       <section className={`hero-money tone-${tone}`} aria-label="This month">
+        <p className="mood-line">
+          <span className={`stage-word-${state.pet.stage}`}>{STAGE_LABEL[state.pet.stage]}</span>
+          <span aria-hidden> · </span>
+          <span>Mood: {moodWord(state.pet).toLowerCase()}</span>
+        </p>
         <div className="hero-top">
           <div>
             <p className="kicker">Spent this month</p>
             <p className="big-money num">{formatMoney(spent)}</p>
-            <p className="small">of a {formatMoney(budget)} discretionary budget. Essentials are not included.</p>
+            <p className="small">of {formatMoney(budget)} budget</p>
           </div>
           <div className={`hero-left ${left < 0 ? 'bad' : 'good'}`}>
             <p className="kicker">{left >= 0 ? 'Remaining' : 'Over budget'}</p>
             <p className="mid-money num">{formatMoney(Math.abs(left))}</p>
-            <p className="small">budget minus spend</p>
           </div>
         </div>
         <div className="budget-bar">
@@ -119,95 +128,148 @@ export function StatusView({ state, d, onInspect, onNav }: ViewProps & { onInspe
           </div>
           <p className="budget-legend">
             <span className="num">{pct}% used</span>
-            <span>{pct > 100 ? `${pct - 100}% past the limit` : pct >= 80 ? 'Getting close to the limit' : 'Within the wards'}</span>
+            <span>{pct > 100 ? `${pct - 100}% past the limit` : pct >= 80 ? 'Close to the limit' : 'Within the wards'}</span>
           </p>
         </div>
       </section>
 
-      {(left < 0 || overCats.length > 0 || pace > 100) && (
-        <ul className="alerts" aria-label="Overspending alerts">
-          {left < 0 && (
-            <li className="alert bad">
-              <Icon name="warn" size={16} />
-              <span>
-                <strong>Over budget by {formatMoney(-left)}.</strong> This is why the creature looks the way it does.
-              </span>
-            </li>
+      <section className={`case-note ${cause ? '' : 'calm'}`} aria-labelledby="st-diag">
+        <i className="case-pin" aria-hidden />
+        <p className="kicker" id="st-diag">
+          Goblin diagnosis
+        </p>
+        {cause ? (
+          <>
+            <p className="diag-title">{titleOf(cause)}</p>
+            <p className="diag-text">{cause.evidence.summary}.</p>
+          </>
+        ) : (
+          <>
+            <p className="diag-title calm">All calm</p>
+            <p className="diag-text">No harmful mutation matches your spending.</p>
+          </>
+        )}
+        {(overCats.length > 0 || (pace > 100 && left >= 0)) && (
+          <ul className="scraps" aria-label="Overspending alerts">
+            {overCats.map((c) => (
+              <li key={c}>
+                <strong>{catName(state, c)}</strong> over its limit: <span className="num">{formatMoney(s.byCategory[c] ?? 0)}</span> of <span className="num">{formatMoney(limits[c] ?? 0)}</span>
+              </li>
+            ))}
+            {pace > 100 && left >= 0 && (
+              <li>
+                <strong>Ahead of pace.</strong> Under budget, but spending faster than the month.
+              </li>
+            )}
+          </ul>
+        )}
+        {cause && exhibit && (
+          <div className="exhibit">
+            <p className="exhibit-k" aria-hidden>
+              Exhibit A
+            </p>
+            <ReceiptSlip as="div" t={exhibit} category={catName(state, exhibit.category)} evidence={cause} className="pinned" />
+          </div>
+        )}
+        <div className="row case-actions">
+          {cause && (
+            <button type="button" className="btn" onClick={() => onInspect(cause.id)}>
+              <Icon name="inspect" size={16} />
+              Inspect the evidence
+            </button>
           )}
-          {overCats.map((c) => (
-            <li key={c} className="alert bad">
-              <Icon name="warn" size={16} />
-              <span>
-                <strong>{catName(state, c)} is over its limit:</strong> {formatMoney(s.byCategory[c] ?? 0)} of {formatMoney(limits[c] ?? 0)}.
-              </span>
-            </li>
-          ))}
-          {pace > 100 && left >= 0 && (
-            <li className="alert warn">
-              <Icon name="warn" size={16} />
-              <span>
-                <strong>Spending ahead of pace.</strong> Still under budget, but faster than the month is passing.
-              </span>
-            </li>
-          )}
-        </ul>
-      )}
+          <button type="button" className={`btn ${cause ? 'alt' : ''}`} onClick={() => onNav('add')}>
+            <Icon name="add" size={16} />
+            Add expense
+          </button>
+        </div>
+      </section>
 
-      <div className="status-grid">
-        <section className="stat-card pace-card" aria-labelledby="st-pace">
-          <h4 id="st-pace">Spend pace</h4>
-          <p className={`mid-money num ${pace > 100 ? 'bad' : 'good'}`}>{pace}%</p>
-          <p className="small">{paceText}</p>
-          <p className="help">100% means spending exactly in step with the days passed this month.</p>
-        </section>
-        <section className="stat-card" aria-labelledby="st-health">
-          <h4 id="st-health">Creature vitals</h4>
-          <Bar label="Financial health" value={ctx.health.health} tone="green" hint="Higher is better. Falls when you overspend." />
-          <Bar label="Corruption" value={ctx.health.corruption} tone="red" hint="Higher is worse. Drives the creature's stage." />
-          <p className="help">
-            Stage: <strong className={`stage-word-${state.pet.stage}`}>{STAGE_LABEL[state.pet.stage]}</strong>, mood {moodWord(state.pet).toLowerCase()}.
-          </p>
-        </section>
-      </div>
+      <section aria-labelledby="st-recent">
+        <div className="sec-head">
+          <h4 id="st-recent">Recent transactions</h4>
+          <button type="button" className="btn tiny alt" onClick={() => onNav('ledger')}>
+            Open the Ledger
+          </button>
+        </div>
+        {recent.length === 0 ? (
+          <Empty
+            icon="feed"
+            title="Nothing in the ledger yet"
+            actions={
+              <button type="button" className="btn" onClick={() => onNav('add')}>
+                Add one by hand
+              </button>
+            }
+          >
+            The creature is hungry. Add an expense or import a CSV in the Ledger.
+          </Empty>
+        ) : (
+          <ol className="slips slips-recent">
+            {recent.map((t) => (
+              <ReceiptSlip key={t.id} t={t} category={catName(state, t.category)} evidence={evidence.get(t.id)} overLimit={overIds.has(t.id)} />
+            ))}
+          </ol>
+        )}
+      </section>
 
-      <dl className="facts fact-tiles">
-        <div>
-          <dt>Discretionary spend</dt>
-          <dd>
-            {formatMoney(s.discretionaryCents)} of {formatMoney(ctx.budget.monthlyCents)} ({pct}%)
-          </dd>
+      <details className="status-more">
+        <summary>
+          <span className="sm-title">Details</span>
+          <span className="sm-hint">pace, vitals, totals, categories, mutations</span>
+        </summary>
+        <div className="status-grid">
+          <section className="stat-card pace-card" aria-labelledby="st-pace">
+            <h4 id="st-pace">Spend pace</h4>
+            <p className={`mid-money num ${pace > 100 ? 'bad' : 'good'}`}>{pace}%</p>
+            <p className="small">{paceText}</p>
+            <p className="help">100% means spending in step with the days passed.</p>
+          </section>
+          <section className="stat-card" aria-labelledby="st-health">
+            <h4 id="st-health">Creature vitals</h4>
+            <Bar label="Financial health" value={ctx.health.health} tone="green" hint="Higher is better. Falls when you overspend." />
+            <Bar label="Corruption" value={ctx.health.corruption} tone="red" hint="Higher is worse. Drives the creature's stage." />
+          </section>
         </div>
-        <div>
-          <dt>Spend pace</dt>
-          <dd>{pace}% of the budget expected by now</dd>
-        </div>
-        <div>
-          <dt>Essentials</dt>
-          <dd>{formatMoney(s.essentialCents)} (never counted against you)</dd>
-        </div>
-        <div>
-          <dt>Income</dt>
-          <dd>{formatMoney(s.incomeCents)}</dd>
-        </div>
-        <div>
-          <dt>Refunds netted</dt>
-          <dd>{formatMoney(s.refundCents)}</dd>
-        </div>
-        <div>
-          <dt>Excluded transfers</dt>
-          <dd>{s.excludedCount}</dd>
-        </div>
-      </dl>
-      {s.refundCents > 0 && <p className="help">Refunds are subtracted from the category they came back to, so a returned purchase stops counting.</p>}
 
-      <section aria-labelledby="st-cats">
+        <h4>Totals</h4>
+        <dl className="facts fact-tiles">
+          <div>
+            <dt>Discretionary spend</dt>
+            <dd>
+              {formatMoney(s.discretionaryCents)} of {formatMoney(ctx.budget.monthlyCents)} ({pct}%)
+            </dd>
+          </div>
+          <div>
+            <dt>Spend pace</dt>
+            <dd>{pace}% of the budget expected by now</dd>
+          </div>
+          <div>
+            <dt>Essentials</dt>
+            <dd>{formatMoney(s.essentialCents)} (never counted against you)</dd>
+          </div>
+          <div>
+            <dt>Income</dt>
+            <dd>{formatMoney(s.incomeCents)}</dd>
+          </div>
+          <div>
+            <dt>Refunds netted</dt>
+            <dd>{formatMoney(s.refundCents)}</dd>
+          </div>
+          <div>
+            <dt>Excluded transfers</dt>
+            <dd>{s.excludedCount}</dd>
+          </div>
+        </dl>
+        {s.refundCents > 0 && <p className="help">Refunds come off the category they returned to.</p>}
+
         <h4 id="st-cats">Where it went</h4>
         {cats.length === 0 ? (
           <Empty icon="ledger" title="No spending this period yet">
-            Once transactions arrive, each category appears here with its share and any limit you set.
+            Categories appear here once transactions arrive.
           </Empty>
         ) : (
-          <ul className="cat-list">
+          <ul className="cat-list" aria-labelledby="st-cats">
             {cats.slice(0, 8).map(([c, v]) => {
               const limit = limits[c];
               const over = limit !== undefined && v > limit;
@@ -231,82 +293,22 @@ export function StatusView({ state, d, onInspect, onNav }: ViewProps & { onInspe
             })}
           </ul>
         )}
-        {Object.keys(limits).length > 0 && (
-          <div className="limits">
-            <h5>Category limits</h5>
-            {Object.entries(limits).map(([c, limit]) => (
-              <p key={c} className={(s.byCategory[c] ?? 0) > limit ? 'bad' : ''}>
-                {catName(state, c)}: {formatMoney(s.byCategory[c] ?? 0)} / {formatMoney(limit)}
-                {(s.byCategory[c] ?? 0) > limit ? ' (over)' : ''}
-              </p>
+        <p className="help">Bars compare each category to the largest one, or to its limit.</p>
+
+        <h4 id="st-muts">Mutations</h4>
+        {d.mutations.length === 0 ? (
+          <p className="small">None yet. The creature is clean.</p>
+        ) : (
+          <div className="chips">
+            {d.mutations.map((m) => (
+              <button key={m.id} type="button" className={`chip mut-chip ${m.benign ? 'good' : ''}`} onClick={() => onInspect(m.id)}>
+                <Icon name={m.benign ? 'star' : 'eye'} size={14} />
+                {titleOf(m)}
+              </button>
             ))}
           </div>
         )}
-        <p className="help">Bars show each category's share of the largest one, or of its limit when you set one.</p>
-      </section>
-
-      <section aria-labelledby="st-recent">
-        <div className="sec-head">
-          <h4 id="st-recent">Recent transactions</h4>
-          <button type="button" className="btn tiny alt" onClick={() => onNav('ledger')}>
-            Open the Ledger
-          </button>
-        </div>
-        {recent.length === 0 ? (
-          <Empty
-            icon="feed"
-            title="Nothing in the ledger yet"
-            actions={
-              <button type="button" className="btn" onClick={() => onNav('add')}>
-                Add one by hand
-              </button>
-            }
-          >
-            The creature is hungry. Add an expense or import a CSV in the Ledger.
-          </Empty>
-        ) : (
-          <ul className="recent">
-            {recent.map((t) => (
-              <li key={t.id}>
-                <span className="recent-date num">{t.date}</span>
-                <span className="recent-desc">
-                  {t.description}
-                  <span className="small"> {catName(state, t.category)}</span>
-                </span>
-                <span className={`recent-amt num ${t.amountCents > 0 ? 'good' : ''}`}>{formatMoney(t.amountCents)}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      <section aria-labelledby="st-muts">
-        <h4 id="st-muts">Mutations</h4>
-        {d.mutations.length === 0 ? (
-          <p>None yet. The creature is clean.</p>
-        ) : (
-          <>
-            <p className="help">Each one grew from real transactions. Open one to see the receipts.</p>
-            <div className="chips">
-              {d.mutations.map((m) => (
-                <button key={m.id} type="button" className={`chip mut-chip ${m.benign ? 'good' : ''}`} onClick={() => onInspect(m.id)}>
-                  <Icon name={m.benign ? 'star' : 'eye'} size={14} />
-                  {titleOf(m)}
-                </button>
-              ))}
-            </div>
-          </>
-        )}
-      </section>
-      <div className="row">
-        <button type="button" className="btn" onClick={() => onNav('add')}>
-          Add expense
-        </button>
-        <button type="button" className="btn alt" onClick={() => onNav('parallel')}>
-          Parallel Universe
-        </button>
-      </div>
-      <p className="small">Not financial advice. Fictional creature, real arithmetic.</p>
+      </details>
     </div>
   );
 }
@@ -324,7 +326,7 @@ export function InteractView({ state, today, onAct, onTalk, onShred }: ViewProps
     <div className="interact">
       <h3>Interact with {p.name}</h3>
       <p className="small">
-        {PERSONALITIES[p.personality].name}. {p.sleeping ? 'It is asleep. Wake it with the console button for livelier answers.' : `Feeling ${moodWord(p).toLowerCase()}.`}
+        {PERSONALITIES[p.personality].name} · {p.sleeping ? 'asleep. Wake it for livelier answers.' : `feeling ${moodWord(p).toLowerCase()}.`}
       </p>
       <div className="meters">
         <Bar label="Mood" value={p.mood} tone="amber" />
@@ -343,18 +345,21 @@ export function InteractView({ state, today, onAct, onTalk, onShred }: ViewProps
           Ask it to talk
         </button>
       </div>
-      <ul className="care-hints small">
-        {CARE.map((c) => (
-          <li key={c.act} id={`care-${c.act}`}>
-            <strong>{c.label}:</strong> {c.hint}.
+      <details className="more care-more">
+        <summary>What each action does</summary>
+        <ul className="care-hints small">
+          {CARE.map((c) => (
+            <li key={c.act} id={`care-${c.act}`}>
+              <strong>{c.label}:</strong> {c.hint}.
+            </li>
+          ))}
+          <li id="care-talk">
+            <strong>Talk:</strong> it comments on your spending in its own voice.
           </li>
-        ))}
-        <li id="care-talk">
-          <strong>Talk:</strong> it comments on your spending in its own voice.
-        </li>
-      </ul>
+        </ul>
+      </details>
       <MiniGame game={state.minigame} today={today} reduced={state.settings.reducedMotion} creature={p.name} onClaim={onShred} />
-      <p className="small">Pokes: {p.pokes}. You can also poke by clicking the creature. Click a mutation to inspect it.</p>
+      <p className="small">Pokes so far: {p.pokes}. Tapping the creature pokes it too.</p>
       <h4>
         Trinkets found ({p.trinkets.length}/{TRINKETS.length})
       </h4>
@@ -399,7 +404,7 @@ export function InspectView({ state, d, selected, onSelect, onRitual, txById, on
           No mutations match your real spending. Mutations grow from patterns like repeated cafe visits or forgotten subscriptions.
         </Empty>
       ) : (
-        <p className="small">Pick a mutation. Its body part glows on the creature, and the card shows the transactions that grew it.</p>
+        <p className="small">Pick a mutation to see the receipts that grew it.</p>
       )}
       <div className="chips specimen-tags">
         {d.mutations.map((m) => (
@@ -437,7 +442,7 @@ function MutationCard({ m, txById, onRitual, state, allLayers }: { m: Mutation; 
         </div>
       </header>
       <p>
-        <strong>Body part:</strong> {m.bodyPart}. <span className="small">It is outlined on the creature while this card is open.</span>
+        <strong>Body part:</strong> {m.bodyPart} <span className="small">(outlined on the creature)</span>
       </p>
       <p className="why">
         <strong>Why it grew:</strong> {m.reason}
@@ -764,7 +769,7 @@ export function GrimoireView({ state, d, today, onNav }: ViewProps & { onNav?: (
   );
 }
 
-export function LedgerView({ state, onSetCategory, onDelete, onConfig, onImport, onNav }: ViewProps & { onSetCategory: (id: string, cat: string) => void; onDelete: (id: string) => void; onConfig: (c: GameState['config']) => void; onImport: (txs: Transaction[], note: string) => void; onNav?: (v: string) => void }) {
+export function LedgerView({ state, d, onSetCategory, onDelete, onConfig, onImport, onNav }: ViewProps & { onSetCategory: (id: string, cat: string) => void; onDelete: (id: string) => void; onConfig: (c: GameState['config']) => void; onImport: (txs: Transaction[], note: string) => void; onNav?: (v: string) => void }) {
   const [limit, setLimit] = useState(40);
   const [newCat, setNewCat] = useState('');
   const [essential, setEssential] = useState(false);
@@ -782,10 +787,13 @@ export function LedgerView({ state, onSetCategory, onDelete, onConfig, onImport,
     setNewCat('');
   };
   const out = state.transactions.filter((t) => t.amountCents < 0).length;
+  const evidence = evidenceIndex(d.mutations);
+  const overIds = overLimitIds(d.ctx.txs, d.ctx.health.overBudgetCategories);
+  const cited = rows.filter((t) => evidence.has(t.id)).length;
   return (
     <div className="ledger">
       <h3>Ledger and categories</h3>
-      <p className="small">Change a category and the creature re-reads your spending. Marking a category essential means it is never roasted.</p>
+      <p className="small">Every receipt the creature has seen. Change a category and it re-reads your spending.</p>
       {state.transactions.length === 0 ? (
         <Empty
           icon="ledger"
@@ -812,50 +820,39 @@ export function LedgerView({ state, onSetCategory, onDelete, onConfig, onImport,
             <li className="good">
               <strong className="num">{state.transactions.length - out}</strong> money in
             </li>
+            {cited > 0 && (
+              <li className="bad" title="Receipts on this page that a mutation cites as evidence">
+                <strong className="num">{cited}</strong> stamped evidence
+              </li>
+            )}
           </ul>
-          <div className="table-wrap ledger-wrap">
-            <table className="tx ledger-tx">
-              <caption className="sr-only">All transactions, newest first</caption>
-              <thead>
-                <tr>
-                  <th scope="col">Date</th>
-                  <th scope="col">Description</th>
-                  <th scope="col">Category</th>
-                  <th scope="col" className="amt">
-                    Amount
-                  </th>
-                  <th scope="col">
-                    <span className="sr-only">Remove</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((t) => (
-                  <tr key={t.id}>
-                    <td className="num">{t.date}</td>
-                    <td className="desc">{t.description}</td>
-                    <td>
-                      <select aria-label={`Category for ${t.description}`} value={t.category} onChange={(e) => onSetCategory(t.id, e.target.value)}>
-                        {state.config.categories.map((c) => (
-                          <option key={c.id} value={c.id}>
-                            {c.name}
-                          </option>
-                        ))}
-                      </select>
-                    </td>
-                    <td className={`amt num ${t.amountCents > 0 ? 'good' : ''}`}>{formatMoney(t.amountCents)}</td>
-                    <td>
-                      <button type="button" className="btn tiny alt" aria-label={`Delete ${t.description}`} onClick={() => onDelete(t.id)}>
-                        Remove
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <ol className="slips ledger-slips" aria-label="All transactions, newest first">
+            {rows.map((t) => (
+              <ReceiptSlip
+                key={t.id}
+                t={t}
+                category={catName(state, t.category)}
+                evidence={evidence.get(t.id)}
+                overLimit={overIds.has(t.id)}
+                categoryControl={
+                  <select className="slip-select" aria-label={`Category for ${t.description}`} value={t.category} onChange={(e) => onSetCategory(t.id, e.target.value)}>
+                    {state.config.categories.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                }
+                actions={
+                  <button type="button" className="btn tiny alt" aria-label={`Delete ${t.description}`} onClick={() => onDelete(t.id)}>
+                    Remove
+                  </button>
+                }
+              />
+            ))}
+          </ol>
           <p className="small">
-            Showing {Math.min(limit, state.transactions.length)} of {state.transactions.length}, newest first. Remove deletes a row from this browser only.
+            Showing {Math.min(limit, state.transactions.length)} of {state.transactions.length}, newest first. Remove deletes it from this browser only.
           </p>
         </>
       )}
@@ -866,7 +863,7 @@ export function LedgerView({ state, onSetCategory, onDelete, onConfig, onImport,
       )}
       <section className="ledger-sec" aria-labelledby="lg-cats">
         <h4 id="lg-cats">Categories</h4>
-        <p className="help">Essential categories (rent, groceries and the like) are never counted against your budget.</p>
+        <p className="help">Essential categories never count against your budget.</p>
         <ul className="cat-toggles">
           {state.config.categories.map((c) => (
             <li key={c.id} className={c.essential ? 'on' : ''}>
@@ -1004,7 +1001,7 @@ export function SettingsView({ state, onSettings, onPersonality, onTestVoice, on
             </select>
           </label>
           <p id="set-persona-help" className="help">
-            Changes how it talks, its speech bubble and its voice settings. Mood, mutations and your numbers stay exactly the same.
+            Changes how it talks and sounds. Mood, mutations and numbers stay the same.
           </p>
         </div>
         <div className="setting">
@@ -1018,10 +1015,10 @@ export function SettingsView({ state, onSettings, onPersonality, onTestVoice, on
             </select>
           </label>
           <p id="set-horror-help" className="help">
-            0 turns off every scare, including the possession lunge. Higher levels allow more frequent fictional events and screen shake.
+            0 turns off every scare, including the lunge. Higher means more fictional events.
           </p>
         </div>
-        <Toggle id="set-chatter" checked={st.chatter !== false} onChange={(v) => change({ chatter: v })} label="Creature talks on its own" help="About every 24 seconds it comments on your spending. Off keeps it quiet until you interact. Scares still follow Horror intensity." />
+        <Toggle id="set-chatter" checked={st.chatter !== false} onChange={(v) => change({ chatter: v })} label="Creature talks on its own" help="A comment about every 24 seconds. Off keeps it quiet until you interact." />
         {hasReport && (
           <button type="button" className="btn alt" onClick={onReport}>
             Show incident report
@@ -1029,15 +1026,15 @@ export function SettingsView({ state, onSettings, onPersonality, onTestVoice, on
         )}
       </Group>
 
-      <Group id="audio" icon="soundOn" title="Audio" intro="Sound effects are made in your browser. Speech uses your browser's built-in voices.">
-        <Toggle id="set-mute" checked={st.muted} onChange={(v) => change({ muted: v })} label="Mute all sound" help="Silences everything: effects, ambient hum and speech. Same as the Sound button on the console." />
-        <Toggle id="set-sfx" checked={st.sfx !== false} onChange={(v) => change({ sfx: v })} label="Sound effects and ambient hum" help="Beeps, chimes, creaks and the low drone. Speech is controlled separately below." />
+      <Group id="audio" icon="soundOn" title="Audio" intro="Effects are made in your browser. Speech uses its built-in voices.">
+        <Toggle id="set-mute" checked={st.muted} onChange={(v) => change({ muted: v })} label="Mute all sound" help="Silences effects, hum and speech. Same as the console Sound button." />
+        <Toggle id="set-sfx" checked={st.sfx !== false} onChange={(v) => change({ sfx: v })} label="Sound effects and ambient hum" help="Beeps, chimes, creaks and the low drone." />
         <Toggle
           id="set-voice"
           checked={st.voice}
           onChange={(v) => change({ voice: v })}
           label="Creature speaks aloud (browser speech synthesis)"
-          help={speechOk ? 'Lines are read by a voice installed in your browser or operating system. It is not a custom or AI voice, and no audio is sent anywhere by this app.' : 'This browser has no speech synthesis, so the creature cannot speak aloud here. Its lines still appear in the speech bubble.'}
+          help={speechOk ? 'A voice installed in your browser or system reads the lines. Not a custom or AI voice. This app sends no audio anywhere.' : 'This browser has no speech synthesis. Lines still appear in the speech bubble.'}
         />
         {speechOk && voices.length > 0 && (
           <div className="setting">
@@ -1053,7 +1050,7 @@ export function SettingsView({ state, onSettings, onPersonality, onTestVoice, on
               </select>
             </label>
             <p id="set-voicepick-help" className="help">
-              Automatic picks an English voice on this device, a different one per personality when several exist. Voices marked online may be processed by your browser vendor.
+              Automatic picks an English voice, one per personality when it can. Online voices may be processed by your browser vendor.
             </p>
           </div>
         )}
@@ -1066,7 +1063,7 @@ export function SettingsView({ state, onSettings, onPersonality, onTestVoice, on
       </Group>
 
       <Group id="access" icon="inspect" title="Accessibility" intro="Motion, effects and readability.">
-        <Toggle id="set-motion" checked={st.reducedMotion} onChange={(v) => change({ reducedMotion: v })} label="Reduced motion (no walking, glitching or shaking)" help="The creature stays still, scares never shake the screen, and the lunge becomes a still card. Your system setting is used when you first open the app." />
+        <Toggle id="set-motion" checked={st.reducedMotion} onChange={(v) => change({ reducedMotion: v })} label="Reduced motion (no walking, glitching or shaking)" help="No walking or shaking, and the lunge becomes a still card. Starts from your system setting." />
         <div className="setting">
           <label>
             Visual effects
@@ -1076,20 +1073,20 @@ export function SettingsView({ state, onSettings, onPersonality, onTestVoice, on
             </select>
           </label>
           <p id="set-fx-help" className="help">
-            Calm keeps the creature animated but removes screen texture and glitching, and shows the lunge as a still card.
+            Calm removes scanlines and glitches and shows the lunge as a still card.
           </p>
         </div>
-        <Toggle id="set-text" checked={!!st.largeText} onChange={(v) => change({ largeText: v })} label="Larger text" help="Makes body text, numbers and settings about 15% larger." />
-        <p className="help">Nothing on screen flashes faster than once per second at any setting.</p>
+        <Toggle id="set-text" checked={!!st.largeText} onChange={(v) => change({ largeText: v })} label="Larger text" help="Body text and numbers about 15% larger." />
+        <p className="help">Nothing flashes faster than once per second.</p>
       </Group>
 
-      <Group id="finance" icon="ledger" title="Financial" intro="The numbers the creature reacts to. Changes apply immediately.">
+      <Group id="finance" icon="ledger" title="Financial" intro="The numbers the creature reacts to.">
         <BudgetEditor state={state} onChange={(b) => (onBudget(b), setSavedAt(Date.now()))} />
         <div className="setting">
           <button type="button" className="btn alt" onClick={() => onNav('ledger')}>
             Manage categories in the Ledger
           </button>
-          <p className="help">Mark categories essential (never roasted), add new ones and recategorize transactions.</p>
+          <p className="help">Essentials, new categories and recategorizing.</p>
         </div>
       </Group>
 
@@ -1102,15 +1099,18 @@ export function SettingsView({ state, onSettings, onPersonality, onTestVoice, on
             Export my data (JSON)
           </button>
         </div>
-        <ul className="list privacy">
-          <li>{PRIVACY_LEDGER}</li>
-          <li>{PRIVACY_FILES}</li>
-          <li>{PRIVACY_MODEL}</li>
-          <li>{PRIVACY_SPEECH}</li>
-          <li>{PRIVACY_PERMISSIONS}</li>
-        </ul>
-        <p>
-          <strong>Not financial advice.</strong> Debt Goblin is a game. Its creatures, scares and error messages are fictional. Check real balances with your bank.
+        <details className="more privacy-more">
+          <summary>Where your data goes</summary>
+          <ul className="list privacy">
+            <li>{PRIVACY_LEDGER}</li>
+            <li>{PRIVACY_FILES}</li>
+            <li>{PRIVACY_MODEL}</li>
+            <li>{PRIVACY_SPEECH}</li>
+            <li>{PRIVACY_PERMISSIONS}</li>
+          </ul>
+        </details>
+        <p className="help">
+          <strong>Not financial advice.</strong> A game with fictional scares. Check real balances with your bank.
         </p>
       </Group>
 
@@ -1123,7 +1123,7 @@ export function SettingsView({ state, onSettings, onPersonality, onTestVoice, on
             Delete all data
           </button>
         </div>
-        <p className="help">Reset creature clears the creature, grimoire and pacts but keeps your transactions. Delete all data removes everything this app saved, in every tab.</p>
+        <p className="help">Reset keeps your transactions. Delete all removes everything this app saved, in every tab.</p>
         {deleteMsg && (
           <p className="card" role="alert">
             {deleteMsg}

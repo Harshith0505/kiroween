@@ -1,9 +1,12 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { demoTransactions } from '../finance';
 import { formatMoney } from '../util';
 import { LedgerView, StatusView } from './Views';
+import { evidenceIndex, slipKind } from './Receipts';
+import { titleOf } from './lines';
+import { topCause } from './Vitals';
 import { defaultState, derive } from './state';
 
 HTMLCanvasElement.prototype.getContext = (() => null) as never;
@@ -38,5 +41,53 @@ describe('Ledger empty state', () => {
     fireEvent.click(screen.getByText('Add expense'));
     expect(onNav).toHaveBeenCalledWith('add');
     expect(screen.getByText('Choose CSV file')).toBeTruthy();
+  });
+});
+
+describe('receipts and evidence (display only, from existing data)', () => {
+  const state = { ...defaultState(0), transactions: demoTransactions() };
+  const d = derive(state, '2025-03-30');
+
+  it('stamps EVIDENCE only on transactions an active harmful mutation cites', () => {
+    const idx = evidenceIndex(d.mutations);
+    for (const [id, m] of idx) {
+      expect(m.benign).toBe(false);
+      expect(m.evidence.txIds).toContain(id);
+    }
+    const { container } = render(<LedgerView state={state} d={d} today="2025-03-30" onSetCategory={() => {}} onDelete={() => {}} onConfig={() => {}} onImport={() => {}} />);
+    const shown = [...state.transactions].reverse().slice(0, 40);
+    const slips = container.querySelectorAll('ol.ledger-slips > li.slip');
+    expect(slips).toHaveLength(shown.length);
+    shown.forEach((t, i) => {
+      const stamp = slips[i].querySelector('.stamp');
+      expect(!!stamp).toBe(idx.has(t.id));
+      if (stamp) expect(stamp.textContent).toContain(titleOf(idx.get(t.id)!));
+      expect(slips[i].querySelector('.slip-merchant')?.textContent).toBe(t.description);
+      expect(within(slips[i] as HTMLElement).getByLabelText(`Category for ${t.description}`)).toBeTruthy();
+      expect(within(slips[i] as HTMLElement).getByLabelText(`Delete ${t.description}`).textContent).toBe('Remove');
+    });
+  });
+
+  it('marks refunds, money in and transfers by kind', () => {
+    expect(slipKind({ id: 'a', date: '2025-03-01', description: 'x refund', amountCents: 500, category: 'refund' })).toBe('refund');
+    expect(slipKind({ id: 'b', date: '2025-03-01', description: 'pay', amountCents: 500, category: 'income' })).toBe('income');
+    expect(slipKind({ id: 'c', date: '2025-03-01', description: 'move', amountCents: -500, category: 'transfer' })).toBe('transfer');
+    expect(slipKind({ id: 'd', date: '2025-03-01', description: 'cafe', amountCents: -500, category: 'coffee' })).toBe('purchase');
+  });
+
+  it('the goblin diagnosis names the top mutation and pins one of its own evidence receipts as Exhibit A', () => {
+    const cause = topCause(d.mutations)!;
+    const { container } = render(<StatusView state={state} d={d} today="2025-03-30" onInspect={() => {}} onNav={() => {}} />);
+    const note = container.querySelector('.case-note') as HTMLElement;
+    expect(within(note).getByText('Goblin diagnosis')).toBeTruthy();
+    expect(note.querySelector('.diag-title')?.textContent).toBe(titleOf(cause));
+    expect(note.querySelector('.exhibit .stamp')?.textContent).toContain(titleOf(cause));
+    const merchant = note.querySelector('.exhibit .slip-merchant')?.textContent;
+    const cited = cause.evidence.txIds.map((id) => state.transactions.find((t) => t.id === id)?.description);
+    expect(cited).toContain(merchant);
+    // Secondary detail sits in one disclosure, closed by default, and still holds the facts list.
+    const more = container.querySelector('details.status-more') as HTMLDetailsElement;
+    expect(more.open).toBe(false);
+    expect(more.querySelector('dl.facts')).not.toBeNull();
   });
 });

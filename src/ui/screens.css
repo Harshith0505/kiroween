@@ -93,13 +93,6 @@ code { padding: 1px 5px; font-family: ui-monospace, 'Cascadia Mono', Menlo, mono
 .cat-row.over .cat-amt { color: #ff97a6; }
 .limits { margin-top: var(--sp-3); padding: var(--sp-2) var(--sp-3); background: rgba(8, 6, 12, 0.5); border: 1px solid var(--c-line); border-radius: var(--r-sm); font-size: 14px; }
 .limits p { margin: 2px 0; font-variant-numeric: tabular-nums; }
-.recent { margin: var(--sp-2) 0; padding: 0; list-style: none; border: 1px solid var(--c-line); border-radius: var(--r-md); overflow: hidden; }
-.recent li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--sp-3); align-items: center; padding: 8px var(--sp-3); border-top: 1px solid var(--c-line); font-size: 14px; }
-.recent li:first-child { border-top: 0; }
-.recent-date { font-size: var(--fs-xs); color: var(--c-ink-dim); }
-.recent-desc { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.recent-desc .small { color: var(--c-ink-faint); }
-.recent-amt { font-weight: 700; font-variant-numeric: tabular-nums; }
 .mut-chip { display: inline-flex; align-items: center; gap: 6px; font-family: var(--font-pixel); font-size: 11px; font-weight: 400; letter-spacing: 0.05em; }
 .mut-chip .icon { color: #ff97a6; }
 .mut-chip.good .icon { color: var(--c-yellow); }
@@ -190,9 +183,6 @@ code { padding: 1px 5px; font-family: ui-monospace, 'Cascadia Mono', Menlo, mono
 
 /* ---------- Ledger ---------- */
 .ledger-tally { margin: var(--sp-3) 0 var(--sp-2); }
-.ledger-wrap { max-height: 60vh; overflow: auto; }
-.ledger-tx select { min-height: 32px; padding: 4px 8px; font-size: var(--fs-sm); max-width: 170px; }
-.ledger-tx td.desc { font-weight: 600; overflow-wrap: anywhere; }
 .ledger-sec { margin-top: var(--sp-5); padding-top: var(--sp-2); border-top: 1px solid var(--c-line); }
 .cat-toggles { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: var(--sp-2); margin: var(--sp-2) 0; padding: 0; list-style: none; }
 .cat-toggles li { padding: 6px 10px; background: rgba(8, 6, 12, 0.5); border: 1px solid var(--c-line); border-radius: var(--r-sm); transition: border-color var(--t-fast); }
@@ -586,18 +576,110 @@ label.persona-card { position: relative; display: grid; grid-template-columns: a
   .page { padding: var(--sp-3); }
   .panel .tabs.bookmarks { padding-left: var(--sp-3); }
 }
-/* Ledger rows stack into cards when the panel is narrow (container query), so nothing scrolls sideways. */
-.ledger { container-type: inline-size; }
-@container (max-width: 560px) {
-  .ledger-wrap { max-height: none; border: 0; background: transparent; }
-  .ledger-tx thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-  .ledger-tx, .ledger-tx tbody { display: block; }
-  .ledger-tx tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px var(--sp-2); margin-bottom: var(--sp-2); padding: var(--sp-2); background: var(--c-panel-2); border: 1px solid var(--c-line); border-radius: var(--r-sm); }
-  .ledger-tx td { padding: 0; border: 0; }
-  .ledger-tx td:nth-child(1) { grid-area: 1 / 1; }
-  .ledger-tx td:nth-child(4) { grid-area: 1 / 2; }
-  .ledger-tx td.desc { grid-area: 2 / 1 / 3 / 3; }
-  .ledger-tx td:nth-child(3) { grid-area: 3 / 1; }
-  .ledger-tx td:nth-child(5) { grid-area: 3 / 2; align-self: center; }
-  .ledger-tx select { max-width: 100%; width: 100%; }
+
+/* ---------- Status: one hero, one diagnosis, a few receipts, the rest behind Details ---------- */
+.status { display: grid; gap: var(--sp-5); }
+.status > * { margin: 0; }
+.status-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--sp-1) var(--sp-3); }
+.panel .status-head h3, .status-head p { margin: 0; }
+.hero-money { margin: 0; padding: var(--sp-4) var(--sp-5) var(--sp-4); }
+.panel .mood-line { margin: 0 0 var(--sp-3); font-size: var(--fs-sm); font-weight: 650; color: var(--c-ink-dim); }
+.mood-line .stage-word-ghost, .mood-line [class^='stage-word-'] { font-weight: 750; }
+.status .sec-head { margin-top: 0; }
+
+/* The goblin diagnosis: a pinned case-file index card. Paper and ink colours keep AA contrast. */
+.case-note {
+  --paper: #f2ebd5; --ink: #2b2418; --ink-2: #554b39; --red-ink: #9c1027;
+  position: relative; padding: var(--sp-4) var(--sp-5) var(--sp-4) calc(var(--sp-5) + 6px); color: var(--ink);
+  background: linear-gradient(90deg, transparent 18px, rgba(156, 16, 39, 0.35) 18px 19px, transparent 19px), repeating-linear-gradient(180deg, transparent 0 25px, rgba(92, 120, 170, 0.18) 25px 26px), var(--paper);
+  border-radius: 3px; box-shadow: 0 2px 0 #a59a78, 0 14px 28px rgba(0, 0, 0, 0.45); transform: rotate(-0.4deg);
 }
+.case-note.calm { --red-ink: #2f5207; }
+.case-pin { position: absolute; top: -7px; left: 50%; width: 16px; height: 16px; margin-left: -8px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #ff8a9a, #b0182f 60%, #5a0815); box-shadow: 0 3px 3px rgba(0, 0, 0, 0.45); }
+.case-note.calm .case-pin { background: radial-gradient(circle at 35% 35%, #e4ff9e, #5d8a14 60%, #2b420a); }
+.panel .case-note .kicker { color: var(--red-ink); }
+.panel .case-note .diag-title { margin: var(--sp-1) 0 0; font-family: var(--font-pixel); font-size: 18px; line-height: 1.2; letter-spacing: 0.04em; color: var(--red-ink); }
+.panel .case-note .diag-text { margin: var(--sp-1) 0 0; font-size: var(--fs-md); line-height: 1.45; color: var(--ink); max-width: 52ch; }
+.scraps { display: grid; gap: var(--sp-1); margin: var(--sp-3) 0 0; padding: 0; list-style: none; font-size: var(--fs-sm); color: var(--ink-2); }
+.scraps li { position: relative; padding-left: 18px; }
+.scraps li::before { content: ''; position: absolute; left: 2px; top: 0.45em; width: 9px; height: 9px; border: 2px solid var(--red-ink); border-radius: 50%; }
+.scraps strong { color: var(--ink); }
+.exhibit { position: relative; margin: var(--sp-3) 0 0; padding-left: 28px; }
+.panel .exhibit-k { position: absolute; left: -6px; top: 12px; margin: 0; font-family: var(--font-pixel); font-size: 9px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--red-ink); writing-mode: vertical-rl; transform: rotate(180deg); }
+.exhibit::before { content: ''; position: absolute; left: 12px; top: -10px; bottom: 50%; width: 10px; border-left: 2px dashed var(--red-ink); border-bottom: 2px dashed var(--red-ink); border-bottom-left-radius: 8px; opacity: 0.7; }
+.case-actions { margin-top: var(--sp-4); }
+.case-actions .btn { margin: 0; }
+
+/* ---------- Receipt slips: recent transactions, the Ledger and Exhibit A ---------- */
+.slips { display: grid; gap: var(--sp-3); margin: var(--sp-2) 0 0; padding: 0; list-style: none; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.45)); }
+.slips-recent { grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); }
+.slip {
+  --paper: #f1ead3; --ink: #231d13; --ink-2: #5a503e; --line: #c3b791;
+  position: relative; display: grid; gap: 6px; min-width: 0; padding: 12px 14px 16px; list-style: none; color: var(--ink);
+  background: var(--paper); border-top: 2px dotted rgba(90, 80, 62, 0.45); border-radius: 2px 2px 0 0;
+  -webkit-mask: linear-gradient(#000 0 0) top / 100% calc(100% - 6px) no-repeat, conic-gradient(from -45deg at 50% 100%, #0000, #000 1deg 89deg, #0000 90deg) bottom / 12px 6px repeat-x;
+  mask: linear-gradient(#000 0 0) top / 100% calc(100% - 6px) no-repeat, conic-gradient(from -45deg at 50% 100%, #0000, #000 1deg 89deg, #0000 90deg) bottom / 12px 6px repeat-x;
+}
+.slip-main { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-3); min-width: 0; }
+.slip-merchant { min-width: 0; font-family: ui-monospace, 'Cascadia Mono', 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', 'Liberation Mono', monospace; font-size: 14px; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
+.slip-amt { flex: none; font-size: 19px; font-weight: 800; line-height: 1.1; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.slip-amt.in { color: #2a5206; }
+.slip-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: var(--fs-xs); color: var(--ink-2); }
+.slip-date { font-weight: 600; }
+.slip-cat, .slip-kind { padding: 1px 8px; font-weight: 650; line-height: 1.5; color: #3b3324; background: #e4d9b8; border: 1px solid var(--line); border-radius: var(--r-pill); }
+.slip-kind.kind-refund { color: #24470a; background: #dcebc4; border-color: #7aa046; }
+.slip-kind.kind-income { color: #183f66; background: #d7e5f2; border-color: #7f9fc0; }
+.slip-kind.kind-transfer { color: #4a4458; background: #e2dde6; border-color: #a49cb1; }
+.slip.kind-refund { --paper: #eef1d8; }
+.slip.kind-income { --paper: #e9eee6; }
+.slip.kind-transfer { --paper: #e8e4dc; }
+.slip.kind-transfer .slip-amt { color: #4a4458; }
+/* Stamped evidence: the receipt a mutation cites. A red stamp, a red pin and a faint red wash. */
+.stamp { display: inline-flex; align-items: baseline; gap: 6px; padding: 1px 7px; font-size: 11px; font-weight: 750; letter-spacing: 0.04em; text-transform: uppercase; color: #9c1027; border: 2px solid #9c1027; border-radius: 3px; transform: rotate(-2.5deg); background: rgba(156, 16, 39, 0.06); }
+.stamp b { font-family: var(--font-pixel); font-size: 10px; font-weight: 400; letter-spacing: 0.1em; }
+.slip.is-evidence { --paper: #f4e6d6; background: radial-gradient(ellipse 60% 80% at 100% 0%, rgba(156, 16, 39, 0.1), transparent 70%), var(--paper); }
+.slip.is-evidence::before { content: ''; position: absolute; top: 5px; right: 6px; width: 9px; height: 9px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #ff8a9a, #b0182f 60%, #5a0815); }
+.slip.is-evidence .slip-main { padding-right: 12px; }
+.slip-note { font-style: italic; font-weight: 650; color: #8a3b00; text-decoration: underline wavy rgba(138, 59, 0, 0.6); text-underline-offset: 3px; }
+.slip-actions { display: inline-flex; gap: var(--sp-2); }
+.ledger-slips .slip { grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--sp-3); }
+.ledger-slips .slip-main { grid-column: 1 / -1; }
+.ledger-slips .slip-actions { grid-column: 2; grid-row: 2; align-self: end; }
+.slip-actions .btn { margin: 0; }
+.slip.pinned { transform: rotate(1.2deg); max-width: 340px; box-shadow: none; }
+.exhibit .slip { filter: drop-shadow(0 4px 5px rgba(0, 0, 0, 0.3)); }
+/* Ledger slips: a single scannable column, the category select printed on the slip. */
+.ledger-slips { gap: var(--sp-2); }
+.ledger-slips .slip { padding: 10px 12px 14px; }
+.slip-select { min-height: 30px; max-width: min(190px, 100%); padding: 2px 8px; font-size: var(--fs-xs); font-weight: 600; color: var(--ink); background: #fbf6e6; border: 1px solid var(--line); border-radius: var(--r-sm); }
+.slip-select:hover { border-color: #8a7d58; }
+.slip-select:focus { border-color: #5d8a14; box-shadow: 0 0 0 3px rgba(93, 138, 20, 0.3); }
+
+/* ---------- Details disclosure on Status ---------- */
+.status-more { border: 1px solid var(--c-line); border-radius: var(--r-md); background: rgba(8, 6, 12, 0.45); }
+.status-more > summary { display: flex; align-items: center; gap: var(--sp-3); min-height: 48px; padding: var(--sp-2) var(--sp-4); cursor: pointer; list-style: none; border-radius: var(--r-md); }
+.status-more > summary::-webkit-details-marker { display: none; }
+.status-more > summary::before { content: ''; width: 8px; height: 8px; border-right: 2px solid var(--c-lavender); border-bottom: 2px solid var(--c-lavender); transform: rotate(-45deg); transition: transform var(--t-fast); }
+.status-more[open] > summary::before { transform: rotate(45deg); }
+.sm-title { font-weight: 750; color: var(--c-ink); }
+.sm-hint { font-size: var(--fs-sm); color: var(--c-ink-faint); }
+.status-more > :not(summary) { margin-left: var(--sp-4); margin-right: var(--sp-4); }
+.status-more > :last-child { margin-bottom: var(--sp-4); }
+.status-more .status-grid { margin-top: var(--sp-2); }
+.panel .status-more h4 { margin: var(--sp-4) var(--sp-4) var(--sp-2); }
+
+/* ---------- Inspect: the responsible transactions as stapled receipts ---------- */
+.mutation-card .table-wrap { position: relative; margin-top: var(--sp-3); padding: 12px 6px 8px; color: #231d13; background: #f1ead3; border: 0; border-radius: 2px; box-shadow: 0 2px 0 #a59a78, 0 8px 16px rgba(0, 0, 0, 0.4); }
+.mutation-card .table-wrap::before { content: ''; position: absolute; top: 4px; left: 18px; width: 26px; height: 4px; background: linear-gradient(180deg, #e4e2ea, #8b8796); border-radius: 1px; box-shadow: 0 1px 1px rgba(0, 0, 0, 0.4); }
+.mutation-card .table-wrap::after { content: ''; position: absolute; top: 4px; right: 18px; width: 26px; height: 4px; background: linear-gradient(180deg, #e4e2ea, #8b8796); border-radius: 1px; box-shadow: 0 1px 1px rgba(0, 0, 0, 0.4); }
+.evidence-tx th { color: #5a503e; background: #e8dfc1; border-bottom: 1px solid #c3b791; }
+.evidence-tx td { border-bottom: 1px dashed #c3b791; }
+.evidence-tx td:nth-child(2) { font-family: ui-monospace, 'Cascadia Mono', 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', 'Liberation Mono', monospace; font-weight: 700; }
+.evidence-tx td.num { color: #5a503e; }
+.evidence-tx .amt { font-size: 15px; font-weight: 800; color: #231d13; }
+.evidence-tx .why-cell { color: #4d4433; }
+.evidence-tx tbody tr:nth-child(even) { background: rgba(90, 80, 62, 0.05); }
+.evidence-tx tbody tr:hover { background: rgba(156, 16, 39, 0.06); }
+.care-more { margin-top: var(--sp-2); }
+.privacy-more { margin: var(--sp-3) 0 var(--sp-2); }
+@media (prefers-reduced-motion: reduce) { .status-more > summary::before { transition: none; } }
