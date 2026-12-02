@@ -8,8 +8,8 @@ Branch `feat/debt-goblin-mvp`. All data in these runs is fictional.
 
 ## How it was run
 
-- `npm ci`, `npm run typecheck`, `npm test -- --run` (30 files, 282 tests passed), `npm run build`.
-- `npm run verify:release` (`scripts/verify-release.mjs`): Playwright driving Chromium 159.0.8154.6 (Playwright's bundled Chromium, not branded Google Chrome) headless against the built `dist/` served by `vite preview`. It runs 125 checks, all PASS. Screenshots go to a fresh temp directory by default so tracked files are not modified. Set `RELEASE_SHOTS_DIR=docs/screenshots` to regenerate the committed set on purpose.
+- `npm ci`, `npm run typecheck`, `npm test -- --run` (30 files, 292 tests passed), `npm run build`.
+- `npm run verify:release` (`scripts/verify-release.mjs`): Playwright driving Chromium 159.0.8154.6 (Playwright's bundled Chromium, not branded Google Chrome) headless against the built `dist/` served by `vite preview`. It runs 126 checks, all PASS. Screenshots go to a fresh temp directory by default so tracked files are not modified. Set `RELEASE_SHOTS_DIR=docs/screenshots` to regenerate the committed set on purpose.
 - Re-run it with `npm run build && npm run verify:release`.
 
 ## Real versus simulated

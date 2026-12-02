@@ -645,6 +645,46 @@ describe('cross-tab coordinated reset', () => {
     for (const key of ['k:g1000', 'k:g1001', 'other:g3']) expect(kv.getItem(key)).not.toBeNull();
   });
 
+  describe('backup-only generation', () => {
+    const backups: Array<[string, string]> = [['k:g1:good', 'good'], ['k:g1:v1-backup', 'v1'], ['k:g1:corrupt.1', 'c1'], ['k:g1:corrupt.2', 'c2'], ['k:g1:corrupt.3', 'c3'], ['k:g1:corrupt', 'legacy']];
+    for (const [bk, val] of backups) {
+      it(`stale Delete All removes a lone ${bk.slice(5)} backup and advances the generation`, async () => {
+        const kv = memoryKv();
+        const stale = createStore(kv, 'k');
+        await createStore(kv, 'k').reset();
+        kv.setItem(bk, val);
+        expect(kv.getItem('k:g1')).toBeNull();
+        expect(await stale.reset()).toBe('reset');
+        expect(kv.getItem('k:gen')).toBe('2');
+        expect(kv.getItem(bk)).toBeNull();
+      });
+    }
+
+    it('startFresh() then Delete All from a stale tab removes every backup', async () => {
+      const kv = memoryKv();
+      const stale = createStore(kv, 'k');
+      const cur = createStore(kv, 'k');
+      await cur.reset();
+      for (const [bk, val] of backups) kv.setItem(bk, val);
+      cur.startFresh();
+      expect(kv.getItem('k:g1')).toBeNull();
+      for (const [bk] of backups) expect(kv.getItem(bk)).not.toBeNull();
+      expect(await stale.reset()).toBe('reset');
+      expect(kv.getItem('k:gen')).toBe('2');
+      for (const [bk] of backups) expect(kv.getItem(bk)).toBeNull();
+      expect(await createStore(kv, 'k').reset()).toBe('reset');
+      expect(kv.getItem('k:gen')).toBe('3');
+    });
+
+    it('simultaneous resets on a genuinely empty generation still bump once', async () => {
+      const kv = memoryKv();
+      const a = createStore(kv, 'k');
+      const b = createStore(kv, 'k');
+      expect((await Promise.all([a.reset(), b.reset()])).sort()).toEqual(['already-reset', 'reset']);
+      expect(kv.getItem('k:gen')).toBe('1');
+    });
+  });
+
   it('a deliberate Delete All after a completed reset bumps again and removes the newer data', async () => {
     const kv = memoryKv();
     const a = createStore(kv, 'k');

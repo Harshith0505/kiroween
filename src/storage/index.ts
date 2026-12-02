@@ -289,6 +289,8 @@ export function createStore(kv: KeyValueStore, key: string = KEY, lock: ResetLoc
     const base = generationBase(key, g);
     return { primary: base, slots: [1, 2, 3].map((i) => `${base}:corrupt.${i}`), good: `${base}:${GOOD}`, v1: `${base}:${V1}`, legacy: `${base}:corrupt` };
   };
+  /** Every application-owned key of a generation, derived from the key set so new keys are covered automatically. */
+  const allKeys = (k: ReturnType<typeof keysFor>): string[] => Object.values(k).flat();
   let K = keysFor(gen);
   const setGen = (g: string) => {
     gen = g;
@@ -352,8 +354,7 @@ export function createStore(kv: KeyValueStore, key: string = KEY, lock: ResetLoc
 
   /** Remove every key of one generation. Only ever called for this tab's own generation or one below the current one. */
   const wipe = (g: string = gen) => {
-    const k = keysFor(g);
-    for (const x of [k.primary, k.legacy, ...k.slots, k.good, k.v1]) kv.removeItem(x);
+    for (const x of allKeys(keysFor(g))) kv.removeItem(x);
   };
 
   /** Wipe every generation below `current`. Generation 0 is the plain key. Bounded so a corrupt counter cannot loop. */
@@ -538,7 +539,8 @@ export function createStore(kv: KeyValueStore, key: string = KEY, lock: ResetLoc
           // yet, the reset this call asked for is already done (racing requests bump once). If data was saved
           // there since, the user confirmed deleting it ("changes saved since this tab last synced"), so reset again.
           setGen(stored);
-          if (kv.getItem(K.primary) === null) {
+          // startFresh() removes only the primary key, so backups alone still count as data.
+          if (!allKeys(K).some((k) => kv.getItem(k) !== null)) {
             sweepBelow(stored);
             clear();
             return 'already-reset';
