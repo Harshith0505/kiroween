@@ -135,4 +135,38 @@ describe('speak with a mocked speechSynthesis', () => {
     expect(isSpeaking()).toBe(false);
     expect(s.cancel).toHaveBeenCalledTimes(3);
   });
+
+  it('the speaking state clears by itself when the engine never fires onend or onerror', () => {
+    const s = fakeSynth(voices);
+    speak('Stalled voice.', 'chaotic-goblin');
+    s.spoken[0].onstart?.();
+    expect(isSpeaking()).toBe(true);
+    vi.advanceTimersByTime(60_000);
+    expect(isSpeaking()).toBe(false);
+  });
+
+  it('a stalled chunk ends the whole line, and a late onend cannot revive it', () => {
+    const s = fakeSynth(voices);
+    speak('First. Second.', 'chaotic-goblin');
+    s.spoken[0].onstart?.();
+    vi.advanceTimersByTime(60_000);
+    expect(isSpeaking()).toBe(false);
+    s.spoken[0].onend?.();
+    vi.advanceTimersByTime(5000);
+    expect(s.spoken.map((u) => u.text)).toEqual(['First.']);
+    expect(isSpeaking()).toBe(false);
+  });
+
+  it('survives speechSynthesis.speak and cancel throwing, and never leaves the indicator on', () => {
+    const s = fakeSynth(voices);
+    s.speak.mockImplementation(() => {
+      throw new Error('engine boom');
+    });
+    s.cancel.mockImplementation(() => {
+      throw new Error('cancel boom');
+    });
+    expect(() => speak('Anything at all.', 'chaotic-goblin')).not.toThrow();
+    expect(isSpeaking()).toBe(false);
+    expect(() => stopSpeaking()).not.toThrow();
+  });
 });

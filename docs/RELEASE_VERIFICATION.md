@@ -8,8 +8,8 @@ Branch `feat/debt-goblin-mvp`. All data in these runs is fictional.
 
 ## How it was run
 
-- `npm ci`, `npm run typecheck`, `npm test -- --run` (30 files, 292 tests passed), `npm run build`.
-- `npm run verify:release` (`scripts/verify-release.mjs`): Playwright driving Chromium 159.0.8154.6 (Playwright's bundled Chromium, not branded Google Chrome) headless against the built `dist/` served by `vite preview`. It runs 126 checks, all PASS. Screenshots go to a fresh temp directory by default so tracked files are not modified. Set `RELEASE_SHOTS_DIR=docs/screenshots` to regenerate the committed set on purpose.
+- `npm ci`, `npm run typecheck`, `npm test -- --run` (39 files, 344 tests passed), `npm run build`.
+- `npm run verify:release` (`scripts/verify-release.mjs`): Playwright driving Chromium 159.0.8154.6 (Playwright's bundled Chromium, not branded Google Chrome) headless against the built `dist/` served by `vite preview`. It runs 176 checks, all PASS. Screenshots go to a fresh temp directory by default so tracked files are not modified. Set `RELEASE_SHOTS_DIR=docs/screenshots` to regenerate the committed set on purpose.
 - Re-run it with `npm run build && npm run verify:release`.
 
 ## Real versus simulated
@@ -64,6 +64,33 @@ Also covered: console creature at least 560 px wide at 1280, and no uncaught pag
 | Old-generation keys left behind | `sweepStale()` runs once at startup under the same lock and removes every namespace below the current generation (all of them when the store can list its keys, as localStorage can). The generation counter only increases, so an older namespace can never become current again, and a stale tab only writes into its own older namespace. Skipped quietly if the lock is unavailable, so on browsers without Web Locks leftovers are not cleaned. Reset also sweeps. | `src/storage/storage.test.ts`: interrupted stale tab leftovers, current generation untouched |
 
 Limits: the sweep has no generation limit with localStorage; only a store that cannot list keys falls back to generation 0 and the 200 generations below the current one. A tab running without Web Locks cannot delete all data and tells the user. Real camera, microphone and hand-model behavior remain unverified in this sandbox.
+
+## Final stabilization (simulated vs manual hardware)
+
+Audit run on headless Chromium (Playwright bundled build) with `--use-fake-device-for-media-stream`, fictional data only, at 1280x800 and 360x800.
+
+Two bugs were found and fixed, each with a regression test:
+
+| Bug | Fix | Test |
+| --- | --- | --- |
+| The speaking indicator stayed on when the speech engine never fired `onend` or `onerror` | A per-chunk watchdog (3 s plus 120 ms per character) ends the line and clears the indicator | `src/interaction/speech.test.ts`, `verify:release` "never-ends" check |
+| An engine whose `speechSynthesis.speak` or `cancel` threw raised an uncaught error | Both calls are wrapped, the indicator is cleared and the line still shows in the bubble | `src/interaction/speech.test.ts`, `verify:release` "throws" check |
+
+What was SIMULATED (no audio was heard, no real device was used):
+
+- Speech output: a mocked `speechSynthesis` records utterances and voices, and can end normally, never end, throw, or be absent. This shows voice selection persists, Test voice passes the chosen voice to the engine, mute calls `cancel`, and the app works with `speechSynthesis`, `SpeechRecognition` and `AudioContext` all missing. It does not show that anything is audible.
+- Camera: Chromium's fake video device. `track.stop()` was counted and no track stayed live when leaving the ritual by Start over, by another tab, or after model load. The real hand model also loaded in that fake-device run, but the fake feed has no hand in it, so recognition was not exercised.
+- Possession Lunge: real browser rendering and real timers. Checked at both viewports for a trigger on feeding a possessed creature, the 90 s cooldown, Escape, the button and the automatic end, horror 0 and 1, the reduced-motion and calm-effects settings, `prefers-reduced-motion` emulation, and the creature returning to a clickable state with body-part hit detection intact. Lunge audio was not heard.
+- `requestAnimationFrame`: the creature loop runs at about 40 calls per second on every tab, stops when `document.hidden` is true, resumes when visible, and is idle under reduced motion. No extra loop runs on the Parallel or ritual views.
+- Interactions, Add expense, CSV drag and drop (synthetic `DataTransfer`), manual column mapping and Reset creature ran with no console errors at both viewports.
+
+Needs MANUAL testing on physical hardware (not claimed):
+
+- Audible speech and effects on real speakers, including voice quality and the real voice list per OS and browser.
+- Real microphone speech recognition and its browser permission prompts.
+- Real camera hand recognition in varied light, and the permission prompt flow.
+- Touch use on real phones and tablets (360x800 and 390x844 here are emulated desktop viewports), and Safari, Firefox and branded Chrome.
+- Real file dragging from an operating system file manager (the drop here is a synthetic event).
 
 ## Screenshots
 

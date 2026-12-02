@@ -140,6 +140,10 @@ export function chunkLine(text: string, max = 110): string[] {
   return out;
 }
 
+/** Longest a chunk may take before the line counts as stalled even if the browser never says so. */
+const STALL_BASE_MS = 3000;
+const STALL_PER_CHAR_MS = 120;
+
 let token = 0;
 let gap: ReturnType<typeof setTimeout> | null = null;
 let speakingNow = false;
@@ -172,7 +176,11 @@ export function speak(text: string, personality: PersonalityId, opts: SpeakOptio
   const mine = ++token;
   if (gap) clearTimeout(gap);
   gap = null;
-  s.cancel();
+  try {
+    s.cancel();
+  } catch {
+    // A broken engine must never break the game: the line still shows in the speech bubble.
+  }
   const chunks = chunkLine(text);
   if (chunks.length === 0) return setSpeaking(false);
   const { rate, pitch, pauseMs } = voiceParams(personality);
@@ -186,16 +194,35 @@ export function speak(text: string, personality: PersonalityId, opts: SpeakOptio
     if (native) u.voice = native as SpeechSynthesisVoice;
     if (native?.lang) u.lang = native.lang;
     u.onstart = () => mine === token && setSpeaking(true);
+    // Some engines never fire onend or onerror (a stalled or killed voice). A watchdog sized to the chunk ends the
+    // whole line, so the speaking indicator cannot stay on.
+    let finished = false;
+    const watchdog = setTimeout(() => {
+      finished = true;
+      if (mine === token) setSpeaking(false);
+    }, STALL_BASE_MS + chunks[i].length * STALL_PER_CHAR_MS);
     const done = () => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(watchdog);
       if (mine !== token) return;
       if (i + 1 < chunks.length) gap = setTimeout(() => say(i + 1), pauseMs);
       else setSpeaking(false);
     };
     u.onend = done;
     u.onerror = () => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(watchdog);
       if (mine === token) setSpeaking(false);
     };
-    s.speak(u);
+    try {
+      s.speak(u);
+    } catch {
+      finished = true;
+      clearTimeout(watchdog);
+      if (mine === token) setSpeaking(false);
+    }
   };
   say(0);
 }
@@ -205,7 +232,11 @@ export function stopSpeaking(): void {
   if (gap) clearTimeout(gap);
   gap = null;
   setSpeaking(false);
-  if (canSpeak()) window.speechSynthesis.cancel();
+  try {
+    if (canSpeak()) window.speechSynthesis.cancel();
+  } catch {
+    // ignore: nothing left to stop
+  }
 }
 
 interface RecognitionLike {
