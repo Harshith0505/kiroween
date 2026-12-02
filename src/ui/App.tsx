@@ -695,6 +695,8 @@ export function App({ store: injected }: { store?: DataStore }) {
                   layers={layers}
                   sleeping={pet.sleeping}
                   mood={pet.mood}
+                  energy={pet.energy}
+                  calm={game.settings.effects === 'calm'}
                   corruption={pet.corruption}
                   reducedMotion={reduced}
                   horror={game.settings.horror}
