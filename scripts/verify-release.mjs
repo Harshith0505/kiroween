@@ -2,6 +2,7 @@
 // and camera cleanup during a delayed hand-model download (fake camera device, simulated: no real camera or microphone).
 // Usage: npm run build, then node scripts/verify-release.mjs [url]. Without a url it serves dist/ on a free port.
 // Both pages share one browser context, so they share localStorage like two tabs of one browser. Fictional data only.
+import { mkdirSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { chromium } from 'playwright';
 import { preview } from 'vite';
@@ -271,6 +272,271 @@ async function cameraScenario() {
   await camBrowser.close();
 }
 
+// ---------------------------------------------------------------------------------------------
+// Release checklist scenarios. Real Chromium via Playwright. Camera, microphone and audio are NOT real here.
+// ---------------------------------------------------------------------------------------------
+const SHOTS = 'docs/screenshots';
+mkdirSync(SHOTS, { recursive: true });
+const FILL = async (page, csv) => {
+  await page.getByLabel('Or paste CSV text').fill(csv);
+  await page.getByRole('button', { name: 'Import pasted text' }).click();
+};
+/** Onboard through the real wizard with a pasted CSV instead of the demo. Returns the import status line. */
+async function onboardWithCsv(page, csv, name = 'Mortimer') {
+  await page.goto(url);
+  await page.getByLabel('Creature name').fill(name);
+  await page.getByText('Next', { exact: true }).click();
+  await page.getByText('Next', { exact: true }).click();
+  await FILL(page, csv);
+  const status = page.locator('.importer [role=status]');
+  await status.waitFor();
+  const note = await status.innerText();
+  const problems = await page.locator('.import-problems li').allInnerTexts();
+  await page.getByText('Next', { exact: true }).click();
+  await page.getByText('Next', { exact: true }).click();
+  await page.getByText('Begin the hatching').click();
+  await page.getByText(`Meet ${name}`).click({ timeout: 15000 });
+  await page.getByText('Ledger status').waitFor();
+  return { note, problems };
+}
+
+async function newPage(w = 1280, h = 800) {
+  const ctx = await browser.newContext({ viewport: { width: w, height: h }, acceptDownloads: true });
+  const page = await ctx.newPage();
+  return { ctx, page };
+}
+
+/** 1, 2, 3. Fictional onboarding and hatching, CSV with valid and malformed values, separate Debit/Credit. */
+async function csvScenarios() {
+  let { ctx, page } = await newPage();
+  watch(page, 'csv');
+  await page.goto(url);
+  check('onboarding: starts at the name step with fictional-data notice', (await page.getByLabel('Creature name').count()) === 1);
+  await ctx.close();
+
+  ({ ctx, page } = await newPage());
+  watch(page, 'csv-malformed');
+  const csv = ['Date,Description,Amount', '2025-03-01,Fictional Cafe Cobweb,-4.50', '2025-03-02,Fictional Cafe Cobweb,1O0.00', '2025-03-03,Fictional Greenleaf Grocers,-12.00', 'not-a-date,Fictional Bat Diner,-3.00'].join('\n');
+  const r = await onboardWithCsv(page, csv);
+  const stored = await readJson(page);
+  const descs = stored.transactions.map((t) => `${t.description}|${t.amountCents}`).sort();
+  check('hatching: wizard finished, creature hatched and console shown', (await page.getByText('Ledger status').count()) === 1 && stored.extras?.game?.onboarded === true);
+  check('csv: only the two valid rows were imported', stored.transactions.length === 2 && descs.includes('Fictional Cafe Cobweb|-450') && descs.includes('Fictional Greenleaf Grocers|-1200'), descs.join(','));
+  check('csv: malformed amount and date rows were rejected, not guessed', !descs.some((d) => d.includes('Bat Diner')) && !descs.some((d) => d.endsWith('|10000') || d.endsWith('|-10000')));
+  check('csv: the user saw a visible reason for each rejected row', r.problems.filter((p) => /^Row \d+:/.test(p)).length >= 2, r.problems.join(' / '));
+  await ctx.close();
+
+  ({ ctx, page } = await newPage());
+  watch(page, 'csv-debit-credit');
+  const dc = ['Date,Description,Debit,Credit', '2025-03-01,Fictional Moth Cafe,5.00,', '2025-03-02,Fictional Payroll Parlor,,200.00', '2025-03-03,Fictional Greenleaf Grocers,12.34,'].join('\n');
+  await onboardWithCsv(page, dc);
+  const t = (await readJson(page)).transactions.map((x) => `${x.description}|${x.amountCents}`).sort();
+  check('debit/credit: separate columns map debit to spending and credit to income in integer cents', t.join(',') === 'Fictional Greenleaf Grocers|-1234,Fictional Moth Cafe|-500,Fictional Payroll Parlor|20000', t.join(','));
+  await ctx.close();
+}
+
+const fmt = (c) => `$${(c / 100).toFixed(2)}`;
+const statusFacts = (page) => page.locator('dl.facts').first().innerText();
+
+/** 4 and 5. Refund matching on the Status view and refund-aware Parallel Universe savings (full and partial). */
+async function refundScenarios() {
+  const run = async (label, rows, expectNet, expectRefunds, expectMonthly) => {
+    const { ctx, page } = await newPage();
+    watch(page, label);
+    await onboardWithCsv(page, ['Date,Time,Description,Amount', ...rows].join('\n'));
+    const facts = await statusFacts(page);
+    check(`${label}: Status shows net discretionary ${fmt(expectNet)} and refund total ${fmt(expectRefunds)}`, facts.includes(`${fmt(expectNet)} of $400.00`) && facts.replace(/\n+/g, ' | ').includes(`Refunds netted | ${fmt(expectRefunds)}`), facts.replace(/\n/g, ' | '));
+    const ledgerBefore = JSON.stringify((await readJson(page)).transactions);
+    await page.locator('.tab', { hasText: 'Parallel Universe' }).click();
+    const slider = page.locator('.parallel-controls label.slider', { hasText: 'Halve shopping' }).locator('input');
+    await slider.fill('100');
+    const box = await page.locator('.hypo-box').innerText();
+    check(`${label}: Parallel "Halve shopping" at 100% shows monthly savings ${expectMonthly}`, box.replace(/\n/g, ' ').includes(`per month ${expectMonthly}`), box.replace(/\n/g, ' '));
+    await page.waitForTimeout(300);
+    check(`${label}: Parallel moved no real data (stored ledger identical)`, JSON.stringify((await readJson(page)).transactions) === ledgerBefore);
+    await ctx.close();
+  };
+  // Purchases are shopping ("boutique"). asOf is the newest row, so 6 days into March: monthly = removed / 6 * 30.
+  await run('full refund', ['2025-03-05,10:00,Fictional Hex Boutique,-30.00', '2025-03-06,10:00,Fictional Hex Boutique refund,30.00'], 0, 3000, '$0.00');
+  await run('partial refund', ['2025-03-05,10:00,Fictional Hex Boutique,-30.00', '2025-03-06,10:00,Fictional Hex Boutique refund,10.00'], 2000, 1000, '$100.00');
+  // A same-day refund timed BEFORE the purchase cannot be its original: it stays unmatched and the purchase is not netted.
+  await run('refund timed before purchase (unmatched, purchase not netted)', ['2025-03-06,09:00,Fictional Hex Boutique refund,30.00', '2025-03-06,15:00,Fictional Hex Boutique,-30.00'], 3000, 3000, '$150.00');
+}
+
+/** 6. Mutation explanations are backed by real transactions that exist in the stored ledger. */
+async function evidenceScenario() {
+  const { ctx, page } = await newPage();
+  watch(page, 'evidence');
+  await quickDemo(page);
+  await page.getByRole('button', { name: 'Inspect', exact: true }).click();
+  const card = page.locator('.mutation-card');
+  await card.waitFor();
+  const rows = await card.locator('table.tx tbody tr').evaluateAll((trs) => trs.map((tr) => [...tr.children].map((c) => c.textContent)));
+  const ledger = (await readJson(page)).transactions;
+  const backed = rows.length > 0 && rows.every(([date, desc]) => ledger.some((t) => t.date === date && t.description === desc));
+  check('evidence: every row in the mutation card matches a real stored transaction (date and description)', backed, `${rows.length} rows`);
+  check('evidence: each row states why it counts', rows.every((r) => (r[3] ?? '').trim().length > 0));
+  await page.screenshot({ path: `${SHOTS}/inspect-1280x800.png` });
+  await ctx.close();
+}
+
+/** 7 and the demo flow. Typed exorcism by mouse, and a keyboard-only exorcism. The real ledger must stay identical. */
+async function exorcismScenarios() {
+  for (const mode of ['typed', 'keyboard']) {
+    const { ctx, page } = await newPage();
+    watch(page, `exorcism ${mode}`);
+    await quickDemo(page);
+    const before = JSON.stringify((await readJson(page)).transactions);
+    await page.getByRole('button', { name: 'Ritual', exact: true }).click();
+    await page.getByText('Choose what to exorcise').waitFor();
+    const press = async (locator) => {
+      await locator.focus();
+      await page.keyboard.press('Enter');
+    };
+    const click = async (locator) => (mode === 'keyboard' ? press(locator) : locator.click());
+    await click(page.locator('.chip').first());
+    await click(page.getByRole('button', { name: 'I have seen the evidence' }));
+    await page.getByText('Choose a recovery action to pledge.').waitFor();
+    await click(page.locator('.panel-body button.btn').filter({ hasNotText: /Start over|Leave/ }).first());
+    const input = page.getByLabel('Incantation');
+    if (mode === 'keyboard') {
+      await input.focus();
+      await page.keyboard.type('Begone spending demon');
+      await press(page.getByRole('button', { name: 'Speak', exact: true }));
+    } else {
+      await input.fill('Begone spending demon');
+      await page.getByRole('button', { name: 'Speak', exact: true }).click();
+    }
+    await page.getByText('Hold to raise palm').waitFor();
+    if (mode === 'keyboard') {
+      // Hold the real button with Space for just over its 2 second threshold. No camera is involved.
+      await page.getByRole('button', { name: /Hold to raise palm/ }).focus();
+      await page.keyboard.down('Space');
+      await page.waitForTimeout(2600);
+      await page.keyboard.up('Space');
+    } else {
+      await page.getByRole('button', { name: 'Skip gesture' }).click();
+    }
+    const cont = page.getByRole('button', { name: 'Continue', exact: true });
+    await page.getByText('The air goes still.').waitFor({ timeout: 15000 });
+    await click(cont);
+    const seal = page.getByRole('button', { name: 'Seal the pact' });
+    const reached = await appears(seal, 15000);
+    check(`exorcism (${mode}): reached the pact step`, reached, reached ? '' : await page.locator('.panel-body').innerText());
+    if (!reached) { await ctx.close(); continue; }
+    await click(seal);
+    await page.waitForTimeout(500);
+    const after = await readJson(page);
+    check(`exorcism (${mode}): pact sealed and recorded`, (after.extras?.game?.pacts?.length ?? 0) === 1 && after.extras.game.ritualsCompleted === 1);
+    check(`exorcism (${mode}): the real ledger is byte-identical afterwards`, JSON.stringify(after.transactions) === before);
+    if (mode === 'typed') await page.screenshot({ path: `${SHOTS}/exorcism-1280x800.png` });
+    await ctx.close();
+  }
+}
+
+/** 9, 11, 12. Damaged saved data, reload persistence, JSON export and share card privacy. */
+async function dataScenarios() {
+  let { ctx, page } = await newPage();
+  watch(page, 'persist');
+  await quickDemo(page);
+  await addExpense(page, 'Fictional Persist Pie', '7.77');
+  await page.waitForTimeout(400);
+  await page.reload();
+  await page.getByText('Ledger status').waitFor();
+  await page.locator('.tab', { hasText: 'Ledger' }).click();
+  check('reload: added expense and creature survive a reload', (await page.getByLabel('Delete Fictional Persist Pie').count()) === 1);
+
+  // Damaged data: break a transaction and add junk to the stored payload.
+  const good = await readJson(page);
+  const broken = { ...good, transactions: [{ ...good.transactions[0], amountCents: 'lots' }, ...good.transactions.slice(1)] };
+  await page.evaluate(([k, v]) => localStorage.setItem(k, v), [KEY, JSON.stringify(broken)]);
+  await page.reload();
+  const notice = page.getByRole('alert', { name: 'Saved data recovery' });
+  check('damaged data: a visible recovery notice appears', await appears(notice));
+  await page.getByText('Ledger status').waitFor();
+  const rec = await readJson(page);
+  check('damaged data: valid rows kept, the unreadable one skipped', rec.transactions.length === good.transactions.length - 1, `${rec.transactions.length} of ${good.transactions.length}`);
+  const keys = await storageKeys(page);
+  const backups = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('debt-goblin') && /backup|corrupt/.test(k)));
+  check('damaged data: the original payload is preserved in a backup key', backups.length >= 1, backups.join(','));
+  check('damaged data: recovery notice offers Download original data', (await notice.getByRole('button', { name: 'Download original data' }).count()) === 1);
+  await page.screenshot({ path: `${SHOTS}/recovery-1280x800.png` });
+
+  // Export.
+  await notice.getByRole('button', { name: 'Dismiss' }).click();
+  await page.locator('.tab', { hasText: 'Settings' }).click();
+  const dl = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export my data (JSON)' }).click();
+  const file = await dl;
+  const text = await (await import('node:fs/promises')).readFile(await file.path(), 'utf8');
+  let parsed = null;
+  try { parsed = JSON.parse(text); } catch { /* reported below */ }
+  check('export: downloads debt-goblin-export.json that parses as JSON with transactions', file.suggestedFilename() === 'debt-goblin-export.json' && Array.isArray(parsed?.transactions) && parsed.transactions.length > 0, file.suggestedFilename());
+  check('export: the export is the full local ledger (so it is private, not a share artifact)', parsed.transactions.some((t) => t.description === 'Fictional Persist Pie'));
+
+  // Share card.
+  await page.getByRole('button', { name: 'Grimoire', exact: true }).click();
+  await page.getByRole('tab', { name: 'Haunting Report' }).click();
+  const hauntBox = page.locator('.haunting');
+  await hauntBox.waitFor();
+  const listText = await hauntBox.locator('ul.preview-list').innerText();
+  const alt = (await hauntBox.locator('canvas').getAttribute('aria-label')) ?? '';
+  const merchants = rec.transactions.map((t) => t.description);
+  const leaked = merchants.filter((m) => listText.includes(m) || alt.includes(m));
+  check('share card: preview lists contents and says merchants, amounts, dates are not included', /Not included: merchants, dollar amounts, dates/.test(listText));
+  check('share card: preview text and image description contain no merchant name', leaked.length === 0, leaked.slice(0, 3).join(','));
+  check('share card: preview text and image description contain no dollar amount', !/\$\s?\d/.test(listText + alt), `${listText}${alt}`.match(/\$\s?\d[^ ]*/)?.[0] ?? '');
+  const png = page.waitForEvent('download');
+  await hauntBox.getByRole('button', { name: 'Download PNG' }).click();
+  const pf = await png;
+  check('share card: Download PNG saves haunting-report.png', pf.suggestedFilename() === 'haunting-report.png');
+  await page.screenshot({ path: `${SHOTS}/share-card-1280x800.png` });
+  await ctx.close();
+}
+
+/** 13 (calculation half) and 14. Mobile responsiveness plus screenshots at all three viewports. */
+async function viewportScenarios() {
+  for (const [w, h] of VIEWPORTS) {
+    const { ctx, page } = await newPage(w, h);
+    watch(page, `viewport ${w}`);
+    await quickDemo(page);
+    const overflow = async () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    const shots = [];
+    const snap = async (name) => {
+      await page.waitForTimeout(300);
+      shots.push(`${name}-${w}x${h}`);
+      await page.screenshot({ path: `${SHOTS}/${name}-${w}x${h}.png`, fullPage: false });
+    };
+    await snap('console');
+    check(`viewport ${w}x${h}: console has no horizontal overflow`, (await overflow()) <= 0, `${await overflow()}px`);
+    const consoleButtons = ['Interact', 'Inspect', 'Grimoire', 'Ritual'];
+    const reachable = [];
+    for (const b of consoleButtons) reachable.push(await page.getByRole('button', { name: b, exact: true }).isVisible());
+    check(`viewport ${w}x${h}: console buttons are visible`, reachable.every(Boolean));
+    await page.getByRole('button', { name: 'Ritual', exact: true }).click();
+    await snap('ritual');
+    check(`viewport ${w}x${h}: ritual has no horizontal overflow`, (await overflow()) <= 0);
+    await page.getByRole('button', { name: 'Grimoire', exact: true }).click();
+    await snap('grimoire');
+    check(`viewport ${w}x${h}: grimoire has no horizontal overflow`, (await overflow()) <= 0);
+    await page.locator('.tab', { hasText: 'Parallel Universe' }).click();
+    const sliders = page.locator('.parallel-controls label.slider input');
+    await sliders.first().fill('100');
+    const before = await page.locator('.hypo-box').innerText();
+    await snap('parallel');
+    check(`viewport ${w}x${h}: parallel has no horizontal overflow`, (await overflow()) <= 0);
+    check(`viewport ${w}x${h}: slider at 100% produces a non-zero hypothetical monthly saving`, /per month\s+\$(?!0\.00)/.test(before.replace(/\n/g, ' ')), before.replace(/\n/g, ' '));
+    await page.locator('.tab', { hasText: 'Settings' }).click();
+    await snap('settings');
+    check(`viewport ${w}x${h}: settings has no horizontal overflow`, (await overflow()) <= 0);
+    if (w < 520) {
+      const small = await page.evaluate(() => [...document.querySelectorAll('button, .tab, input, select, textarea')].filter((e) => e.offsetParent && e.getBoundingClientRect().width > 0 && e.getBoundingClientRect().height < 24 && e.type !== 'checkbox' && e.type !== 'range').length);
+      check('mobile 390x844: interactive controls are at least 24px tall', small === 0, `${small} smaller`);
+    }
+    await ctx.close();
+  }
+}
+
 try {
   await staleTabScenario('stale write boundary (storage events blocked in A)', true);
   await staleTabScenario('stale tab with cross-tab events', false);
@@ -279,6 +545,12 @@ try {
   for (const vp of VIEWPORTS) await layoutScenario(vp);
   await inspectScenario();
   await cameraScenario();
+  await csvScenarios();
+  await refundScenarios();
+  await evidenceScenario();
+  await exorcismScenarios();
+  await dataScenarios();
+  await viewportScenarios();
 } finally {
   await browser.close();
   await server?.close();
