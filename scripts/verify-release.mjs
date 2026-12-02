@@ -721,6 +721,15 @@ async function viewportScenarios() {
     };
     await snap('console');
     check(`viewport ${w}x${h}: console has no horizontal overflow`, (await overflow()) <= 0, `${await overflow()}px`);
+    // The creature is the star: on load of the possessed demo, notices and the possession panel must not push it below the fold.
+    const pet = await page.evaluate(() => {
+      const r = document.querySelector('.screen .pet-canvas')?.getBoundingClientRect();
+      const possessed = !!document.querySelector('section[aria-label="Possession"]');
+      return r ? { top: Math.round(r.top), bottom: Math.round(r.bottom), left: Math.round(r.left), right: Math.round(r.right), vh: window.innerHeight, vw: window.innerWidth, possessed } : null;
+    });
+    const petDetail = pet ? `canvas ${pet.left},${pet.top} to ${pet.right},${pet.bottom} in ${pet.vw}x${pet.vh}, possession panel ${pet.possessed ? 'shown' : 'absent'}` : 'no canvas';
+    if (w < 520) check(`viewport ${w}x${h}: the device screen starts within the first viewport (canvas top < viewport height)`, !!pet && pet.possessed && pet.top >= 0 && pet.top < pet.vh, petDetail);
+    else check(`viewport ${w}x${h}: the whole creature canvas is in the first viewport with the possession panel showing (canvas bottom <= viewport height)`, !!pet && pet.possessed && pet.top >= 0 && pet.bottom <= pet.vh && pet.right <= pet.vw, petDetail);
     const consoleButtons = ['Interact', 'Inspect', 'Grimoire', 'Ritual'];
     const reachable = [];
     for (const b of consoleButtons) reachable.push(await page.getByRole('button', { name: b, exact: true }).isVisible());

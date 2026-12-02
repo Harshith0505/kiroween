@@ -43,6 +43,11 @@ It must never look like a finance dashboard, a SaaS app or a CRUD form.
 ## Responsive
 - Breakpoints: 960 px (one column), 640 px (mobile nav grid, compact device), 380 px (single-column vitals).
 - No horizontal overflow at 1280x800, 1440x900 and 390x844. Every visible button, tab, input and select is at least 24 px tall.
+- The creature comes first: nothing transient sits in the page flow above the device. Game notices are a fixed toast stack
+  (`.notices.toasts`: top-right below the tabs on desktop, a collapsed bottom stack on mobile). The possession panel is a slim
+  plate inside the device under the bezel. verify:release asserts the whole `.screen .pet-canvas` is in the first viewport
+  at 1440x900 and 1280x800 and that its top is in the first viewport at 390x844. Persistent alerts (recovery,
+  deleted-elsewhere, save failed) stay in flow but compact.
 
 ## Screen patterns (Phase 2)
 - Empty states use `Empty` from `Views.tsx` (`.empty`): an icon, what is missing, why, and a real next action. No placeholder buttons.
