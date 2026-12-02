@@ -20,7 +20,8 @@ import { ParallelView } from './ParallelView';
 import { RitualView } from './RitualView';
 import { EscapeFx } from './EscapeFx';
 import { PossessionLunge } from './PossessionLunge';
-import { Vitals } from './Vitals';
+import { NoticeDock } from './Notices';
+import type { Notice } from './Notices';
 import { Icon } from './Icons';
 import { Backdrop, BezelDrips, DeviceDeco, LogoDrips, Peeker } from './Haunt';
 import type { HauntPoke } from './Haunt';
@@ -69,13 +70,6 @@ interface LungeState {
   origin: DOMRect | null;
 }
 
-interface Notice {
-  id: string;
-  title: string;
-  text: string;
-  fictional?: boolean;
-}
-
 export function App({ store: injected }: { store?: DataStore }) {
   const store = useMemo(() => injected ?? browserStore(), [injected]);
   const [game, setGameRaw] = useState<GameState>(() => fromAppData(store.load(), Date.now()));
@@ -89,6 +83,8 @@ export function App({ store: injected }: { store?: DataStore }) {
   const [ritualFor, setRitualFor] = useState<string | null>(null);
   const [bubble, setBubble] = useState('');
   const [notices, setNotices] = useState<Notice[]>([]);
+  const [toastId, setToastId] = useState<string | null>(null);
+  const [trayOpen, setTrayOpen] = useState(false);
   const [dismissed, setDismissed] = useState(false);
   const [showReport, setShowReport] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
@@ -165,7 +161,22 @@ export function App({ store: injected }: { store?: DataStore }) {
     if (s.settings.voice && !s.settings.muted) getVoiceProvider().speak(line, s.pet.personality, { voiceURI: s.settings.voiceURI });
   }, []);
 
-  const notify = useCallback((n: Notice) => setNotices((l) => [n, ...l.filter((x) => x.id !== n.id)].slice(0, 4)), []);
+  /** New notices go to the top of the tray (newest first, the last 12 kept) and the newest one shows in the toast slot. */
+  const notify = useCallback((n: Notice) => {
+    setNotices((l) => [{ ...n, read: false }, ...l.filter((x) => x.id !== n.id)].slice(0, 12));
+    setToastId(n.id);
+  }, []);
+  // The toast slot is brief: after 9 s the notice retires to the tray (still unread there).
+  useEffect(() => {
+    if (!toastId) return;
+    const t = setTimeout(() => setToastId(null), 9000);
+    return () => clearTimeout(t);
+  }, [toastId]);
+  const dismissNotice = useCallback((id: string) => setNotices((l) => l.filter((x) => x.id !== id)), []);
+  const toggleTray = useCallback(() => {
+    setTrayOpen((o) => !o);
+    setNotices((l) => (l.some((x) => !x.read) ? l.map((x) => ({ ...x, read: true })) : l));
+  }, []);
 
   const afterRecompute = useCallback(
     (r: ReturnType<typeof recompute>) => {
@@ -627,46 +638,42 @@ export function App({ store: injected }: { store?: DataStore }) {
           ))}
         </nav>
       </header>
-      {deletedElsewhere && <DeletedElsewhere onDismiss={() => setDeletedElsewhere(false)} />}
-      {recovery && (
-        <RecoveryNotice
-          store={store}
-          issues={recovery.issues}
-          skippedRows={skippedRows}
-          onDone={() => (store.acknowledgeRecovery(), setRecovery(null))}
-          onStartFresh={startFresh}
-        />
-      )}
-      {saveFailed && (
-        <div className="notices" role="alert">
-          <div className="notice fake notice-system">
-            <Icon name="warn" size={18} />
-            <span>Your data could not be saved. Browser storage is full or blocked. Export your data now so nothing is lost.</span>
-            <button type="button" className="btn tiny" onClick={exportData}>
-              Export now
-            </button>
-          </div>
-        </div>
-      )}
-      {notices.length > 0 && (
-        <div className="notices toasts" role="region" aria-label="Notices">
-          {notices.map((n) => (
-            <div key={n.id} className={`notice ${n.fictional ? 'fake' : ''}`} role="status">
-              <strong>{n.title}</strong>
-              <span>{n.text}</span>
-              <button type="button" className="btn tiny" onClick={() => setNotices((l) => l.filter((x) => x.id !== n.id))}>
-                Dismiss
-              </button>
-            </div>
-          ))}
-          {notices.length > 1 && (
-            <p className="toast-more" aria-hidden>
-              {notices.length - 1} more behind this one
-            </p>
-          )}
-        </div>
-      )}
       <div className="layout">
+        <NoticeDock
+          notices={notices}
+          toastId={toastId}
+          open={trayOpen}
+          onToggle={toggleTray}
+          onDismiss={dismissNotice}
+          onDismissAll={() => (setNotices([]), setTrayOpen(false))}
+          alerts={
+            (deletedElsewhere || recovery || saveFailed) && (
+              <div className="dock-alerts">
+                {deletedElsewhere && <DeletedElsewhere onDismiss={() => setDeletedElsewhere(false)} />}
+                {recovery && (
+                  <RecoveryNotice
+                    store={store}
+                    issues={recovery.issues}
+                    skippedRows={skippedRows}
+                    onDone={() => (store.acknowledgeRecovery(), setRecovery(null))}
+                    onStartFresh={startFresh}
+                  />
+                )}
+                {saveFailed && (
+                  <div className="notices" role="alert">
+                    <div className="notice fake notice-system">
+                      <Icon name="warn" size={18} />
+                      <span>Your data could not be saved. Browser storage is full or blocked. Export your data now so nothing is lost.</span>
+                      <button type="button" className="btn tiny" onClick={exportData}>
+                        Export now
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )
+          }
+        />
         <div className="console-wrap">
           <div className="aura" aria-hidden />
           {possessed && <EscapeFx vessel={game.vessel} reduced={reduced} />}
@@ -734,7 +741,7 @@ export function App({ store: injected }: { store?: DataStore }) {
               <section className="possession possession-brief" aria-label="Possession">
                 <h2>{pet.name.toUpperCase()} IS POSSESSED</h2>
                 <p>
-                  Your spending has taken hold of it. {d.mutations.filter((m) => !m.benign).length} mutations are active. Click one on the creature, or open the details below.
+                  {d.mutations.filter((m) => !m.benign).length} mutations active. Tap one on the creature to see why.
                 </p>
                 <details className="incident" open={showReport} onToggle={(e) => setShowReport((e.currentTarget as HTMLDetailsElement).open)}>
                   <summary>Incident details</summary>
@@ -754,7 +761,6 @@ export function App({ store: injected }: { store?: DataStore }) {
                 </div>
               </section>
             )}
-            <Vitals pet={pet} d={d} />
             <div className="buttons" role="group" aria-label="Console buttons">
               {buttons.map((b) => (
                 <button key={b.label} type="button" title={b.tip} className={`cbtn cbtn-${b.kind} ${b.active ? 'active' : ''}`} aria-pressed={b.pressed} onClick={b.on}>
@@ -798,11 +804,7 @@ export function App({ store: injected }: { store?: DataStore }) {
                   </p>
                   <AddExpenseForm state={game} defaultDate={d.asOf > today ? today : d.asOf} onAdd={addTx} />
                 </div>
-                <ul className="add-notes small">
-                  <li>Spending lowers health when it pushes you over budget, and can grow mutations.</li>
-                  <li>Tick Money in for a refund or income. Refunds are netted against the purchase.</li>
-                  <li>Many purchases at once? Import a bank CSV in the Ledger instead.</li>
-                </ul>
+                <p className="help add-notes">Tick Money in for a refund or income. Many at once? Import a CSV in the Ledger.</p>
               </div>
             )}
             {view === 'ledger' && (

@@ -696,6 +696,11 @@ async function mobileNoticeScenario() {
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await page.getByRole('button', { name: 'Seal the pact' }).click({ timeout: 15000 });
   await page.waitForTimeout(600);
+  // Older notices live in the notice tray. Open it with the bell, as a user would, so every notice is on screen to measure.
+  const bell = page.locator('.dock-bell');
+  check('mobile 390x844: the notice bell is reachable and at least 24px tall', (await bell.count()) === 1 && ((await bell.boundingBox())?.height ?? 0) >= 24);
+  if ((await bell.getAttribute('aria-expanded')) !== 'true') await bell.click();
+  await page.getByRole('region', { name: 'Haunted notices' }).waitFor();
   const notices = await page.evaluate(() => [...document.querySelectorAll('.notice')].map((n) => ({ text: n.querySelector('strong')?.textContent ?? n.textContent ?? '', h: n.querySelector('button')?.getBoundingClientRect().height ?? 0 })));
   const titles = notices.map((n) => n.text).join(' | ');
   check('mobile 390x844: persistent notices (gremlin evolved, badge earned) are present to measure', notices.some((n) => /Gremlin evolved/i.test(n.text)) && notices.some((n) => /Badge earned: Cold Stove Cleansed/.test(n.text)), titles);

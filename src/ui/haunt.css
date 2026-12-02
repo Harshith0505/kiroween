@@ -241,8 +241,6 @@
 .panel-body .stat-card { -webkit-mask: linear-gradient(#000 0 0) top / 100% calc(100% - 5px) no-repeat, conic-gradient(from -45deg at 50% 100%, #0000, #000 1deg 89deg, #0000 90deg) bottom / 10px 5px repeat-x; mask: linear-gradient(#000 0 0) top / 100% calc(100% - 5px) no-repeat, conic-gradient(from -45deg at 50% 100%, #0000, #000 1deg 89deg, #0000 90deg) bottom / 10px 5px repeat-x; padding-bottom: calc(var(--sp-3) + 5px); }
 .sgroup { outline: 1px dashed rgba(185, 163, 232, 0.14); outline-offset: -6px; }
 .sgroup.danger-zone { outline-color: rgba(226, 57, 79, 0.3); }
-.vital:nth-child(odd) .vital-k { display: inline-block; transform: rotate(-1.5deg); }
-.vital:nth-child(even) .vital-k { display: inline-block; transform: rotate(1deg); }
 
 /* ---------- Microinteractions: buttons gulp when pressed ---------- */
 @keyframes gulp { 0% { transform: scale(1); } 35% { transform: scale(1.07, 0.88); } 70% { transform: scale(0.97, 1.05); } 100% { transform: scale(1); } }

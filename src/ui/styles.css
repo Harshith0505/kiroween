@@ -103,7 +103,7 @@ html, body { margin: 0; background: var(--c-void); color: var(--c-ink); font-fam
     linear-gradient(180deg, var(--c-charcoal) 0%, var(--c-void) 100%);
 }
 .app.text-large { font-size: 17px; }
-.app.text-large .panel-body, .app.text-large .vitals, .app.text-large .bubble { font-size: 17px; }
+.app.text-large .panel-body, .app.text-large .dock, .app.text-large .bubble { font-size: 17px; }
 /* Corruption slowly dims the room. */
 .app::after { content: ''; position: fixed; inset: 0; pointer-events: none; background: rgba(0, 0, 0, calc(var(--dark) * 0.75)); transition: background 2s; z-index: var(--z-dim); }
 .app.stage-possession {
@@ -229,38 +229,6 @@ label.toggle input[type='checkbox']:checked::before { transform: translateX(18px
 .notice.fake { border-left-color: var(--c-crimson); background: linear-gradient(90deg, rgba(226, 57, 79, 0.16), transparent 50%), #1f0c14; }
 .notice.fake strong { color: #ff97a6; font-family: var(--font-pixel); letter-spacing: 0.03em; }
 @keyframes toast-in { from { opacity: 0; transform: translateY(-6px) scale(0.98); } to { opacity: 1; transform: none; } }
-/* Toast stack for game notices (role=region "Notices"): fixed, non-blocking, never in the page flow above the creature.
- * Desktop: top-right, below the section tabs. Mobile: bottom, full width, inside the safe area. The stack is capped in
- * height and scrolls, so several notices never cover the whole screen. Persistent alerts (.notices without .toasts) stay in flow. */
-.notices.toasts {
-  position: fixed; z-index: var(--z-toast); top: calc(env(safe-area-inset-top, 0px) + 88px); right: calc(env(safe-area-inset-right, 0px) + var(--sp-4));
-  width: min(380px, calc(100vw - 2 * var(--sp-4))); max-width: none; max-height: min(60vh, 420px); margin: 0; overflow-y: auto; overscroll-behavior: contain;
-  align-content: start; pointer-events: none;
-}
-.notices.toasts .notice {
-  pointer-events: auto; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px var(--sp-3); padding: var(--sp-2) var(--sp-3);
-  font-size: 13px; line-height: 1.4; box-shadow: var(--sh-3); backdrop-filter: blur(6px); animation: toast-slide var(--t-slow) var(--ease-snap) 1 backwards;
-}
-.notices.toasts .notice strong { grid-column: 1; }
-.notices.toasts .notice span { grid-column: 1; color: var(--c-ink-dim); }
-.notices.toasts .toast-more { display: none; grid-area: 2 / 1; justify-self: end; margin: 4px 4px 0; padding: 1px 8px; font-size: 11px; color: var(--c-ink-dim); background: var(--c-panel-2); border: 1px solid var(--c-line-2); border-radius: var(--r-pill); pointer-events: none; }
-.notices.toasts .notice .btn.tiny { grid-column: 2; grid-row: 1 / span 2; align-self: center; margin: 0; }
-@keyframes toast-slide { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
-@media (max-width: 640px) {
-  .notices.toasts {
-    top: auto; left: calc(env(safe-area-inset-left, 0px) + var(--sp-2)); right: calc(env(safe-area-inset-right, 0px) + var(--sp-2));
-    bottom: calc(env(safe-area-inset-bottom, 0px) + var(--sp-2)); width: auto; max-height: 34vh; align-content: end;
-  }
-  .notices.toasts .notice { animation-name: toast-rise; }
-  /* Collapsed stack: the newest notice (first child) is in front, older ones peek out above it and come forward
-   * when the front one is dismissed or when keyboard focus reaches them. All stay in the DOM and in the a11y tree. */
-  .notices.toasts { display: grid; overflow: visible; max-height: none; padding-top: 12px; }
-  .notices.toasts .notice { grid-area: 1 / 1; z-index: 1; transform: translateY(-12px) scale(0.95); transform-origin: top center; opacity: 0.7; pointer-events: none; transition: transform var(--t-med) var(--ease-out), opacity var(--t-med); }
-  .notices.toasts .notice:nth-child(n + 3) { opacity: 0; }
-  .notices.toasts .notice:first-child, .notices.toasts .notice:focus-within { z-index: 2; transform: none; opacity: 1; pointer-events: auto; }
-  .notices.toasts .toast-more { display: block; }
-  @keyframes toast-rise { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
-}
 /* Persistent alerts in the flow stay compact so they do not push the device far down. */
 .notices:not(.toasts) .notice { padding: 6px var(--sp-3); font-size: 13px; line-height: 1.4; }
 
