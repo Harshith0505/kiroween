@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { upsertCategory } from '../finance';
 import type { Transaction } from '../finance';
 import { ARTIFACTS, BADGES, buildHauntingReport, noDeliveryStreak } from '../grimoire';
@@ -6,8 +6,12 @@ import { MUTATION_REGISTRY, whyCounts } from '../mutation';
 import type { Mutation } from '../mutation';
 import { buildIncidentReport, PERSONALITIES } from '../dialogue';
 import type { EventKind, HorrorIntensity } from '../events';
-import { TRINKETS } from '../pet';
-import type { CareAction } from '../pet';
+import { PERSONALITY_IDS, TRINKETS } from '../pet';
+import type { CareAction, PersonalityId } from '../pet';
+import { canSpeak, onVoicesChanged, pickVoice } from '../interaction';
+import type { VoiceInfo } from '../interaction';
+import { Icon } from './Icons';
+import type { IconName } from './Icons';
 import { pactProgress } from '../ritual';
 import { formatMoney } from '../util';
 import { BudgetEditor, DataImporter } from './forms';
@@ -439,96 +443,274 @@ export function LedgerView({ state, onSetCategory, onDelete, onConfig, onImport 
 /** Shown before Delete all runs. Delete all is global, so the stale-tab consequence is stated outright. */
 export const DELETE_ALL_WARNING = 'This will delete all Debt Goblin data across every open tab, including transactions and changes saved since this tab last synced. This cannot be undone.';
 
-export function SettingsView({ state, onSettings, onBudget, onReset, onDeleteAll, onExport, onReport, hasReport }: ViewProps & { onSettings: (p: Partial<GameState['settings']>) => void; onBudget: (b: GameState['budget']) => void; onReset: () => void; onDeleteAll: () => Promise<string | null>; onExport: () => void; onReport: () => void; hasReport: boolean }) {
+export interface SettingsViewProps {
+  onSettings: (p: Partial<GameState['settings']>) => void;
+  onPersonality: (p: PersonalityId) => void;
+  onTestVoice: () => void;
+  onNav: (v: string) => void;
+  saveFailed: boolean;
+  onBudget: (b: GameState['budget']) => void;
+  onReset: () => void;
+  onDeleteAll: () => Promise<string | null>;
+  onExport: () => void;
+  onReport: () => void;
+  hasReport: boolean;
+}
+
+function Toggle({ id, checked, onChange, label, help, tip }: { id: string; checked: boolean; onChange: (v: boolean) => void; label: string; help: string; tip?: string }) {
+  return (
+    <div className="setting">
+      <label className="check toggle" title={tip}>
+        <input type="checkbox" checked={checked} aria-describedby={`${id}-help`} onChange={(e) => onChange(e.target.checked)} />
+        <span>{label}</span>
+      </label>
+      <p id={`${id}-help`} className="help">
+        {help}
+      </p>
+    </div>
+  );
+}
+
+function Group({ id, icon, title, intro, children, danger }: { id: string; icon: IconName; title: string; intro: string; children: React.ReactNode; danger?: boolean }) {
+  return (
+    <section className={`sgroup ${danger ? 'danger-zone' : ''}`} aria-labelledby={`sg-${id}`}>
+      <h4 id={`sg-${id}`} className="sgroup-title">
+        <Icon name={icon} size={16} />
+        {title}
+      </h4>
+      <p className="sgroup-intro">{intro}</p>
+      {children}
+    </section>
+  );
+}
+
+export function SettingsView({ state, onSettings, onPersonality, onTestVoice, onNav, saveFailed, onBudget, onReset, onDeleteAll, onExport, onReport, hasReport }: ViewProps & SettingsViewProps) {
   const st = state.settings;
   const [confirm, setConfirm] = useState<'' | 'reset' | 'delete'>('');
   const [deleteMsg, setDeleteMsg] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [savedAt, setSavedAt] = useState(0);
+  const [voices, setVoices] = useState<VoiceInfo[]>([]);
+  const speechOk = canSpeak();
+  const opener = useRef<HTMLElement | null>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => onVoicesChanged(setVoices), []);
+  useEffect(() => {
+    if (!savedAt) return;
+    const t = setTimeout(() => setSavedAt(0), 2500);
+    return () => clearTimeout(t);
+  }, [savedAt]);
+  // The confirm dialog takes focus on Cancel (the safe choice) and gives it back to the button that opened it.
+  useEffect(() => {
+    if (!confirm) return;
+    cancelRef.current?.focus({ preventScroll: true });
+    return () => {
+      const o = opener.current;
+      if (o && o.isConnected) o.focus({ preventScroll: true });
+    };
+  }, [confirm]);
+
+  const change = (p: Partial<GameState['settings']>) => {
+    onSettings(p);
+    setSavedAt(Date.now());
+  };
+  const open = (kind: 'reset' | 'delete', e: React.MouseEvent<HTMLElement>) => {
+    opener.current = e.currentTarget;
+    if (kind === 'delete') setDeleteMsg(null);
+    setConfirm(kind);
+  };
+  const auto = pickVoice(voices, state.pet.personality);
+  const chosen = st.voiceURI && voices.some((v) => v.uri === st.voiceURI) ? st.voiceURI : '';
+  const fx = st.effects ?? 'full';
+
   return (
-    <div>
-      <h3>Settings</h3>
-      <div className="form">
-        <label className="check">
-          <input type="checkbox" checked={st.muted} onChange={(e) => onSettings({ muted: e.target.checked })} /> Mute all sound
-        </label>
-        <label className="check">
-          <input type="checkbox" checked={st.reducedMotion} onChange={(e) => onSettings({ reducedMotion: e.target.checked })} /> Reduced motion (no walking, glitching or shaking)
-        </label>
-        <label className="check">
-          <input type="checkbox" checked={st.voice} onChange={(e) => onSettings({ voice: e.target.checked })} /> Creature speaks aloud (browser speech synthesis)
-        </label>
-        <label>
-          Horror intensity
-          <select value={st.horror} onChange={(e) => onSettings({ horror: Number(e.target.value) as HorrorIntensity })}>
-            <option value={0}>0 Off: no events, no scares</option>
-            <option value={1}>1 Gentle</option>
-            <option value={2}>2 Spooky</option>
-            <option value={3}>3 Maximum</option>
-          </select>
-        </label>
-        <p className="small">Nothing on screen flashes faster than once per second at any setting.</p>
-      </div>
-      {hasReport && (
-        <button type="button" className="btn alt" onClick={onReport}>
-          Show incident report
-        </button>
-      )}
-      <h4>Budget</h4>
-      <BudgetEditor state={state} onChange={onBudget} />
-      <h4>Privacy</h4>
-      <ul className="list privacy">
-        <li>{PRIVACY_LEDGER}</li>
-        <li>{PRIVACY_FILES}</li>
-        <li>{PRIVACY_MODEL}</li>
-        <li>{PRIVACY_SPEECH}</li>
-        <li>{PRIVACY_PERMISSIONS}</li>
-      </ul>
-      <p>
-        <strong>Not financial advice.</strong> Debt Goblin is a game. Its creatures, scares and error messages are fictional. Check real balances with your bank.
-      </p>
-      <h4>Your data</h4>
-      <div className="row">
-        <button type="button" className="btn alt" onClick={onExport}>
-          Export my data (JSON)
-        </button>
-        <button type="button" className="btn alt" onClick={() => setConfirm('reset')}>
-          Reset creature
-        </button>
-        <button type="button" className="btn danger" onClick={() => (setDeleteMsg(null), setConfirm('delete'))}>
-          Delete all data
-        </button>
-      </div>
-      {deleteMsg && (
-        <p className="card" role="alert">
-          {deleteMsg}
+    <div className="settings">
+      <div className="settings-head">
+        <h3>Settings</h3>
+        <p className={`save-state ${saveFailed ? 'bad' : savedAt ? 'on' : ''}`} role="status">
+          {saveFailed ? 'Not saved: browser storage is full or blocked. Export your data.' : savedAt ? 'Saved in this browser.' : 'Changes save automatically in this browser.'}
         </p>
-      )}
+      </div>
+
+      <Group id="creature" icon="interact" title="Creature" intro="Who it is and how hard it haunts you.">
+        <div className="setting">
+          <label>
+            Personality
+            <select value={state.pet.personality} aria-describedby="set-persona-help" onChange={(e) => (onPersonality(e.target.value as PersonalityId), setSavedAt(Date.now()))}>
+              {PERSONALITY_IDS.map((id) => (
+                <option key={id} value={id}>
+                  {PERSONALITIES[id].name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <p id="set-persona-help" className="help">
+            Changes how it talks, its speech bubble and its voice settings. Mood, mutations and your numbers stay exactly the same.
+          </p>
+        </div>
+        <div className="setting">
+          <label title="Controls scares, fake error pop-ups, screen shake and the lunge">
+            Horror intensity
+            <select value={st.horror} aria-describedby="set-horror-help" onChange={(e) => change({ horror: Number(e.target.value) as HorrorIntensity })}>
+              <option value={0}>0 Off: no events, no scares</option>
+              <option value={1}>1 Gentle</option>
+              <option value={2}>2 Spooky</option>
+              <option value={3}>3 Maximum</option>
+            </select>
+          </label>
+          <p id="set-horror-help" className="help">
+            0 turns off every scare, including the possession lunge. Higher levels allow more frequent fictional events and screen shake.
+          </p>
+        </div>
+        <Toggle id="set-chatter" checked={st.chatter !== false} onChange={(v) => change({ chatter: v })} label="Creature talks on its own" help="About every 24 seconds it comments on your spending. Off keeps it quiet until you interact. Scares still follow Horror intensity." />
+        {hasReport && (
+          <button type="button" className="btn alt" onClick={onReport}>
+            Show incident report
+          </button>
+        )}
+      </Group>
+
+      <Group id="audio" icon="soundOn" title="Audio" intro="Sound effects are made in your browser. Speech uses your browser's built-in voices.">
+        <Toggle id="set-mute" checked={st.muted} onChange={(v) => change({ muted: v })} label="Mute all sound" help="Silences everything: effects, ambient hum and speech. Same as the Sound button on the console." />
+        <Toggle id="set-sfx" checked={st.sfx !== false} onChange={(v) => change({ sfx: v })} label="Sound effects and ambient hum" help="Beeps, chimes, creaks and the low drone. Speech is controlled separately below." />
+        <Toggle
+          id="set-voice"
+          checked={st.voice}
+          onChange={(v) => change({ voice: v })}
+          label="Creature speaks aloud (browser speech synthesis)"
+          help={speechOk ? 'Lines are read by a voice installed in your browser or operating system. It is not a custom or AI voice, and no audio is sent anywhere by this app.' : 'This browser has no speech synthesis, so the creature cannot speak aloud here. Its lines still appear in the speech bubble.'}
+        />
+        {speechOk && voices.length > 0 && (
+          <div className="setting">
+            <label>
+              Voice
+              <select value={chosen} aria-describedby="set-voicepick-help" onChange={(e) => change({ voiceURI: e.target.value || undefined })}>
+                <option value="">Automatic{auto ? `: ${auto.name}` : ''}</option>
+                {voices.map((v) => (
+                  <option key={v.uri} value={v.uri}>
+                    {v.name} ({v.lang || 'unknown language'}){v.local ? '' : ', online'}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <p id="set-voicepick-help" className="help">
+              Automatic picks an English voice on this device, a different one per personality when several exist. Voices marked online may be processed by your browser vendor.
+            </p>
+          </div>
+        )}
+        {speechOk && voices.length === 0 && <p className="help">Your browser has not listed any voices yet, so its default voice is used.</p>}
+        {speechOk && (
+          <button type="button" className="btn alt" disabled={!st.voice || st.muted} onClick={onTestVoice} title={!st.voice ? 'Turn on speech first' : st.muted ? 'Sound is muted' : 'Hear a short sample line'}>
+            Test voice
+          </button>
+        )}
+      </Group>
+
+      <Group id="access" icon="inspect" title="Accessibility" intro="Motion, effects and readability.">
+        <Toggle id="set-motion" checked={st.reducedMotion} onChange={(v) => change({ reducedMotion: v })} label="Reduced motion (no walking, glitching or shaking)" help="The creature stays still, scares never shake the screen, and the lunge becomes a still card. Your system setting is used when you first open the app." />
+        <div className="setting">
+          <label>
+            Visual effects
+            <select value={fx} aria-describedby="set-fx-help" onChange={(e) => change({ effects: e.target.value === 'calm' ? 'calm' : 'full' })}>
+              <option value="full">Full: scanlines, CRT flicker and glitches</option>
+              <option value="calm">Calm: no scanlines, flicker or glitch</option>
+            </select>
+          </label>
+          <p id="set-fx-help" className="help">
+            Calm keeps the creature animated but removes screen texture and glitching, and shows the lunge as a still card.
+          </p>
+        </div>
+        <Toggle id="set-text" checked={!!st.largeText} onChange={(v) => change({ largeText: v })} label="Larger text" help="Makes body text, numbers and settings about 15% larger." />
+        <p className="help">Nothing on screen flashes faster than once per second at any setting.</p>
+      </Group>
+
+      <Group id="finance" icon="ledger" title="Financial" intro="The numbers the creature reacts to. Changes apply immediately.">
+        <BudgetEditor state={state} onChange={(b) => (onBudget(b), setSavedAt(Date.now()))} />
+        <div className="setting">
+          <button type="button" className="btn alt" onClick={() => onNav('ledger')}>
+            Manage categories in the Ledger
+          </button>
+          <p className="help">Mark categories essential (never roasted), add new ones and recategorize transactions.</p>
+        </div>
+      </Group>
+
+      <Group id="data" icon="settings" title="Data and privacy" intro="Everything stays in this browser unless you export it.">
+        <div className="row">
+          <button type="button" className="btn alt" onClick={() => onNav('ledger')} title="Opens the Ledger, where you can choose a CSV file or paste CSV text">
+            Import a CSV in the Ledger
+          </button>
+          <button type="button" className="btn alt" onClick={onExport}>
+            Export my data (JSON)
+          </button>
+        </div>
+        <ul className="list privacy">
+          <li>{PRIVACY_LEDGER}</li>
+          <li>{PRIVACY_FILES}</li>
+          <li>{PRIVACY_MODEL}</li>
+          <li>{PRIVACY_SPEECH}</li>
+          <li>{PRIVACY_PERMISSIONS}</li>
+        </ul>
+        <p>
+          <strong>Not financial advice.</strong> Debt Goblin is a game. Its creatures, scares and error messages are fictional. Check real balances with your bank.
+        </p>
+      </Group>
+
+      <Group id="danger" icon="ritual" title="Danger zone" intro="These cannot be undone. Each asks you to confirm first." danger>
+        <div className="row">
+          <button type="button" className="btn alt" onClick={(e) => open('reset', e)}>
+            Reset creature
+          </button>
+          <button type="button" className="btn danger" onClick={(e) => open('delete', e)}>
+            Delete all data
+          </button>
+        </div>
+        <p className="help">Reset creature clears the creature, grimoire and pacts but keeps your transactions. Delete all data removes everything this app saved, in every tab.</p>
+        {deleteMsg && (
+          <p className="card" role="alert">
+            {deleteMsg}
+          </p>
+        )}
+      </Group>
+
       {confirm && (
-        <div className="card" role="alertdialog" aria-label="Confirm">
-          <p>{confirm === 'reset' ? 'Reset the creature, grimoire and pacts? Your transactions are kept.' : DELETE_ALL_WARNING}</p>
-          <div className="row">
-            <button
-              type="button"
-              className="btn danger"
-              disabled={deleting}
-              onClick={() => {
-                if (confirm === 'reset') {
-                  onReset();
-                  setConfirm('');
-                  return;
-                }
-                setDeleting(true);
-                onDeleteAll().then(
-                  (msg) => (setDeleteMsg(msg), setDeleting(false), setConfirm('')),
-                  () => (setDeleteMsg('Delete all failed. Try again.'), setDeleting(false), setConfirm('')),
-                );
-              }}
-            >
-              Yes, {confirm === 'reset' ? 'reset' : 'delete'}
-            </button>
-            <button type="button" className="btn" onClick={() => setConfirm('')}>
-              Cancel
-            </button>
+        <div className="modal-backdrop" onClick={() => !deleting && setConfirm('')}>
+          <div
+            className="card modal"
+            role="alertdialog"
+            aria-label="Confirm"
+            aria-describedby="confirm-text"
+            onClick={(e) => e.stopPropagation()}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape' && !deleting) setConfirm('');
+            }}
+          >
+            <h4 className="modal-title">{confirm === 'reset' ? 'Reset the creature?' : 'Delete everything?'}</h4>
+            <p id="confirm-text">{confirm === 'reset' ? 'Reset the creature, grimoire and pacts? Your transactions are kept.' : DELETE_ALL_WARNING}</p>
+            <div className="row">
+              <button
+                type="button"
+                className="btn danger"
+                disabled={deleting}
+                onClick={() => {
+                  if (confirm === 'reset') {
+                    onReset();
+                    setConfirm('');
+                    return;
+                  }
+                  setDeleting(true);
+                  onDeleteAll().then(
+                    (msg) => (setDeleteMsg(msg), setDeleting(false), setConfirm('')),
+                    () => (setDeleteMsg('Delete all failed. Try again.'), setDeleting(false), setConfirm('')),
+                  );
+                }}
+              >
+                Yes, {confirm === 'reset' ? 'reset' : 'delete'}
+              </button>
+              <button ref={cancelRef} type="button" className="btn" onClick={() => setConfirm('')}>
+                Cancel
+              </button>
+            </div>
           </div>
         </div>
       )}
