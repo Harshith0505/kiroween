@@ -29,3 +29,10 @@
 - [x] Responsive and accessibility pass (1440x900, 1280x800, 390x844: no overflow, 24 px targets, focus, labels, AA text contrast)
 - [x] Tests for drag-and-drop import, non-CSV refusal, pre-import preview, dashboard derivations, ledger empty state
 - [x] Regenerate docs/screenshots and update README screenshots
+
+## Polish pass (fun and creepy)
+- [x] Haunted arcade backdrop reacting to stage and horror, static under reduced motion and Calm
+- [x] Tombstone section tabs and stitched Grimoire bookmarks
+- [x] Device character (stickers, bite, scratches, charm, LED eye, slime drips), dripping logo, peeking goblins, button gulp
+- [x] Moon and cabinet Easter eggs (sfx and a bubble line only)
+- [x] Tests for backdrop gating and Easter eggs; regenerate docs/screenshots

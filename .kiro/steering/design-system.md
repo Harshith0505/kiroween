@@ -4,6 +4,7 @@ The app is a haunted virtual pet that lives inside your finances. The creature i
 It must never look like a finance dashboard, a SaaS app or a CRUD form.
 
 ## Files
+- `src/ui/haunt.css` + `src/ui/Haunt.tsx`: the haunted arcade backdrop, device stickers and charm, bezel slime, dripping logo, peeking goblins, button gulp.
 - `src/ui/styles.css`: tokens and primitives (buttons, chips, inputs, toggles, cards, tables, notices, dialogs, reduced motion).
   Keep the `.btn.tiny` rule on one line that starts with `.btn.tiny` and has `min-height` of at least 24px (`styles.test.ts`).
 - `src/ui/console.css`: top bar and section nav, the device, screen, speech bubbles, vitals strip, device buttons, panel shell,
@@ -62,3 +63,10 @@ It must never look like a finance dashboard, a SaaS app or a CRUD form.
 - Never put `text-transform` on `dl.facts` or `.hypo-box` labels: the release script compares their `innerText`.
 - In the ritual action phase the first `.panel-body button.btn` must be the recovery action, and a gesture step has one checkbox.
 - Tables sit in `.table-wrap` (scrolls inside, never the page). The ledger table stacks into cards under 640 px.
+
+## Haunted scenery (polish pass)
+- The backdrop (`Backdrop` in `src/ui/Haunt.tsx`) is the only page background. It is `position: fixed`, `z-index: 0`, `aria-hidden`, `pointer-events: none` (only the moon and the DEBT-MAN cabinet take clicks, as harmless Easter eggs) and never takes focus. Content stays at `--z-content`.
+- Gating: horror 0 renders only calm scenery (sky, moon without a face, skyline, cabinets, fog, garland). Eyes, cobwebs, spider, falling coins and receipts, the crossing ghost, the moon's face, peekers, bezel drips and cracks need horror 1+. Eye count grows with stage (`eyeCount`). Possession adds cracks and a blood moon.
+- Motion: CSS keyframes on transform and opacity only. Nothing flickers faster than once per 3 s and flickers dim, never flash to white. `.app.reduced`, `.app.fx-calm` and `prefers-reduced-motion` make it static; give every new animated decoration the `hx` class so those rules catch it. The pointer-following eyes use one passive listener and at most one rAF per frame, and are off when static.
+- Section tabs are tombstones on a strip of ground (`nav.tabs`); the active one rises, glows and carries a pixel ghost (`::after`). Grimoire chapters are stitched bookmarks; the open one is a crimson ribbon with a candle. Keep `.tab` text, `aria-current`, and the tablist semantics.
+- New decorations must not change layout height around the console (the first-viewport canvas assertion) and must not add horizontal overflow (the backdrop clips itself).
