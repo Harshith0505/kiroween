@@ -1,0 +1,262 @@
+/*
+ * Haunted scenery and creepy-fun touches (src/ui/Haunt.tsx): the abandoned arcade backdrop, device stickers and charm,
+ * bezel slime, the dripping logo and peeking goblins.
+ * Rules: everything here is decorative (aria-hidden, pointer-events none except two Easter eggs), animates only
+ * transform and opacity, never flashes faster than once per ~3 s, and stops under .app.reduced, .app.fx-calm and
+ * prefers-reduced-motion. Horror 0 keeps only the calm scenery (no eyes, cobwebs, peekers, falling debris or cracks).
+ */
+
+/* ---------- Stage palette for the room ---------- */
+.app {
+  --hx-glow: 182, 255, 59;
+  --hx-moon: #e4f8bd;
+  --hx-eye: #ecd95c;
+  --hx-screen: #48e0c8;
+  --hx-fog: 196, 210, 232;
+  --hx-int: 0.55;
+  --hx-sky-top: #1a1030;
+  --hx-sky-mid: #120c1e;
+  --hx-bld: #0d0915;
+  --mx: 0;
+  --my: 0;
+}
+.app.stage-glitching { --hx-glow: 72, 224, 200; --hx-moon: #cdf6ec; --hx-eye: #48e0c8; --hx-screen: #b6ff3b; --hx-int: 0.7; --hx-sky-top: #10182c; }
+.app.stage-mutated { --hx-glow: 185, 163, 232; --hx-moon: #f1dca0; --hx-eye: #ff9b3d; --hx-screen: #ecd95c; --hx-fog: 200, 170, 220; --hx-int: 0.85; --hx-sky-top: #231030; --hx-sky-mid: #170a1c; }
+.app.stage-possession { --hx-glow: 226, 57, 79; --hx-moon: #ff7a7a; --hx-eye: #ff3050; --hx-screen: #ff6a7d; --hx-fog: 230, 150, 160; --hx-int: 1; --hx-sky-top: #2a0a14; --hx-sky-mid: #16070d; --hx-bld: #0c0508; }
+/* The old flat gradients on .app give way to the backdrop. */
+.app, .app.stage-possession { background: var(--c-void); }
+
+/* Content sits above the room; empty parts of the top bar let clicks through to the moon. */
+.topbar { pointer-events: none; }
+.topbar > * { pointer-events: auto; }
+
+/* ---------- Backdrop ---------- */
+.backdrop { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; contain: strict; }
+.backdrop > * { position: absolute; pointer-events: none; }
+.backdrop.paused *, .backdrop.paused *::before, .backdrop.paused *::after { animation-play-state: paused !important; }
+.bd-sky {
+  inset: 0;
+  background:
+    radial-gradient(circle at 60% 14%, rgba(var(--hx-glow), calc(0.16 * var(--hx-int))) 0, transparent 34%),
+    radial-gradient(ellipse 70% 40% at 0% 100%, rgba(93, 138, 20, 0.14), transparent 70%),
+    radial-gradient(ellipse 50% 40% at 100% 70%, rgba(24, 18, 58, 0.9), transparent 70%),
+    linear-gradient(180deg, var(--hx-sky-top) 0%, var(--hx-sky-mid) 48%, #08060d 100%);
+  transition: background 1.2s;
+}
+
+/* Big pixel moon (an Easter egg when pokeable). The face only appears at horror 1+. */
+.bd-moon { top: 6px; left: calc(max(16px, 50vw - 620px) + 420px); width: 84px; aspect-ratio: 1; border-radius: 50%; color: var(--hx-moon); box-shadow: 0 0 60px 10px rgba(var(--hx-glow), calc(0.22 * var(--hx-int))), 0 0 140px 40px rgba(var(--hx-glow), calc(0.08 * var(--hx-int))); opacity: 0.82; }
+.bd-moon svg { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+.moon-disc { fill: var(--hx-moon); }
+.moon-crater { fill: rgba(0, 0, 0, 0.18); }
+.moon-face { fill: rgba(20, 6, 14, 0.55); opacity: 0; transition: opacity 2s; }
+.stage-mutated .moon-face, .stage-possession .moon-face, .horror-3 .moon-face { opacity: 1; }
+.bd-moon.pokeable { pointer-events: auto; cursor: pointer; }
+.bd-moon.pokeable:active { transform: scale(0.94) rotate(-4deg); }
+
+/* Distant skyline of a dead carnival: crooked buildings, a stopped ferris wheel, a tent, a few lit windows. */
+.bd-far { left: 0; right: 0; bottom: 18vh; width: 100%; height: 42vh; }
+.bd-far .bld, .bd-far .tent { fill: var(--hx-bld); }
+.bd-far .bld { stroke: rgba(var(--hx-glow), 0.14); stroke-width: 1.5; }
+.bd-far .tent { stroke: rgba(var(--hx-glow), 0.14); stroke-width: 2; }
+.bd-far .wheel { fill: none; stroke: rgba(var(--hx-glow), 0.12); stroke-width: 3; }
+.bd-far .win { fill: rgba(var(--hx-glow), 0.32); }
+.bd-far .win-hot { fill: var(--hx-screen); opacity: 0.6; }
+.creepy .bd-far .win-flicker { animation: win-flicker 11s steps(1) infinite; }
+@keyframes win-flicker { 0%, 70%, 100% { opacity: 1; } 71%, 84% { opacity: 0.25; } }
+
+/* Perspective pixel-grid floor fading into the horizon. */
+.bd-floor {
+  left: -50%; right: -50%; bottom: 0; height: 26vh;
+  background:
+    repeating-linear-gradient(90deg, rgba(var(--hx-glow), 0.16) 0 2px, transparent 2px 64px),
+    repeating-linear-gradient(0deg, rgba(var(--hx-glow), 0.14) 0 2px, transparent 2px 40px),
+    linear-gradient(180deg, #0e0a16, #07050b);
+  transform: perspective(260px) rotateX(58deg); transform-origin: 50% 100%;
+  -webkit-mask-image: linear-gradient(180deg, transparent, #000 55%); mask-image: linear-gradient(180deg, transparent, #000 55%);
+}
+
+/* Low fog: two seamless bands drifting in opposite directions. */
+.bd-fog { left: 0; width: 200%; will-change: transform; }
+.bd-fog.back { bottom: 14vh; height: 30vh; opacity: 0.8; background: radial-gradient(ellipse 22% 48% at 25% 60%, rgba(var(--hx-fog), 0.09), transparent 70%) 0 0 / 50% 100% repeat-x, radial-gradient(ellipse 18% 40% at 70% 40%, rgba(var(--hx-fog), 0.07), transparent 70%) 0 0 / 50% 100% repeat-x; animation: fog-l 90s linear infinite; }
+.bd-fog.front { bottom: -4vh; height: 26vh; background: radial-gradient(ellipse 26% 55% at 40% 70%, rgba(var(--hx-fog), 0.12), transparent 72%) 0 0 / 50% 100% repeat-x, radial-gradient(ellipse 20% 50% at 85% 60%, rgba(var(--hx-fog), 0.1), transparent 72%) 0 0 / 50% 100% repeat-x; animation: fog-r 70s linear infinite; }
+@keyframes fog-l { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+@keyframes fog-r { from { transform: translateX(-50%); } to { transform: translateX(0); } }
+
+/* Dead arcade cabinets lining both walls. DEBT-MAN on the left is an Easter egg. */
+.bd-cabs { bottom: 0; height: min(68vh, 620px); width: clamp(150px, 20vw, 320px); }
+.bd-cabs.left { left: -2%; }
+.bd-cabs.right { right: -2%; transform: scaleX(-1); }
+.bd-cabs.right .cab text { transform: scaleX(-1); transform-box: fill-box; transform-origin: center; }
+.cab { position: absolute; bottom: 0; height: 100%; width: auto; aspect-ratio: 120 / 300; overflow: visible; }
+.cab.c1 { left: 0; transform: rotate(-3deg); transform-origin: 50% 100%; }
+.cab.c2 { left: 46%; height: 76%; transform: rotate(4deg); transform-origin: 50% 100%; opacity: 0.8; filter: brightness(0.7); }
+.cab-body { fill: #140e1d; stroke: #07050b; stroke-width: 2; }
+.cab-side { fill: #0b0812; }
+.cab-marquee { fill: #0b0812; }
+.cab-marquee-lit { fill: rgba(var(--hx-glow), calc(0.22 * var(--hx-int))); }
+.cab-title { font-family: var(--font-pixel); font-size: 9px; fill: rgba(var(--hx-glow), 0.75); letter-spacing: 0.06em; }
+.cab-bezel { fill: #07050b; }
+.cab-screen { fill: color-mix(in srgb, var(--hx-screen) 22%, #05080a); }
+.cab-screen.dead { fill: #06070a; }
+.cab-crack { fill: none; stroke: rgba(220, 220, 240, 0.35); stroke-width: 1.4; }
+.cab-text { font-family: var(--font-pixel); font-size: 8px; fill: var(--hx-screen); opacity: 0.85; }
+.creepy .cab.c1 .cab-text { animation: cab-text 5s steps(1) infinite; }
+@keyframes cab-text { 0%, 59%, 76%, 100% { opacity: 0.85; } 60%, 75% { opacity: 0.3; } }
+.cab-panel { fill: #1c1428; }
+.cab-btn { fill: #6e1222; }
+.cab-btn.b2 { fill: #5d8a14; }
+.cab-btn.b3 { fill: #3a2d55; }
+.cab-stick { fill: #2a2236; }
+.cab-door { fill: #0f0b16; stroke: #221a2e; }
+.cab-slot { fill: rgba(236, 217, 92, 0.35); }
+.cab.pokeable { pointer-events: auto; cursor: pointer; }
+.cab.pokeable:active { transform: rotate(-1deg) scale(0.985); }
+
+/* Sagging garland of marquee bulbs across the top. */
+.bd-garland { top: 0; left: 0; width: 100%; height: 72px; }
+.bd-garland .wire { fill: none; stroke: #2a2036; stroke-width: 2; }
+.bulb { fill: #3a3046; }
+.bulb.lit { fill: #ecd95c; opacity: 0.55; }
+.bulb.lit:nth-child(3n) { fill: rgba(var(--hx-glow), 1); }
+.bulb.flicker { fill: #ecd95c; opacity: 0.5; animation: bulb 7s steps(1) infinite; }
+.stage-possession .bulb.lit { fill: #e2394f; opacity: 0.5; }
+@keyframes bulb { 0%, 60%, 100% { opacity: 0.5; } 61%, 74% { opacity: 0.12; } }
+
+/* Dust motes or embers rising. */
+.bd-motes { inset: 0; }
+.bd-motes i { position: absolute; bottom: -8px; width: 3px; height: 3px; background: rgba(var(--hx-fog), 0.55); opacity: 0; animation: mote linear infinite; }
+.bd-motes i:nth-child(3n) { width: 2px; height: 2px; }
+.stage-possession .bd-motes i, .stage-mutated .bd-motes i:nth-child(2n) { background: #ff8a5c; box-shadow: 0 0 4px #ff5a3c; }
+@keyframes mote { 0% { transform: translate(0, 0); opacity: 0; } 10% { opacity: 0.8; } 50% { transform: translate(18px, -55vh); } 90% { opacity: 0.5; } 100% { transform: translate(-10px, -108vh); opacity: 0; } }
+
+/* Ghostly coins and torn receipts drifting down (horror 1+). */
+.bd-fall { inset: 0; }
+.bd-fall span { position: absolute; top: -40px; opacity: 0; animation: fall linear infinite; }
+.bd-fall .sprite { display: block; }
+@keyframes fall { 0% { transform: translate(0, 0) rotate(0); opacity: 0; } 8% { opacity: 0.38; } 50% { transform: translate(var(--sway), 55vh) rotate(calc(var(--rot) / 2)); } 92% { opacity: 0.3; } 100% { transform: translate(0, 112vh) rotate(var(--rot)); opacity: 0; } }
+
+/* Cobwebs in the top corners and a spider on a thread. */
+.bd-web { top: 0; width: clamp(90px, 11vw, 170px); height: auto; aspect-ratio: 1; }
+.bd-web path { fill: none; stroke: rgba(222, 220, 240, 0.2); stroke-width: 1.2; }
+.bd-web.tl { left: 0; }
+.bd-web.tr { right: 0; transform: scaleX(-1); }
+.bd-spider { top: 0; right: clamp(40px, 6vw, 92px); display: flex; flex-direction: column; align-items: center; transform-origin: 50% 0; animation: spider 9s ease-in-out infinite; }
+.bd-spider .thread { display: block; width: 1px; height: clamp(60px, 12vh, 120px); background: rgba(222, 220, 240, 0.3); }
+.bd-spider .body { display: block; width: 8px; height: 8px; background: #0c0810; border-radius: 50%; box-shadow: -4px -1px 0 -2px #0c0810, 4px -1px 0 -2px #0c0810, -5px 2px 0 -2px #0c0810, 5px 2px 0 -2px #0c0810, 0 0 0 1px rgba(222, 220, 240, 0.25); }
+@keyframes spider { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(1.35); } }
+
+/* Eyes in the dark. They drift in and out slowly, blink now and then and follow the pointer. */
+.bd-eyes { inset: 0; }
+.eye-pair { position: absolute; display: block; opacity: 0.85; animation: eyes-come 24s ease-in-out infinite; }
+.eye-lids { display: flex; gap: 7px; transform-origin: 50% 50%; animation: blink 8s linear infinite; }
+.eye-lids i { position: relative; display: block; width: 12px; height: 7px; border-radius: 50% / 60%; background: var(--hx-eye); box-shadow: 0 0 10px var(--hx-eye), 0 0 22px rgba(var(--hx-glow), 0.25); opacity: 0.75; }
+.eye-lids b { position: absolute; top: 1px; left: 4px; width: 4px; height: 5px; border-radius: 50%; background: #0a0508; transform: translate(calc(var(--mx) * 3px), calc(var(--my) * 1px)); transition: transform 0.3s ease-out; }
+.stage-possession .eye-lids i { width: 14px; opacity: 0.9; }
+@keyframes blink { 0%, 93%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.08); } 97% { transform: scaleY(1); } }
+@keyframes eyes-come { 0%, 100% { opacity: 0; } 20%, 70% { opacity: 0.85; } }
+
+/* A tiny ghost floats across now and then (about once every 50 s). */
+.bd-ghost { top: 30%; left: 0; opacity: 0; animation: ghost-cross 52s linear infinite; animation-delay: -30s; }
+.bd-ghost > span { display: block; animation: ghost-bob 2.6s ease-in-out infinite; filter: drop-shadow(0 0 6px rgba(201, 247, 214, 0.5)); }
+@keyframes ghost-cross { 0%, 74% { transform: translateX(-60px); opacity: 0; } 76% { opacity: 0.55; } 98% { opacity: 0.55; } 100% { transform: translateX(calc(100vw + 60px)); opacity: 0; } }
+@keyframes ghost-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+
+/* Possession cracks the room. */
+.bd-cracks { inset: 0; width: 100%; height: 100%; }
+.bd-cracks path { fill: none; stroke: rgba(226, 57, 79, 0.45); stroke-width: 2; vector-effect: non-scaling-stroke; filter: drop-shadow(0 0 4px rgba(226, 57, 79, 0.6)); }
+.bd-cracks { animation: crack-pulse 6s ease-in-out infinite; }
+@keyframes crack-pulse { 0%, 100% { opacity: 0.7; } 50% { opacity: 1; } }
+
+/* Stage tint and vignette. Glitching and beyond flicker faintly (once per 9 s, low contrast) at horror 2+. */
+.bd-tint { inset: 0; background: radial-gradient(ellipse 90% 70% at 50% 40%, transparent 40%, rgba(var(--hx-glow), calc(0.1 * var(--hx-int))) 100%); }
+.horror-2:is(.stage-glitching, .stage-mutated, .stage-possession) .bd-tint, .horror-3:is(.stage-glitching, .stage-mutated, .stage-possession) .bd-tint { animation: tint-flicker 9s steps(1) infinite; }
+@keyframes tint-flicker { 0%, 90%, 100% { opacity: 1; } 91%, 93% { opacity: 0.55; } }
+.bd-vignette { inset: 0; background: radial-gradient(ellipse 85% 80% at 50% 45%, transparent 55%, rgba(0, 0, 0, 0.7) 100%); }
+
+/* ---------- Device character ---------- */
+.dev-deco { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
+.dev-deco > * { position: absolute; pointer-events: none; }
+.charm { top: -6px; left: calc(50% + 10px); display: flex; flex-direction: column; align-items: center; transform-origin: 50% 0; animation: charm-sway 4.5s ease-in-out infinite; }
+.charm .chain { display: block; width: 2px; height: 16px; background: repeating-linear-gradient(180deg, #8d7aa0 0 3px, #3a2a48 3px 5px); }
+.charm .sprite { filter: drop-shadow(0 2px 0 #0c0610); }
+@keyframes charm-sway { 0%, 100% { transform: rotate(-10deg); } 50% { transform: rotate(10deg); } }
+.sticker { font-family: var(--font-pixel); font-size: 9px; line-height: 1.1; letter-spacing: 0.04em; white-space: nowrap; box-shadow: 0 2px 0 rgba(0, 0, 0, 0.5); }
+.sticker::after { content: ''; position: absolute; right: 0; bottom: 0; width: 8px; height: 8px; background: linear-gradient(135deg, transparent 50%, rgba(0, 0, 0, 0.35) 50%); }
+.s-property { top: -9px; right: 15%; padding: 3px 7px; color: #b01a30; background: #efe9db; border: 1px solid #c9c0aa; transform: rotate(5deg); }
+.s-midnight { bottom: -11px; left: 50%; padding: 4px 8px; color: #1a1205; background: var(--c-yellow); border: 1px dashed #6a5a10; transform: translateX(-50%) rotate(-3deg); }
+/* A bite taken out of the shell's right edge, with tooth dents. */
+.bite { top: 30%; right: -12px; width: 26px; height: 46px; border-radius: 50%; background: var(--c-void); box-shadow: inset 4px 0 0 #2a1531, -2px 0 0 #0c0610; }
+.bite::before { content: ''; position: absolute; left: -2px; top: 6px; width: 5px; height: 5px; border-radius: 50%; background: var(--c-void); box-shadow: -1px 12px 0 var(--c-void), 0 24px 0 var(--c-void); }
+.scratches { left: 7%; bottom: 22%; width: 34px; height: 30px; background: linear-gradient(118deg, transparent 46%, rgba(255, 255, 255, 0.14) 47%, transparent 50%), linear-gradient(112deg, transparent 56%, rgba(255, 255, 255, 0.1) 57%, transparent 60%), linear-gradient(124deg, transparent 66%, rgba(255, 255, 255, 0.12) 67%, transparent 70%); }
+
+/* LED becomes a little eye: iris colour follows the stage, it blinks every few seconds. */
+.console .led { position: relative; width: 18px; height: 11px; border-radius: 50% / 60%; background: radial-gradient(circle at calc(50% + var(--mx) * 2px) 50%, #0a0508 0 1.6px, var(--c-lime) 2px 3.6px, #f4efe0 4px); box-shadow: 0 0 8px var(--c-lime); animation: led-blink 5.5s linear infinite; }
+.stage-glitching .console .led { background: radial-gradient(circle at 50% 50%, #0a0508 0 1.6px, var(--c-teal) 2px 3.6px, #e6f7ee 4px); box-shadow: 0 0 8px var(--c-teal); }
+.stage-mutated .console .led { background: radial-gradient(circle at 50% 50%, #0a0508 0 1.6px, #ff9b3d 2px 3.6px, #f1dca0 4px); box-shadow: 0 0 8px #ff9b3d; }
+.stage-possession .console .led { background: radial-gradient(circle at 50% 50%, #0a0508 0 1.2px, #ff3050 1.6px 4.4px, #ffb3bf 4.8px); box-shadow: 0 0 12px var(--c-crimson); animation-duration: 3.2s; }
+.console.celebrate .led { background: radial-gradient(circle at 50% 50%, #0a0508 0 1.6px, var(--c-yellow) 2px 3.6px, #fff 4px); }
+@keyframes led-blink { 0%, 90%, 100% { transform: scaleY(1); } 93% { transform: scaleY(0.1); } 96% { transform: scaleY(1); } }
+
+/* Slime drips over the bezel: lime when mutated, crimson when possessed. Hidden at horror 0. */
+.drips { position: absolute; left: 6px; right: 6px; top: -3px; height: 0; z-index: 2; pointer-events: none; display: none; }
+.stage-mutated .drips, .stage-possession .drips { display: block; }
+.drips i { position: absolute; top: 0; width: 7px; border-radius: 0 0 4px 4px; background: linear-gradient(180deg, #8fd12a, #5d8a14); transform-origin: 50% 0; animation: drip 7s ease-in-out infinite; }
+.drips i::after { content: ''; position: absolute; left: 0; bottom: -4px; width: 7px; height: 7px; border-radius: 50%; background: inherit; }
+.stage-possession .drips i { background: linear-gradient(180deg, #e2394f, #8a1a2c); }
+@keyframes drip { 0%, 100% { transform: scaleY(0.7); } 60% { transform: scaleY(1.35); } }
+
+/* ---------- Logo: dripping letters, one letter that flickers, a goblin peeking over the end ---------- */
+.title { position: relative; z-index: 0; }
+.logo { position: relative; display: inline-block; }
+.logo-drips { position: absolute; left: 0; right: 0; top: 86%; height: 0; pointer-events: none; }
+.logo-drips i { position: absolute; top: 0; width: 4px; height: 7px; background: currentColor; border-radius: 0 0 3px 3px; transform-origin: 50% 0; animation: logo-drip 9s ease-in-out infinite; opacity: 0.9; }
+.logo-drips i::after { content: ''; position: absolute; left: 0; top: 100%; width: 4px; height: 4px; border-radius: 50%; background: currentColor; animation: drop-fall 9s ease-in infinite; animation-delay: inherit; opacity: 0; }
+.logo-drips i:nth-child(2n) { height: 11px; }
+@keyframes logo-drip { 0%, 100% { transform: scaleY(0.6); } 55% { transform: scaleY(1.4); } }
+@keyframes drop-fall { 0%, 58% { transform: translateY(0); opacity: 0; } 60% { opacity: 0.9; } 78% { transform: translateY(26px); opacity: 0; } 100% { opacity: 0; } }
+.flick { display: inline-block; }
+.app:not(.horror-0) .flick { animation: letter-flick 7s steps(1) infinite; }
+.stage-possession .flick { transform: rotate(8deg) translateY(2px); }
+@keyframes letter-flick { 0%, 86%, 100% { opacity: 1; } 87%, 89% { opacity: 0.45; } }
+.peeker { position: absolute; display: block; overflow: hidden; pointer-events: none; }
+.peeker > span { display: block; transform: translateY(100%); animation: peek-up 17s ease-in-out infinite; }
+.peeker .sprite { display: block; }
+.peek-logo { left: calc(100% + 4px); top: -4px; width: 36px; height: 27px; }
+@keyframes peek-up { 0%, 78%, 100% { transform: translateY(100%); } 82%, 92% { transform: translateY(18%); } 87% { transform: translateY(26%) rotate(-4deg); } }
+/* Behind the details panel's right edge (desktop only). */
+.panel { position: relative; }
+.peek-panel { top: 140px; right: -26px; width: 27px; height: 36px; z-index: -1; }
+.peek-panel > span { transform: translateX(-100%) rotate(90deg); transform-origin: 18px 18px; animation: peek-side 23s ease-in-out infinite; animation-delay: -6s; }
+@keyframes peek-side { 0%, 80%, 100% { transform: translateX(-100%) rotate(90deg); } 84%, 94% { transform: translateX(-12%) rotate(90deg); } }
+.app.horror-0 .peeker, .app.horror-0 .drips, .app.horror-0 .bite { display: none; }
+@media (max-width: 1100px) { .peek-panel { display: none; } }
+@media (max-width: 640px) { .peek-logo { display: none; } .bd-moon { top: -6px; left: auto; right: -20px; width: 56px; } }
+@media (min-width: 641px) and (max-width: 960px) { .bd-moon { left: auto; right: 4%; } }
+
+/* ---------- Panels: stitches, a corner cobweb, torn card edges, off-kilter labels ---------- */
+.panel::after { content: ''; position: absolute; inset: 5px; border: 1px dashed rgba(185, 163, 232, 0.16); border-radius: calc(var(--r-lg) - 4px); pointer-events: none; }
+.panel::before { content: ''; position: absolute; top: 0; right: 0; width: 64px; height: 64px; pointer-events: none; opacity: 0.55; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M64 0L0 10M64 0L14 40M64 0L36 64M64 0L60 64M46 3Q48 12 54 16Q60 19 63 18M28 6Q32 24 42 32Q54 40 63 38M12 8Q18 36 34 50Q50 60 63 58' fill='none' stroke='%23dcd8ec' stroke-opacity='0.35' stroke-width='0.8'/%3E%3C/svg%3E") no-repeat top right / 100% 100%; }
+.app.horror-0 .panel::before { display: none; }
+.panel-body .stat-card { -webkit-mask: linear-gradient(#000 0 0) top / 100% calc(100% - 5px) no-repeat, conic-gradient(from -45deg at 50% 100%, #0000, #000 1deg 89deg, #0000 90deg) bottom / 10px 5px repeat-x; mask: linear-gradient(#000 0 0) top / 100% calc(100% - 5px) no-repeat, conic-gradient(from -45deg at 50% 100%, #0000, #000 1deg 89deg, #0000 90deg) bottom / 10px 5px repeat-x; padding-bottom: calc(var(--sp-3) + 5px); }
+.sgroup { outline: 1px dashed rgba(185, 163, 232, 0.14); outline-offset: -6px; }
+.sgroup.danger-zone { outline-color: rgba(226, 57, 79, 0.3); }
+.vital:nth-child(odd) .vital-k { display: inline-block; transform: rotate(-1.5deg); }
+.vital:nth-child(even) .vital-k { display: inline-block; transform: rotate(1deg); }
+
+/* ---------- Microinteractions: buttons gulp when pressed ---------- */
+@keyframes gulp { 0% { transform: scale(1); } 35% { transform: scale(1.07, 0.88); } 70% { transform: scale(0.97, 1.05); } 100% { transform: scale(1); } }
+.btn:active:not(:disabled), .cbtn:active, .chip:active { animation: gulp 260ms var(--ease-out) 1; }
+@keyframes icon-wobble { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-12deg); } 75% { transform: rotate(10deg); } }
+.cbtn:hover .icon, .btn:hover:not(:disabled) .icon { animation: icon-wobble 420ms ease-in-out 1; }
+
+/* ---------- Gating: static under reduced motion and Calm ---------- */
+.app.reduced .hx, .app.reduced .hx::before, .app.reduced .hx::after, .app.fx-calm .hx, .app.fx-calm .hx::before, .app.fx-calm .hx::after,
+.app.reduced .backdrop *, .app.fx-calm .backdrop *, .app.reduced .console .led, .app.fx-calm .console .led, .app.fx-calm .drips i, .app.fx-calm nav.tabs .tab::after { animation: none !important; }
+.app.reduced .bd-ghost, .app.fx-calm .bd-ghost, .app.reduced .bd-motes, .app.fx-calm .bd-motes, .app.reduced .bd-fall, .app.fx-calm .bd-fall { display: none; }
+.app.reduced .eye-pair, .app.fx-calm .eye-pair { opacity: 0.7; }
+@media (prefers-reduced-motion: reduce) {
+  .hx, .hx::before, .hx::after, .backdrop *, .console .led, nav.tabs .tab, nav.tabs .tab::after { animation: none !important; }
+  .bd-ghost, .bd-motes, .bd-fall { display: none; }
+  .eye-pair { opacity: 0.7; }
+}

@@ -22,6 +22,8 @@ import { EscapeFx } from './EscapeFx';
 import { PossessionLunge } from './PossessionLunge';
 import { Vitals } from './Vitals';
 import { Icon } from './Icons';
+import { Backdrop, BezelDrips, DeviceDeco, LogoDrips, Peeker } from './Haunt';
+import type { HauntPoke } from './Haunt';
 import type { IconName } from './Icons';
 import { claimLunge, lungeLine, lungeMode, lungeReason } from './lunge';
 import { downloadBlob } from './download';
@@ -31,6 +33,7 @@ import type { GameState } from './state';
 import './styles.css';
 import './console.css';
 import './screens.css';
+import './haunt.css';
 
 type View = 'status' | 'interact' | 'inspect' | 'grimoire' | 'ritual' | 'add' | 'ledger' | 'parallel' | 'settings';
 
@@ -43,6 +46,12 @@ const TABS: { id: View; label: string; icon: IconName; tip: string }[] = [
 ];
 
 /** Panel heading per view, used by the "you are here" trail. */
+/** Lines for the decorative backdrop Easter eggs. Flavour only: they never mention or change real numbers. */
+const SCENERY_LINES = {
+  moon: ['Stop poking the moon. It has a lease.', 'The moon saw your receipts too.', 'Shh. The moon is counting your subscriptions.', 'You woke the moon. It wants a refund.'],
+  cabinet: ['INSERT DEBT TO CONTINUE. Kidding. Mostly.', 'That cabinet ate my last coin in 1994.', 'HIGH SCORE: whoever spent the least. Not you.', 'Player 2 has been waiting since the last payday.'],
+};
+
 const VIEW_TITLE: Record<View, string> = { status: 'Status', interact: 'Interact', inspect: 'Inspect', grimoire: 'Grimoire', ritual: 'Ritual', add: 'Add expense', ledger: 'Ledger', parallel: 'Parallel Universe', settings: 'Settings' };
 
 /** Each personality speaks in its own bubble style and label. */
@@ -124,6 +133,17 @@ export function App({ store: injected }: { store?: DataStore }) {
     if (chattyTimer.current) clearTimeout(chattyTimer.current);
     chattyTimer.current = setTimeout(() => setChatty(false), Math.min(2600, 500 + text.length * 22));
   }, []);
+
+  /** Easter egg: poking the moon or the DEBT-MAN cabinet in the backdrop. A squeak and a line, nothing else changes. */
+  const pokes2 = useRef(0);
+  const pokeScenery = useCallback(
+    (what: HauntPoke) => {
+      const i = pokes2.current++;
+      playSfx(what === 'moon' ? 'creak' : 'blip');
+      say(what === 'moon' ? SCENERY_LINES.moon[i % SCENERY_LINES.moon.length] : SCENERY_LINES.cabinet[i % SCENERY_LINES.cabinet.length]);
+    },
+    [say],
+  );
 
   /** Short celebration on the device for artifacts, badges and good evolutions. Presentational only. */
   const party = useCallback(() => {
@@ -588,10 +608,14 @@ export function App({ store: injected }: { store?: DataStore }) {
   const personalityName = PERSONALITIES[pet.personality]?.name ?? pet.personality;
 
   return (
-    <Shell game={game} reduced={reduced}>
+    <Shell game={game} reduced={reduced} onPoke={pokeScenery}>
       <header className="topbar">
         <div className="title">
-          <h1 className="logo">DEBT GOBLIN</h1>
+          <h1 className="logo">
+            DEBT GOB<span className="flick hx">L</span>IN
+            <LogoDrips />
+          </h1>
+          <Peeker className="peek-logo" />
           <p className="tagline">Your spending habits have come back to haunt you.</p>
         </div>
         <nav className="tabs" aria-label="Sections">
@@ -647,6 +671,7 @@ export function App({ store: injected }: { store?: DataStore }) {
           <div className="aura" aria-hidden />
           {possessed && <EscapeFx vessel={game.vessel} reduced={reduced} />}
           <div className={`console ${possessed ? 'broken' : ''} ${shaking ? 'shake' : ''} ${celebrate ? 'celebrate' : ''}`}>
+            <DeviceDeco />
             <div className="console-top">
               <span className="brand">GOBLINTCHI</span>
               <span className="persona" title={`Personality: ${personalityName}. Change it in Settings, Creature.`}>
@@ -655,6 +680,7 @@ export function App({ store: injected }: { store?: DataStore }) {
               <span className="led" aria-hidden />
             </div>
             <div className="bezel">
+              <BezelDrips />
               <div ref={screenRef} className={`screen ${lunge ? 'lunging' : ''}`}>
                 <PetCanvas
                   stage={pet.stage}
@@ -740,6 +766,7 @@ export function App({ store: injected }: { store?: DataStore }) {
           </div>
         </div>
         <section ref={panelRef} className="panel" aria-label="Details">
+          <Peeker className="peek-panel" />
           <div className="panel-head">
             <p className="trail">
               <span className="trail-root">Console</span>
@@ -852,12 +879,13 @@ function addDiaryState(s: GameState, text: string): GameState {
   return { ...s, grimoire: addDiary(s.grimoire, todayIso(Date.now()), text) };
 }
 
-function Shell({ game, reduced, children }: { game: GameState; reduced: boolean; children: React.ReactNode }) {
+function Shell({ game, reduced, onPoke, children }: { game: GameState; reduced: boolean; onPoke?: (what: HauntPoke) => void; children: React.ReactNode }) {
   const dark = Math.min(0.6, game.pet.corruption / 150);
   const st = game.settings;
   const cls = ['app', `stage-${game.pet.stage}`, `horror-${st.horror}`, reduced ? 'reduced' : '', st.effects === 'calm' ? 'fx-calm' : '', st.largeText ? 'text-large' : ''].filter(Boolean).join(' ');
   return (
     <div className={cls} style={{ ['--dark' as string]: dark }}>
+      <Backdrop stage={game.pet.stage} horror={st.horror} still={reduced || st.effects === 'calm'} onPoke={onPoke} />
       {children}
     </div>
   );
