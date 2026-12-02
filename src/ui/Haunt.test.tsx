@@ -5,31 +5,39 @@ import { Backdrop, eyeCount } from './Haunt';
 
 describe('haunted backdrop', () => {
   afterEach(cleanup);
-  it('has no watching eyes at horror 0 and more eyes as the stage corrupts', () => {
+  it('has no watching eyes at horror 0, and at most three pairs as the stage corrupts', () => {
     expect(eyeCount('possession', 0)).toBe(0);
     expect(eyeCount('ghost', 2)).toBe(1);
-    expect(eyeCount('glitching', 2)).toBe(2);
-    expect(eyeCount('mutated', 2)).toBe(4);
-    expect(eyeCount('possession', 2)).toBe(6);
-    expect(eyeCount('possession', 1)).toBe(2);
-    expect(eyeCount('possession', 3)).toBe(7);
+    expect(eyeCount('glitching', 2)).toBe(1);
+    expect(eyeCount('mutated', 2)).toBe(2);
+    expect(eyeCount('possession', 2)).toBe(3);
+    expect(eyeCount('possession', 1)).toBe(1);
+    expect(eyeCount('possession', 3)).toBe(3);
   });
 
-  it('horror 0 keeps only the calm scenery: no eyes, cobwebs, falling debris, ghost or cracks', () => {
+  it('is one composed scene: window, moon, light pool, shelves, lamp and counter', () => {
+    const { container } = render(<Backdrop stage="ghost" horror={2} still={false} />);
+    for (const sel of ['.bd-window .bd-glass', '.bd-frame', '.bd-moon', '.bd-pool', '.bd-shelf.left', '.bd-shelf.right', '.bd-lamp', '.bd-counter', '.bd-fog']) expect(container.querySelector(sel), sel).not.toBeNull();
+    // The old scattered clutter is gone.
+    expect(container.querySelector('.bd-garland, .bd-motes, .bd-fall, .bd-web, .bd-spider, .eye-pair')).toBeNull();
+  });
+
+  it('horror 0 stays calm: no eyes, turning toy, window ghost, cracks or moon face', () => {
     const { container } = render(<Backdrop stage="possession" horror={0} still={false} />);
     const bd = container.querySelector('.backdrop')!;
     expect(bd.getAttribute('aria-hidden')).toBe('true');
     expect(bd.querySelector('.bd-moon')).not.toBeNull();
-    expect(bd.querySelectorAll('.eye-pair')).toHaveLength(0);
-    expect(bd.querySelector('.bd-web, .bd-fall, .bd-ghost, .bd-cracks, .moon-face')).toBeNull();
+    expect(bd.querySelectorAll('.shelf-eyes')).toHaveLength(0);
+    expect(bd.querySelector('.toy-head.turns, .bd-ghost, .bd-cracks, .moon-face')).toBeNull();
   });
 
-  it('is static when still (reduced motion or Calm): no rising motes, falling debris or crossing ghost', () => {
+  it('is the same scene when still (reduced motion or Calm), without the moving ghost or moth', () => {
     const { container } = render(<Backdrop stage="possession" horror={3} still />);
     expect(container.querySelector('.backdrop.still')).not.toBeNull();
-    expect(container.querySelector('.bd-motes, .bd-fall, .bd-ghost')).toBeNull();
-    expect(container.querySelectorAll('.eye-pair')).toHaveLength(7);
+    expect(container.querySelector('.bd-ghost, .moth')).toBeNull();
+    expect(container.querySelectorAll('.shelf-eyes')).toHaveLength(3);
     expect(container.querySelector('.bd-cracks')).not.toBeNull();
+    expect(container.querySelector('.bd-window .bd-glass')).not.toBeNull();
   });
 
   it('takes no focus and the moon and cabinet Easter eggs only call back when wired', () => {

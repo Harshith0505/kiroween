@@ -18,14 +18,6 @@ const SPRITES = {
     rows: ['g..........g', 'gg..gggg..gg', '.gggggggggg.', '.ggeeggeegg.', '.ggepggpegg.', '.gggggggggg.', '.ggdtddtdgg.', '..gggggggg..', '...gggggg...'],
     pal: { g: '#7bc043', d: '#2d4a12', e: '#ecd95c', p: '#120a0a', t: '#f4efe0' },
   },
-  coin: {
-    rows: ['..yyyy..', '.yoooyy.', 'yyoyyyyy', 'yyoyyyyy', 'yyoyyyyy', 'yyoyyyyy', '.yoooyy.', '..yyyy..'],
-    pal: { y: '#ecd95c', o: '#9a7a1c' },
-  },
-  receipt: {
-    rows: ['pppppppp', 'pllpllpp', 'pppppppp', 'pllllppp', 'pppppppp', 'pllplllp', 'pppppppp', 'ppllllpp', 'pppppppp', 'p.pp.pp.', '.p..p..p'],
-    pal: { p: '#e8e2d0', l: '#8a8270' },
-  },
   skull: {
     rows: ['.ssss.', 'ssssss', 's.ss.s', 'ssssss', '.s.s.s', '.ssss.'],
     pal: { s: '#e8e2d0' },
@@ -88,23 +80,6 @@ const SKYLINE = (() => {
   return shapes;
 })();
 
-/** A dead garland of marquee bulbs sagging across the top of the room. */
-const BULBS = (() => {
-  const out: { x: number; y: number; kind: 'lit' | 'dead' | 'flicker' }[] = [];
-  const seg = (p0: number[], p1: number[], p2: number[], n: number) => {
-    for (let i = 1; i < n; i++) {
-      const t = i / n;
-      const x = (1 - t) * (1 - t) * p0[0] + 2 * (1 - t) * t * p1[0] + t * t * p2[0];
-      const y = (1 - t) * (1 - t) * p0[1] + 2 * (1 - t) * t * p1[1] + t * t * p2[1];
-      out.push({ x, y, kind: 'lit' });
-    }
-  };
-  seg([0, 6], [400, 70], [800, 14], 11);
-  seg([800, 14], [1200, 70], [1600, 6], 11);
-  out.forEach((b, i) => (b.kind = i % 7 === 3 ? 'flicker' : i % 5 === 1 ? 'dead' : 'lit'));
-  return out;
-})();
-
 function Cabinet({ title, screen, className, broken, onClick }: { title: string; screen: string; className: string; broken?: boolean; onClick?: () => void }) {
   return (
     <svg className={`cab ${className} ${onClick ? 'pokeable' : ''}`} viewBox="0 0 120 300" preserveAspectRatio="xMidYMax meet" onClick={onClick} aria-hidden="true" focusable="false">
@@ -137,58 +112,74 @@ function Cabinet({ title, screen, className, broken, onClick }: { title: string;
 
 export type HauntPoke = 'moon' | 'cabinet';
 
+/** Hiding places for eyes in the dark cubbies of the toy shelves (in the right-hand shelf's 420x1000 drawing). */
 const EYE_SPOTS = [
-  { x: 3, y: 14 },
-  { x: 95.5, y: 34 },
-  { x: 2.5, y: 58 },
-  { x: 96, y: 72 },
-  { x: 52, y: 95 },
-  { x: 18, y: 90 },
-  { x: 82, y: 92 },
+  { x: 352, y: 622 },
+  { x: 96, y: 446 },
+  { x: 250, y: 806 },
 ];
 
-/** How many pairs of eyes watch from the dark: none at horror 0, more as the creature corrupts. */
+/** How many pairs of eyes watch from the shelves: none at horror 0, at most three, more as the creature corrupts. */
 export function eyeCount(stage: Stage, horror: number): number {
   if (horror <= 0) return 0;
-  const base = { ghost: 1, glitching: 2, mutated: 4, possession: 6 }[stage] ?? 1;
-  const n = horror === 1 ? Math.min(base, 2) : horror >= 3 ? base + 1 : base;
-  return Math.min(n, EYE_SPOTS.length);
+  const base = { ghost: 1, glitching: 1, mutated: 2, possession: 3 }[stage] ?? 1;
+  return Math.min(horror === 1 ? 1 : base, EYE_SPOTS.length);
+}
+
+/** A shelf of cursed toys, drawn as silhouettes with a rim of light from the window side. */
+function ToyShelf({ side, creepy, eyes }: { side: 'left' | 'right'; creepy: boolean; eyes: number }) {
+  const boards = [190, 380, 570, 760];
+  return (
+    <svg className={`bd-shelf ${side}`} viewBox="0 0 420 1000" preserveAspectRatio="xMaxYMax meet" focusable="false">
+      <rect className="case" x="0" y="40" width="420" height="960" />
+      <rect className="case-edge" x="0" y="40" width="14" height="960" />
+      {boards.map((y) => (
+        <g key={y}>
+          <rect className="cubby" x="14" y={y - 170} width="406" height="170" />
+          <rect className="board" x="0" y={y} width="420" height="14" />
+          <rect className="board-lit" x="0" y={y} width="420" height="2" />
+        </g>
+      ))}
+      <g className="toys">
+        {/* Top shelf: jars and a jack-in-the-box. */}
+        <path d="M40 190v-62h8v-8h28v8h8v62z M110 190v-44h6v-6h22v6h6v44z" />
+        <path d="M300 190v-60h70v60z M318 130v-26h4v-6h-6v-6h6v-6h-6v-6h6v-6h22v6h-6v6h6v6h-6v6h6v6h-4v26z M326 66a12 12 0 1 1 0.1 0z" />
+        {/* Second shelf: a robot, a spinning top and the plush that turns its head. */}
+        <path d="M60 380v-40h-8v-30h8v-10h36v10h8v30h-8v40h-8v-26h-20v26z M66 300v-18h24v18z M76 282v-12h4v12z" />
+        <path d="M180 380l-24-30 24-30 24 30z M178 320v-14h4v14z" />
+        <path d="M320 380c-24 0-34-14-34-34 0-16 12-26 34-26s34 10 34 26c0 20-10 34-34 34z" />
+        <g className={`toy-head ${creepy && side === 'right' ? 'hx turns' : ''}`}>
+          <path d="M296 322c0-20 10-32 24-32s24 12 24 32z M300 296l-6-38 12 30z M340 296l6-38-12 30z" />
+          <path className="toy-eyes" d="M308 306h5v5h-5z M327 306h5v5h-5z" />
+        </g>
+        {/* Third shelf: a stack of cartridges and a music box. */}
+        <path d="M40 570v-20h70v20z M46 550v-18h58v18z M52 532v-16h46v16z M170 570v-50h60v50z M196 520v-24h8v24z" />
+        {/* Bottom shelf: a porcelain doll and boxes. */}
+        <path d="M60 760v-36l12-40h20l12 40v36z M70 684a12 12 0 1 1 24 0 12 12 0 1 1 -24 0z M300 760v-70h90v70z M310 690v-30h60v30z" />
+      </g>
+      {EYE_SPOTS.slice(0, side === 'right' ? eyes : 0).map((p, i) => (
+        <g key={i} className="shelf-eyes hx" style={{ animationDelay: `${-i * 5}s`, animationDuration: `${17 + i * 6}s` }}>
+          <ellipse cx={p.x - 9} cy={p.y} rx="6" ry="3.5" />
+          <ellipse cx={p.x + 9} cy={p.y} rx="6" ry="3.5" />
+        </g>
+      ))}
+    </svg>
+  );
 }
 
 /**
- * The haunted arcade behind every screen. Fixed, pointer-events none (except the moon and one cabinet, which squeak
- * when clicked if onPoke is given), aria-hidden and below all content. Static when `still` (reduced motion or Calm).
+ * The scene behind every screen: a cursed toy shop at night. One arched shop window frames the device with
+ * moonlight and a distant dead-carnival skyline; shelves of toy silhouettes stand in the dark at the sides,
+ * a lamp hangs on the right, the device stands on the counter in a pool of light. Stage changes the light,
+ * not the amount of stuff: cool moonlight, sickly green, amber, crimson.
+ * Fixed, aria-hidden, pointer-events none (except the moon and the DEBT-MAN cabinet, which squeak when clicked
+ * if onPoke is given), below all content. Static when `still` (reduced motion or Calm). Horror 0 has no eyes,
+ * no turning toy, no ghost in the window and no cracks.
  */
 export function Backdrop({ stage, horror, still, onPoke }: { stage: Stage; horror: number; still: boolean; onPoke?: (what: HauntPoke) => void }) {
   const ref = useRef<HTMLDivElement>(null);
   const creepy = horror > 0;
   const eyes = eyeCount(stage, horror);
-
-  // Eyes follow the pointer. One passive listener, one rAF per frame at most, writes two CSS variables. Off when still.
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || still || !creepy) return;
-    const mq = typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
-    if (mq?.matches) return;
-    let raf = 0;
-    let mx = 0;
-    let my = 0;
-    const move = (e: PointerEvent) => {
-      mx = (e.clientX / Math.max(1, window.innerWidth)) * 2 - 1;
-      my = (e.clientY / Math.max(1, window.innerHeight)) * 2 - 1;
-      if (!raf)
-        raf = requestAnimationFrame(() => {
-          raf = 0;
-          el.style.setProperty('--mx', mx.toFixed(3));
-          el.style.setProperty('--my', my.toFixed(3));
-        });
-    };
-    window.addEventListener('pointermove', move, { passive: true });
-    return () => {
-      window.removeEventListener('pointermove', move);
-      if (raf) cancelAnimationFrame(raf);
-    };
-  }, [still, creepy]);
 
   // Pause every backdrop animation while the tab is hidden.
   useEffect(() => {
@@ -201,116 +192,80 @@ export function Backdrop({ stage, horror, still, onPoke }: { stage: Stage; horro
 
   return (
     <div ref={ref} className={`backdrop ${still ? 'still' : ''} ${creepy ? 'creepy' : 'calm-only'}`} aria-hidden="true">
-      <div className="bd-sky" />
-      <div className={`bd-moon hx ${onPoke ? 'pokeable' : ''}`} onClick={onPoke ? () => onPoke('moon') : undefined}>
-        <svg viewBox="0 0 16 16" shapeRendering="crispEdges" focusable="false">
-          <path className="moon-disc" d="M5 0h6v1h2v1h1v2h1v2h1v4h-1v2h-1v2h-1v1h-2v1H5v-1H3v-1H2v-2H1v-2H0V6h1V4h1V2h1V1h2z" />
-          <path className="moon-crater" d="M4 4h2v2H4zM10 3h1v1h-1zM9 9h3v2H9zM3 10h1v1H3zM12 6h1v1h-1z" />
-          {creepy && <path className="moon-face" d="M5 6h2v2H5zM10 6h2v2h-2zM5 11h1v1h1v-1h1v1h1v-1h1v1h1v-1h1v1h-1v1H6v-1H5z" />}
-        </svg>
-      </div>
-      <svg className="bd-far" viewBox="0 0 1600 300" preserveAspectRatio="xMidYMax slice" focusable="false">
-        <g className="wheel">
-          <circle cx="1210" cy="150" r="92" />
-          <circle cx="1210" cy="150" r="70" />
-          {Array.from({ length: 10 }, (_, i) => {
-            const a = (i / 10) * Math.PI * 2;
-            return <line key={i} x1="1210" y1="150" x2={1210 + Math.cos(a) * 92} y2={150 + Math.sin(a) * 92} />;
-          })}
-          <path d="M1210 150 L1160 300 M1210 150 L1260 300" />
-        </g>
-        <path className="tent" d="M260 300 L330 196 L400 300 Z M330 196 L330 180" />
-        {SKYLINE.map((s, i) => (
-          <g key={i}>
-            <path className="bld" d={s.d} />
-            {s.windows.map((w, j) => (
-              <rect key={j} className={`win ${w.lit === 2 ? 'win-hot' : ''} ${j % 4 === 0 ? 'win-flicker' : ''}`} x={w.x} y={w.y} width="7" height="9" />
+      <div className="bd-wall" />
+      <ToyShelf side="left" creepy={creepy} eyes={0} />
+      <ToyShelf side="right" creepy={creepy} eyes={eyes} />
+      <div className="bd-window">
+        <div className="bd-glass">
+          <div className="bd-moonglow hx" />
+          <svg className="bd-far" viewBox="0 0 1600 300" preserveAspectRatio="xMidYMax slice" focusable="false">
+            <g className="wheel">
+              <circle cx="1010" cy="150" r="92" />
+              <circle cx="1010" cy="150" r="70" />
+              {Array.from({ length: 10 }, (_, i) => {
+                const a = (i / 10) * Math.PI * 2;
+                return <line key={i} x1="1010" y1="150" x2={1010 + Math.cos(a) * 92} y2={150 + Math.sin(a) * 92} />;
+              })}
+              <path d="M1010 150 L960 300 M1010 150 L1060 300" />
+            </g>
+            <path className="tent" d="M460 300 L530 196 L600 300 Z M530 196 L530 180" />
+            {SKYLINE.map((s, i) => (
+              <g key={i}>
+                <path className="bld" d={s.d} />
+                {s.windows
+                  .filter((_, j) => j % 3 === 0)
+                  .map((w, j) => (
+                    <rect key={j} className={`win ${w.lit === 2 ? 'win-hot' : ''}`} x={w.x} y={w.y} width="7" height="9" />
+                  ))}
+              </g>
             ))}
-          </g>
-        ))}
-      </svg>
-      <div className="bd-fog back hx" />
-      <div className="bd-floor" />
-      <div className="bd-cabs left">
-        <Cabinet className="c2" title="GHOUL PONG" screen="1UP" broken />
-        <Cabinet className="c1" title="DEBT-MAN" screen="INSERT DEBT" onClick={onPoke ? () => onPoke('cabinet') : undefined} />
-      </div>
-      <div className="bd-cabs right">
-        <Cabinet className="c2" title="FRIGHT FIGHTER" screen="K.O." />
-        <Cabinet className="c1" title="SPACE INVOICES" screen="GAME OVER" />
-      </div>
-      <svg className="bd-garland" viewBox="0 0 1600 80" preserveAspectRatio="xMidYMin slice" focusable="false">
-        <path className="wire" d="M0 6 Q400 70 800 14 Q1200 70 1600 6" />
-        {BULBS.map((b, i) => (
-          <rect key={i} className={`bulb ${b.kind} hx`} x={b.x - 4} y={b.y + 2} width="8" height="10" rx="2" style={{ animationDelay: `${-(i * 1.7) % 11}s` }} />
-        ))}
-      </svg>
-      <div className="bd-fog front hx" />
-      {!still && (
-        <div className="bd-motes">
-          {Array.from({ length: 16 }, (_, i) => (
-            <i key={i} className="hx" style={{ left: `${(i * 37 + 11) % 100}%`, animationDuration: `${14 + ((i * 7) % 12)}s`, animationDelay: `${-((i * 3.3) % 20)}s` }} />
-          ))}
-        </div>
-      )}
-      {creepy && !still && (
-        <div className="bd-fall">
-          {Array.from({ length: 7 }, (_, i) => (
-            <span key={i} className="hx" style={{ left: `${(i * 29 + 6) % 96}%`, animationDuration: `${22 + ((i * 5) % 14)}s`, animationDelay: `${-((i * 6.1) % 30)}s`, ['--sway' as string]: `${i % 2 ? 40 : -50}px`, ['--rot' as string]: `${i % 2 ? 300 : -220}deg` }}>
-              <Sprite name={i % 3 === 1 ? 'receipt' : 'coin'} px={i % 3 === 1 ? 3 : 2} />
-            </span>
-          ))}
-        </div>
-      )}
-      {creepy && (
-        <>
-          <svg className="bd-web tl" viewBox="0 0 160 160" focusable="false">
-            <path d="M0 0 L160 30 M0 0 L120 90 M0 0 L70 140 M0 0 L20 160 M40 8 Q36 26 26 36 Q14 44 6 40 M80 15 Q72 50 52 72 Q30 88 12 80 M120 22 Q104 70 78 104 Q46 124 16 120" />
           </svg>
-          <svg className="bd-web tr" viewBox="0 0 160 160" focusable="false">
-            <path d="M0 0 L160 30 M0 0 L120 90 M0 0 L70 140 M0 0 L20 160 M40 8 Q36 26 26 36 Q14 44 6 40 M80 15 Q72 50 52 72 Q30 88 12 80 M120 22 Q104 70 78 104 Q46 124 16 120" />
-          </svg>
-          {horror >= 2 && (
-            <div className="bd-spider hx">
-              <i className="thread" />
-              <i className="body" />
-            </div>
-          )}
-          <div className="bd-eyes">
-            {EYE_SPOTS.slice(0, eyes).map((p, i) => (
-              <span key={i} className="eye-pair hx" style={{ left: `${p.x}%`, top: `${p.y}%`, animationDuration: `${18 + i * 5}s`, animationDelay: `${-i * 4}s` }}>
-                <span className="eye-lids hx" style={{ animationDuration: `${6 + ((i * 3) % 7)}s`, animationDelay: `${-i * 1.3}s` }}>
-                  <i>
-                    <b />
-                  </i>
-                  <i>
-                    <b />
-                  </i>
-                </span>
-              </span>
-            ))}
-          </div>
-          {!still && (
+          <div className="bd-mist hx" />
+          {creepy && !still && (
             <div className="bd-ghost hx">
               <span className="hx">
                 <Sprite name="ghost" px={3} />
               </span>
             </div>
           )}
-          {stage === 'possession' && (
-            <svg className="bd-cracks hx" viewBox="0 0 100 100" preserveAspectRatio="none" focusable="false">
-              <path d="M0 18 L6 22 L9 30 L15 33 M6 22 L4 34 M100 8 L93 14 L94 24 L88 30 M93 14 L86 12 M100 82 L92 78 L88 86 L80 88 M0 90 L8 86 L12 92" />
+          {creepy && stage === 'possession' && (
+            <svg className="bd-cracks" viewBox="0 0 100 100" preserveAspectRatio="none" focusable="false">
+              <path d="M18 0 L22 9 L19 17 L26 24 M22 9 L31 12 M100 30 L91 34 L88 44 L80 47 M91 34 L94 46" />
             </svg>
           )}
-        </>
-      )}
-      <div className="bd-tint hx" />
+        </div>
+        <div className="bd-frame" />
+      </div>
+      <div className={`bd-moon ${onPoke ? 'pokeable' : ''}`} onClick={onPoke ? () => onPoke('moon') : undefined}>
+        <svg viewBox="0 0 16 16" shapeRendering="crispEdges" focusable="false">
+          <path className="moon-disc" d="M5 0h6v1h2v1h1v2h1v2h1v4h-1v2h-1v2h-1v1h-2v1H5v-1H3v-1H2v-2H1v-2H0V6h1V4h1V2h1V1h2z" />
+          <path className="moon-crater" d="M4 4h2v2H4zM10 3h1v1h-1zM9 9h3v2H9zM3 10h1v1H3zM12 6h1v1h-1z" />
+          {creepy && <path className="moon-face" d="M5 6h2v2H5zM10 6h2v2h-2zM5 11h1v1h1v-1h1v1h1v-1h1v1h1v-1h1v1h-1v1H6v-1H5z" />}
+        </svg>
+      </div>
+      <div className="bd-pool hx" />
+      <div className="bd-lamp hx">
+        <i className="cord" />
+        <svg className="shade" viewBox="0 0 40 26" shapeRendering="crispEdges" focusable="false">
+          <path d="M14 0h12v4h6l8 16H0l8-16h6z" />
+          <rect className="bulb" x="15" y="20" width="10" height="6" />
+        </svg>
+        <i className="cone hx" />
+        {!still && <i className="moth hx" />}
+      </div>
+      <div className="bd-cabs">
+        <Cabinet className="c1" title="DEBT-MAN" screen="INSERT DEBT" onClick={onPoke ? () => onPoke('cabinet') : undefined} />
+      </div>
+      <div className="bd-counter">
+        <i className="reflect hx" />
+      </div>
+      <div className="bd-fog hx" />
       <div className="bd-vignette" />
     </div>
   );
 }
 
-/** Stickers, scratches, a bite and a dangling charm on the device shell. Purely decorative. */
+/** One sticker, faint scratches and a dangling charm on the device shell. Purely decorative. */
 export function DeviceDeco() {
   return (
     <div className="dev-deco" aria-hidden="true">
@@ -319,8 +274,6 @@ export function DeviceDeco() {
         <Sprite name="skull" px={3} />
       </span>
       <span className="sticker s-property">PROPERTY OF ???</span>
-      <span className="sticker s-midnight">DO NOT FEED AFTER MIDNIGHT</span>
-      <span className="bite" />
       <span className="scratches" />
     </div>
   );
