@@ -32,27 +32,40 @@ export class ErrorBoundary extends Component<Props, { error: Error | null }> {
   render() {
     if (!this.state.error) return this.props.children;
     return (
-      <div className="app" role="alert" style={{ padding: 24 }}>
-        <h1 className="logo">DEBT GOBLIN</h1>
-        <p>Something went wrong while opening your saved data. Nothing was deleted.</p>
-        <p className="small">{this.state.error.message}</p>
-        <button type="button" className="btn" onClick={() => downloadBackups(this.props.store, this.currentRaw())}>
-          Download saved data
-        </button>
-        <button type="button" className="btn alt" onClick={() => location.reload()}>
-          Try again
-        </button>
-        <button
-          type="button"
-          className="btn alt"
-          onClick={() => {
-            downloadBackups(this.props.store, this.currentRaw());
-            this.props.store.startFresh();
-            location.reload();
-          }}
-        >
-          Start fresh (a copy is downloaded and backups are kept)
-        </button>
+      <div className="app fatal-app" role="alert">
+        <div className="fatal">
+          <h1 className="logo">DEBT GOBLIN</h1>
+          <p className="fatal-k">The console flickered and went dark.</p>
+          <p>Something went wrong while opening your saved data. Nothing was deleted.</p>
+          <p className="small fatal-msg">
+            <span className="sr-only">Error: </span>
+            {this.state.error.message}
+          </p>
+          <ol className="fatal-steps small">
+            <li>Download saved data first, so you hold a copy whatever happens.</li>
+            <li>Try again reloads the page with your data untouched.</li>
+            <li>Start fresh keeps every backup in this browser and downloads a copy too.</li>
+          </ol>
+          <div className="row">
+            <button type="button" className="btn" onClick={() => downloadBackups(this.props.store, this.currentRaw())}>
+              Download saved data
+            </button>
+            <button type="button" className="btn alt" onClick={() => location.reload()}>
+              Try again
+            </button>
+            <button
+              type="button"
+              className="btn alt"
+              onClick={() => {
+                downloadBackups(this.props.store, this.currentRaw());
+                this.props.store.startFresh();
+                location.reload();
+              }}
+            >
+              Start fresh (a copy is downloaded and backups are kept)
+            </button>
+          </div>
+        </div>
       </div>
     );
   }
