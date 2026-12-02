@@ -77,6 +77,11 @@ Tick items as they are completed.
 - [ ] Physical camera, microphone and audible playback checks (never run, all simulated)
 - [ ] Post-publication logged-out smoke test of the public production revision (pending the owner publishing)
 
+## haunted-tamagotchi-ui
+- [x] Phase 1: design system, console, navigation, Possession Lunge, Goblin Voice 2.0, Settings (see .kiro/specs/haunted-tamagotchi-ui/tasks.md)
+- [ ] Phase 2: onboarding, dashboard, add expense, ledger and import, parallel, grimoire, inspect, interact, ritual, share card, error states, screenshots
+- [ ] Audible check of voice selection and sound effects on real speakers (never run, the sandbox has no audio output)
+
 ## Known gaps (documented, not implemented)
 - No general period picker. Analysis uses the calendar month of the newest transaction.
 - No full transaction audit-trail interface (see financial-ingestion-audit above).
