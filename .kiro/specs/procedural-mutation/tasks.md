@@ -1,6 +1,6 @@
 # Procedural mutation: tasks
 
-- [ ] Registry and types
-- [ ] Criteria for coffee, delivery, subscriptions, shopping, late night
-- [ ] Evidence builder
-- [ ] Determinism property tests
+- [x] Registry and types
+- [x] Criteria for coffee, delivery, subscriptions, shopping, late night
+- [x] Evidence builder
+- [x] Determinism property tests

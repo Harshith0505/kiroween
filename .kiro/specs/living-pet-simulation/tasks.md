@@ -1,6 +1,6 @@
 # Living pet simulation: tasks
 
-- [ ] State machine
-- [ ] Timestamp catch-up
-- [ ] Care actions
-- [ ] Property test: never dead
+- [x] State machine
+- [x] Timestamp catch-up
+- [x] Care actions
+- [x] Property test: never dead

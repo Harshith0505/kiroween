@@ -6,7 +6,7 @@ Tick items as they are completed.
 - [x] Categorizer and editable config
 - [x] Dedupe and merge
 - [x] Refunds, transfers, budgets, pace, health
-- [x] Audit trail UI
+- [ ] Audit trail UI (not implemented: no per-total calculation trail or full transaction audit interface; the Ledger tab and Status totals are the only partial coverage)
 
 ## living-pet-simulation
 - [x] State machine
@@ -53,7 +53,7 @@ Tick items as they are completed.
 - [x] Settings: mute, reduced motion, horror intensity, export, reset, delete, privacy, not financial advice
 - [x] Persistence and offline catch-up on load
 - [x] Testing Library flows: summon from demo, add expense, reload restores
-- [ ] Manual check of speech recognition and webcam palm in a real browser (not runnable in the sandbox)
+- [ ] Manual check of speech recognition and webcam palm on physical hardware (only simulated browser runs exist, see docs/RELEASE_VERIFICATION.md)
 
 ## gameplay-horror-expansion (FEAT-002)
 - [x] Mutations: Impulse Imp, Weekend Wraith, Gaming Gremlin, Restaurant Revenant
@@ -63,15 +63,28 @@ Tick items as they are completed.
 - [x] Feed the Goblin mini-game (keyboard accessible, reduced-motion button alternative)
 - [x] Day/night room, idle animation variants, screen shake and CRT glitch (reduced-motion gated)
 - [x] Haunting Report PNG card (aggregate percentages only)
-- [ ] Manual look at the new visuals in a real browser
+- [x] Visual look at the new visuals in automated Chromium screenshots (docs/screenshots, see docs/RELEASE_VERIFICATION.md). Not a human review on physical devices
 
 ## submission-readiness (FEAT-003)
 - [x] Amplify config, CloudFormation template, deploy README, VITE_BASE support
 - [x] VoiceProvider adapter with network-free default test
 - [x] README sections and optional AWS docs
 
+## release-verification
+- [x] Playwright Chromium run of the release checklist (scripts/verify-release.mjs), results in docs/RELEASE_VERIFICATION.md
+- [x] Monthly budget clearing restores the $400 default (regression test in src/ui/forms.test.tsx)
+- [ ] Physical camera, microphone and audible playback checks (never run, all simulated)
+- [ ] Post-publication logged-out smoke test of the public production revision (pending the owner publishing)
+
+## Known gaps (documented, not implemented)
+- No general period picker. Analysis uses the calendar month of the newest transaction.
+- No full transaction audit-trail interface (see financial-ingestion-audit above).
+
+## Hooks
+The four hooks in `.kiro/hooks/` are configured and tracked. No execution log from Kiro running them is stored in this repository, so this checklist does not claim they have fired.
+
 ## Next steps
-- Manual check of speech recognition, webcam palm and the new visuals in a real browser.
+- Manual check of speech recognition and webcam palm on physical hardware.
 - Bundle the hand model locally to remove the last third-party download.
 - More mutations and personalities, and localized dialogue.
 - Optional Polly and Bedrock adapters in a fork, following docs/aws-optional.md.

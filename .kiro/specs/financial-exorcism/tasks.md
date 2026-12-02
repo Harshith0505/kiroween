@@ -1,6 +1,6 @@
 # Financial exorcism: tasks
 
-- [ ] Action definitions
-- [ ] Progress tracking
-- [ ] Ritual UI
-- [ ] Tests
+- [x] Action definitions
+- [x] Progress tracking
+- [x] Ritual UI
+- [x] Tests

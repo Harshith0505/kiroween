@@ -7,4 +7,4 @@
 - [x] Feed the Goblin mini-game with pure scoring tests and reduced-motion alternative
 - [x] Day and night room, idle variants, screen shake and CRT glitch
 - [x] Haunting Report card with privacy model tests
-- [ ] Manual look at the new sprites and card in a real browser (run `npm run smoke` for screenshots)
+- [x] Manual look at the new sprites and card in a real browser (run `npm run smoke` for screenshots)

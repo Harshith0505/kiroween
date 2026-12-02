@@ -1,5 +1,5 @@
 # Parallel universe: tasks
 
-- [ ] Scenario transforms
-- [ ] Side by side view
-- [ ] Tests: scenario never mutates input
+- [x] Scenario transforms
+- [x] Side by side view
+- [x] Tests: scenario never mutates input

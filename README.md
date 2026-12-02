@@ -16,6 +16,21 @@ npm run build      # production build into dist/ (VITE_BASE sets the base path)
 
 Requires Node 20 or newer.
 
+## Local-first architecture
+
+- A static Vite + React + TypeScript single page app. There is no backend, account system, database or analytics.
+- State lives in browser `localStorage` (versioned schema, three rotating backups of damaged payloads, a cross-tab generation guard so a deleted ledger is never resurrected by a stale tab).
+- Money is integer cents. Analysis, mutations, the pet simulation, the exorcism ritual and Parallel Universe are pure TypeScript modules under `src/` with colocated tests.
+- The hypothetical Parallel Universe and the exorcism ritual never change real transactions. Parallel savings are net of refunds.
+
+## Privacy boundaries
+
+| Stays on the device | May leave the device (optional, after consent) | Never collected |
+| --- | --- | --- |
+| Transactions, budgets, categories, creature state, CSV files, JSON export, share card image | Browser speech recognition (your browser vendor decides), the MediaPipe hand model download from storage.googleapis.com (no ledger data in the request) | Audio or video recordings, accounts, bank credentials |
+
+The share card contains only the creature name, stage, health, budget percent, rounded category shares and mutation names. It excludes merchants, dollar amounts and dates. The JSON export is your full ledger and is for you, not for sharing.
+
 ## Playing
 
 1. The Summoning Ritual asks for a name and personality, a vessel (egg), your data (CSV, the fictional demo, or manual entries), and budgets.
@@ -37,18 +52,45 @@ Your financial ledger stays in your browser's localStorage and is never sent to 
 
 - **Steering** (`.kiro/steering/`): financial integrity (integer cents, no advice), accessibility and privacy, testing standards, game design and architecture rules shaped every change.
 - **Specs** (`.kiro/specs/`): requirements, design and tasks per area, with `CHECKLIST.md` tracking progress.
-- **Hooks** (`.kiro/hooks/`): ledger-guardian runs finance tests on edits, monster-inspector, secret-exorcist and grimoire-keeper guard other areas.
+- **Hooks** (`.kiro/hooks/`): ledger-guardian, monster-inspector, secret-exorcist and grimoire-keeper are configured to ask the agent to run checks when matching files are edited. They are configured, and this repository holds no execution log showing they have fired.
 - **Property tests** (fast-check): mutation determinism, parallel scenarios never mutate input, the pet is never dead, refund matching is order independent, storage migration keeps data.
+
+## Demo workflow (under three minutes)
+
+1. Open the app and choose **Quick demo** (or step through the Summoning Ritual with "Load demo data"), then hatch the goblin. All data is fictional.
+2. On the console, see the spending-driven mutation on the creature (for example a coffee or subscription mutation).
+3. Press **Inspect** (or click the body part) to open the mutation card and read the specific transactions responsible.
+4. Open **Ritual**, pick the mutation, read the evidence, pledge a recovery action, type an incantation (two words or more), hold or skip the palm gesture, and seal the pact.
+5. Open the Ledger tab. The real transactions are unchanged by the ritual.
+6. Open **Parallel Universe** and drag a slider, for example "Skip the coffee shop". The labeled HYPOTHETICAL savings per week, month and year update, and your real ledger stays as it was.
+
+## Known gaps
+
+- There is **no general period picker**. Analysis always uses the calendar month of the newest transaction.
+- There is **no full transaction audit-trail interface**. The Ledger tab lists rows and the Status view shows totals, netted refunds and excluded transfers, but it does not show a step by step calculation for each total.
+- Camera, microphone and audio playback have never been verified on physical hardware. See [docs/RELEASE_VERIFICATION.md](docs/RELEASE_VERIFICATION.md).
+- Production release is not claimed. The logged-out smoke test of the public production revision is pending the owner publishing.
+
+## Verification
+
+`npm run build`, then `npm run verify:release` runs a Playwright Chromium checklist against `dist/` and writes screenshots. Results, with real versus simulated labels, are in [docs/RELEASE_VERIFICATION.md](docs/RELEASE_VERIFICATION.md).
 
 ## Demo dataset
 
 `src/finance/demoData.ts` builds three months of fictional transactions. All merchants are invented (Cafe Cobweb, Streamly, Greenleaf Grocers and so on). It is deterministic, with no randomness and no clock. A growing coffee habit, subscriptions, late night orders and delivery spending trigger the mutations. Choose "demo" in the Summoning Ritual to use it.
 
-![Ritual](docs/screenshots/ritual.png)
-![Console](docs/screenshots/console.png)
-![Grimoire](docs/screenshots/grimoire.png)
-![Parallel Universe](docs/screenshots/parallel.png)
-![Settings](docs/screenshots/settings.png)
+Screenshots from the automated Chromium run (desktop 1440x900 and 1280x800, mobile 390x844):
+
+![Console, desktop](docs/screenshots/console-1440x900.png)
+![Console, mobile](docs/screenshots/console-390x844.png)
+![Mutation inspection](docs/screenshots/inspect-1280x800.png)
+![Exorcism ritual](docs/screenshots/exorcism-1280x800.png)
+![Grimoire](docs/screenshots/grimoire-1280x800.png)
+![Parallel Universe, desktop](docs/screenshots/parallel-1440x900.png)
+![Parallel Universe, mobile](docs/screenshots/parallel-390x844.png)
+![Share card preview](docs/screenshots/share-card-1280x800.png)
+![Saved data recovery](docs/screenshots/recovery-1280x800.png)
+![Settings](docs/screenshots/settings-1280x800.png)
 
 ## Privacy model
 
@@ -59,11 +101,11 @@ Your financial ledger stays in your browser's localStorage and is never sent to 
 
 ## Deploy
 
-Static site: `npm run build`, then publish `dist/`. Amplify (`amplify.yml`) and an S3 + CloudFront CloudFormation template (`deploy/aws/template.yaml`) are provided. Set `VITE_BASE` for sub-path hosting. Details and the CSP are in [deploy/README.md](deploy/README.md).
+Static site: `npm run build`, then publish `dist/`. Optional AWS hosting configs are provided (the app runs on any static host): Amplify (`amplify.yml`) and an S3 + CloudFront CloudFormation template (`deploy/aws/template.yaml`). Set `VITE_BASE` for sub-path hosting. Details and the CSP are in [deploy/README.md](deploy/README.md).
 
 ## Optional AWS
 
-Amazon Polly voice and Bedrock flavor text are documented in [docs/aws-optional.md](docs/aws-optional.md). They are off by default, need no SDK in this repo, and may only receive generated text or aggregate percentages, never raw financial data.
+Amazon Polly voice and Bedrock flavor text are documented in [docs/aws-optional.md](docs/aws-optional.md). They are optional, off by default, need no SDK in this repo, and may only receive generated text or aggregate percentages, never raw financial data.
 
 ## Frankenstein category mapping
 
@@ -80,7 +122,7 @@ Amazon Polly voice and Bedrock flavor text are documented in [docs/aws-optional.
 Project guidance lives in `.kiro/` and is tracked in git:
 
 - `.kiro/steering/` holds product, architecture, financial integrity, game design, accessibility and testing rules.
-- `.kiro/specs/` holds requirements, design and tasks for seven areas, plus `CHECKLIST.md` (the single canonical checklist).
+- `.kiro/specs/` holds requirements, design and tasks for eight areas (financial-ingestion-audit, living-pet-simulation, procedural-mutation, personality-horror-events, financial-exorcism, parallel-universe, retro-console-renderer, gameplay-horror-expansion), plus `CHECKLIST.md` (the single canonical checklist).
 - `.kiro/hooks/` holds agent hooks: ledger-guardian, monster-inspector, secret-exorcist, grimoire-keeper.
 
 Example prompts:
