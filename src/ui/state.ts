@@ -19,6 +19,31 @@ export interface Settings {
   horror: HorrorIntensity;
   /** Creature speaks aloud with speech synthesis. */
   voice: boolean;
+  /**
+   * Optional preferences added by the haunted console redesign. Missing on older saves, so every reader uses the
+   * documented default. They live in the same generation-scoped saved game, so Delete all removes them too.
+   */
+  /** Browser voiceURI picked in Settings. Missing means the automatic per-personality pick. */
+  voiceURI?: string;
+  /** Sound effects and ambient hum. Missing means on. Mute all still wins. */
+  sfx?: boolean;
+  /** 'calm' hides scanlines, CRT flicker and glitch and makes the lunge a still card. Missing means 'full'. */
+  effects?: 'full' | 'calm';
+  /** Larger body text. Missing means off. */
+  largeText?: boolean;
+  /** Creature talks on its own every so often. Missing means on. */
+  chatter?: boolean;
+}
+
+/** Drop optional settings that are present but malformed. Older saves without them pass through unchanged. */
+export function normalizeSettings(s: Settings): Settings {
+  const out: Settings = { ...s };
+  if (out.voiceURI !== undefined && (typeof out.voiceURI !== 'string' || out.voiceURI.length > 300)) delete out.voiceURI;
+  if (out.sfx !== undefined && typeof out.sfx !== 'boolean') delete out.sfx;
+  if (out.effects !== undefined && out.effects !== 'full' && out.effects !== 'calm') delete out.effects;
+  if (out.largeText !== undefined && typeof out.largeText !== 'boolean') delete out.largeText;
+  if (out.chatter !== undefined && typeof out.chatter !== 'boolean') delete out.chatter;
+  return out;
 }
 
 export interface GameState {
@@ -209,7 +234,7 @@ export function fromAppData(data: AppData, now: number): GameState {
     transactions: data.transactions,
     config: data.categoryConfig ?? base.config,
     budget: data.budget ?? base.budget,
-    settings: { ...base.settings, ...(saved.settings ?? {}) },
+    settings: normalizeSettings({ ...base.settings, ...(saved.settings ?? {}) }),
     grimoire: normalizeGrimoire(saved.grimoire),
     minigame: { ...emptyMiniGame(), ...(saved.minigame ?? {}) },
     pacts: saved.pacts ?? [],
