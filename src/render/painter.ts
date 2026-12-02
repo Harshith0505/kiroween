@@ -26,6 +26,13 @@ export interface SpriteState {
   talking?: boolean;
   /** Presentational: eyes charge up and glow, used by the Possession Lunge. */
   charge?: boolean;
+  /**
+   * Presentational: the caller animates the body itself (src/ui/creatureMotion.ts), so the painter skips its own
+   * breath bob, walk step and idle offsets and draws the creature standing at (ox, oy).
+   */
+  externalMotion?: boolean;
+  /** Presentational: how open the mouth is while talking, 0 to 1. Overrides the 140 ms flap when set. */
+  mouthOpen?: number;
 }
 
 export function defaultSprite(): SpriteState {
@@ -73,6 +80,20 @@ export function idleOffset(ms: number): { dx: number; dy: number } {
 
 type Ctx = CanvasRenderingContext2D;
 
+const NO_OFFSET = { dx: 0, dy: 0 };
+const COLOR_CACHE: Partial<Record<VesselId, Partial<Record<Stage, Record<string, string>>>>> = {};
+
+/** The full colour map for a vessel and stage, built once and reused so drawing a frame does not allocate it. */
+function colorsFor(vessel: VesselId, stage: Stage): Record<string, string> {
+  const byStage = (COLOR_CACHE[vessel] ??= {});
+  let c = byStage[stage];
+  if (!c) {
+    const pal = paletteFor(vessel, stage);
+    c = byStage[stage] = { ...EXTRA_COLORS, o: pal.o, b: pal.b, l: pal.l, d: pal.d };
+  }
+  return c;
+}
+
 function px(ctx: Ctx, color: string, x: number, y: number, s: number, ox: number, oy: number) {
   ctx.fillStyle = color;
   ctx.fillRect(ox + x * s, oy + y * s, s, s);
@@ -92,13 +113,13 @@ function drawRows(ctx: Ctx, rows: string[], colors: Record<string, string>, x0: 
 /** Paint a creature with its top-left at (ox, oy) in canvas pixels. Every pixel is a filled square. */
 export function drawPet(ctx: Ctx, st: SpriteState, s: number, ox: number, oy: number): void {
   const flip = st.facingLeft;
-  const bob = st.reducedMotion || st.sleeping ? 0 : breathOffset(st.ms);
-  const step = st.walking && !st.reducedMotion ? Math.floor(st.ms / 220) % 2 : 0;
-  const idle = st.reducedMotion || st.sleeping || st.walking ? { dx: 0, dy: 0 } : idleOffset(st.ms);
+  const own = !st.externalMotion;
+  const bob = !own || st.reducedMotion || st.sleeping ? 0 : breathOffset(st.ms);
+  const step = own && st.walking && !st.reducedMotion ? Math.floor(st.ms / 220) % 2 : 0;
+  const idle = !own || st.reducedMotion || st.sleeping || st.walking ? NO_OFFSET : idleOffset(st.ms);
   const y0 = oy + (bob + step + idle.dy) * s;
   ox += idle.dx * s;
-  const pal = paletteFor(st.vessel, st.stage);
-  const colors: Record<string, string> = { ...EXTRA_COLORS, o: pal.o, b: pal.b, l: pal.l, d: pal.d };
+  const colors = colorsFor(st.vessel, st.stage);
   const gl = st.reducedMotion ? 0 : st.glitch;
   const body = BODIES[st.stage];
   const w = GRID_W;
@@ -193,10 +214,23 @@ function drawMouth(ctx: Ctx, st: SpriteState, s: number, ox: number, oy: number,
   const p = (x: number, y: number, c: string) => px(ctx, c, flip ? w - 1 - x : x, y, s, ox, oy);
   const c = '#10080c';
   const { x, y } = MOUTH_POS;
-  const flapOpen = st.talking && !st.sleeping && (st.ms === 0 || Math.floor(st.ms / 140) % 2 === 0);
+  const open = st.mouthOpen;
+  const flapOpen = st.talking && !st.sleeping && (open !== undefined ? open >= 0.62 : st.ms === 0 || Math.floor(st.ms / 140) % 2 === 0);
+  const ajar = st.talking && !st.sleeping && open !== undefined && open >= 0.28 && open < 0.62;
   if (st.sleeping) {
     p(x + 1, y, c);
     p(x + 2, y, c);
+  } else if (ajar) {
+    // Half open while talking: a slot, so speech reads as a smooth open and close rather than a blink.
+    p(x + 1, y, c);
+    p(x + 2, y, c);
+    p(x + 1, y + 1, c);
+    p(x + 2, y + 1, c);
+  } else if (flapOpen && open !== undefined) {
+    // Wide open: a broader top with the tongue showing.
+    for (let i = 0; i < 4; i++) p(x + i, y, c);
+    p(x + 1, y + 1, c);
+    p(x + 2, y + 1, '#c8405a');
   } else if (flapOpen) {
     // Open mouth while talking: a dark 2x2 hole with a tongue pixel.
     p(x + 1, y, c);
