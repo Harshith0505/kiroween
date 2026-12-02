@@ -1,7 +1,7 @@
 /* The haunted virtual-pet device, section navigation, speech bubbles, the notice dock and the Possession Lunge. */
 
 /* ---------- Top bar and section navigation ---------- */
-.topbar { position: relative; z-index: var(--z-content); max-width: 1240px; margin: 0 auto var(--sp-4); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-3) var(--sp-5); }
+.topbar { position: relative; z-index: var(--z-content); max-width: 1240px; margin: 0 auto 10px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-3) var(--sp-5); }
 .title { text-align: left; }
 /* Section tabs are tombstones standing on a strip of graveyard ground. The active one rises out of the
  * ground, glows from inside and has a small ghost bobbing on its shoulder. Hover and focus wake two eyes in the arch. */
@@ -59,9 +59,11 @@ nav.tabs .tab:focus-visible { outline: 3px solid var(--c-yellow); outline-offset
 
 /* ---------- Layout ---------- */
 .layout {
-  position: relative; z-index: var(--z-content); display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); grid-template-rows: auto 1fr;
-  grid-template-areas: 'console dock' 'console panel'; gap: var(--sp-3) var(--sp-5); max-width: 1240px; margin: 0 auto; align-items: start;
+  position: relative; z-index: var(--z-content); display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); grid-template-rows: auto auto 1fr;
+  grid-template-areas: 'console dock' 'console plate' 'console panel'; gap: 0 var(--sp-5); max-width: 1240px; margin: 0 auto; align-items: start;
 }
+/* Row gaps come from margins so an absent possession plate leaves no empty gap. */
+.layout > .dock, .layout > .possession { margin-bottom: var(--sp-3); }
 .console-wrap { position: relative; grid-area: console; }
 .panel { grid-area: panel; }
 
@@ -72,23 +74,36 @@ nav.tabs .tab:focus-visible { outline: 3px solid var(--c-yellow); outline-offset
 .stage-possession .aura { background: radial-gradient(closest-side, rgba(226, 57, 79, 0.26), rgba(110, 18, 34, 0.16) 55%, transparent 75%); }
 @keyframes aura { from { opacity: 0.7; transform: scale(0.98); } to { opacity: 1; transform: scale(1.02); } }
 
-/* ---------- The device ---------- */
+/* ---------- The device ----------
+ * A collectible pocket toy: a domed egg-shaped shell in translucent plum plastic with a soft sheen and fine grain,
+ * an inner lip around the face plate, a metal key ring on top, an embossed brand and model mark and domed buttons.
+ * It is a little narrower than its column so the scene behind frames it. On desktop the whole device, screen and
+ * button row included, fits a 1280x800 first viewport. */
 .console {
-  position: relative; padding: var(--sp-5) var(--sp-4) var(--sp-5);
+  position: relative; width: min(100%, 652px); margin-inline: auto; padding: 14px 16px 24px;
   background:
-    radial-gradient(ellipse 70% 40% at 30% 0%, rgba(255, 255, 255, 0.12), transparent 60%),
-    linear-gradient(160deg, #4a2656 0%, var(--c-plum) 45%, #1a0d20 100%);
-  border: 3px solid #0c0610; border-radius: 56px 56px 72px 72px;
-  box-shadow: 0 12px 0 #0d0711, inset 0 2px 0 rgba(255, 255, 255, 0.12), inset 0 -10px 24px rgba(0, 0, 0, 0.45), var(--sh-3);
+    radial-gradient(ellipse 60% 26% at 30% 3%, rgba(255, 255, 255, 0.2), transparent 70%),
+    radial-gradient(ellipse 30% 60% at 4% 50%, rgba(255, 255, 255, 0.07), transparent 70%),
+    radial-gradient(ellipse 80% 40% at 70% 100%, rgba(0, 0, 0, 0.35), transparent 70%),
+    radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.035) 0 0.6px, transparent 1px) 0 0 / 5px 5px,
+    radial-gradient(circle at 70% 60%, rgba(0, 0, 0, 0.08) 0 0.6px, transparent 1px) 0 0 / 7px 7px,
+    linear-gradient(165deg, #5a2e68 0%, #3e1c4a 40%, var(--c-plum) 72%, #1d0e24 100%);
+  border: 2px solid #0c0610; border-radius: 50% 50% 44% 44% / 64px 64px 84px 84px;
+  box-shadow: 0 10px 0 #12081a, 0 12px 0 #07040a, inset 0 2px 0 rgba(255, 255, 255, 0.18), inset 0 0 0 3px rgba(255, 255, 255, 0.03), inset 0 -14px 26px rgba(0, 0, 0, 0.45), inset 10px 0 24px rgba(255, 255, 255, 0.03), var(--sh-3);
 }
-/* Key-ring loop on top of the egg shell. */
-.console::before { content: ''; position: absolute; top: -16px; left: 50%; width: 34px; height: 22px; margin-left: -17px; border: 5px solid #3a2244; border-bottom: 0; border-radius: 18px 18px 0 0; }
-.console.broken { box-shadow: 0 12px 0 #0d0711, inset 0 2px 0 rgba(255, 255, 255, 0.1), var(--sh-3), 0 0 60px rgba(226, 57, 79, 0.35); animation: shake 6s infinite steps(1); }
+/* Inner lip: a moulded ridge that follows the shell, inset from the edge. */
+.console::after { content: ''; position: absolute; inset: 6px; z-index: 0; pointer-events: none; border-radius: inherit; border: 1px solid rgba(0, 0, 0, 0.45); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 1px 0 rgba(255, 255, 255, 0.06); }
+.console > * { position: relative; z-index: 1; }
+.console > .dev-deco { position: absolute; z-index: 3; }
+/* Metal key ring on top of the egg. */
+.console::before { content: ''; position: absolute; top: -18px; left: 50%; width: 30px; height: 24px; margin-left: -15px; border: 4px solid #8d8597; border-bottom: 0; border-radius: 16px 16px 0 0; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 -1px 0 #2a2430, 0 2px 0 #2a2430; }
+.console.broken { box-shadow: 0 10px 0 #12081a, 0 12px 0 #07040a, inset 0 2px 0 rgba(255, 255, 255, 0.14), inset 0 -14px 26px rgba(0, 0, 0, 0.45), var(--sh-3), 0 0 60px rgba(226, 57, 79, 0.35); animation: shake 6s infinite steps(1); }
 @keyframes shake { 0%, 94%, 100% { transform: none; } 95% { transform: translateX(-2px); } 97% { transform: translateX(2px); } }
 .console.shake { animation: screen-shake 0.6s steps(1) 1; }
 @keyframes screen-shake { 0% { transform: translate(0, 0); } 15% { transform: translate(-3px, 1px); } 30% { transform: translate(3px, -1px); } 45% { transform: translate(-2px, 0); } 60% { transform: translate(2px, 1px); } 80% { transform: translate(-1px, 0); } 100% { transform: none; } }
-.console-top { display: flex; align-items: center; gap: var(--sp-3); padding: 0 var(--sp-3) var(--sp-3); color: #c9b4dc; }
-.brand { font-size: 13px; letter-spacing: 0.3em; color: #e2d2ef; text-shadow: 0 1px 0 #000; }
+.console-top { display: flex; align-items: center; gap: var(--sp-3); min-height: 24px; padding: 0 44px 8px 40px; color: #c9b4dc; }
+/* Embossed into the plastic: dark below, a highlight above. */
+.brand { font-size: 12px; letter-spacing: 0.32em; color: #a888bb; text-shadow: 0 -1px 0 rgba(0, 0, 0, 0.6), 0 1px 0 rgba(255, 255, 255, 0.22); }
 .persona { margin-left: auto; font-size: var(--fs-xs); font-weight: 600; color: var(--c-ink-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 55%; }
 .led { width: 10px; height: 10px; flex: none; border-radius: 50%; background: var(--c-lime); box-shadow: 0 0 8px var(--c-lime); animation: led 2.4s ease-in-out infinite; }
 .stage-glitching .led { background: var(--c-teal); box-shadow: 0 0 8px var(--c-teal); }
@@ -96,7 +111,10 @@ nav.tabs .tab:focus-visible { outline: 3px solid var(--c-yellow); outline-offset
 .stage-possession .led { background: var(--c-crimson); box-shadow: 0 0 10px var(--c-crimson); animation-duration: 1.2s; }
 @keyframes led { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
 
-.bezel { position: relative; padding: var(--sp-3); background: linear-gradient(180deg, #120d17, #0a070d); border: 3px solid #050307; border-radius: 18px 18px 34px 18px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05), inset 0 6px 16px rgba(0, 0, 0, 0.7); }
+/* The face plate: glossy dark glass with a printed model mark, sunk into the shell. */
+.bezel { position: relative; padding: 14px 12px 10px; background: radial-gradient(ellipse 70% 30% at 25% 0%, rgba(255, 255, 255, 0.07), transparent 70%), linear-gradient(180deg, #16101c, #0a070d); border: 2px solid #050307; border-radius: 22px 22px 40px 22px; box-shadow: 0 1px 0 rgba(255, 255, 255, 0.12), inset 0 0 0 1px rgba(255, 255, 255, 0.05), inset 0 6px 16px rgba(0, 0, 0, 0.7); }
+.model-mark { position: absolute; top: 2px; right: 22px; font-family: var(--font-pixel); font-size: 8px; line-height: 10px; letter-spacing: 0.18em; color: rgba(185, 163, 232, 0.42); pointer-events: none; white-space: nowrap; }
+.model-mark b { font-weight: 400; color: rgba(236, 217, 92, 0.55); }
 .screen { position: relative; aspect-ratio: 4 / 3; overflow: hidden; border: 3px solid #030504; border-radius: 6px; background: var(--c-lcd); box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.7), 0 0 26px rgba(182, 255, 59, 0.12); transition: box-shadow var(--t-slow); }
 .stage-possession .screen { box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.7), 0 0 30px rgba(226, 57, 79, 0.25); }
 .pet-canvas { width: 100%; height: 100%; display: block; image-rendering: pixelated; image-rendering: crisp-edges; cursor: pointer; filter: saturate(0.95) contrast(1.06); transition: opacity var(--t-slow) var(--ease-out); }
@@ -125,7 +143,7 @@ nav.tabs .tab:focus-visible { outline: 3px solid var(--c-yellow); outline-offset
 @keyframes spark { 0% { opacity: 0; transform: translateY(0) scale(0.6); } 20% { opacity: 1; } 100% { opacity: 0; transform: translateY(-160%) scale(1); } }
 
 /* ---------- Speech bubble, one look per personality ---------- */
-.bubble { position: relative; margin-top: var(--sp-3); padding: var(--sp-2) var(--sp-3) var(--sp-3); min-height: 3.6em; font-size: 15px; line-height: 1.4; color: var(--c-ghost); background: #0d1a13; border: 2px solid var(--c-ghost); border-radius: var(--r-md); box-shadow: var(--glow-ghost); animation: bubble-in var(--t-med) var(--ease-snap) 1; }
+.bubble { position: relative; margin-top: 10px; padding: 6px var(--sp-3) 8px; min-height: 3.1em; font-size: 15px; line-height: 1.4; color: var(--c-ghost); background: #0d1a13; border: 2px solid var(--c-ghost); border-radius: var(--r-md); box-shadow: var(--glow-ghost); animation: bubble-in var(--t-med) var(--ease-snap) 1; }
 .bubble::before { content: ''; position: absolute; top: -9px; left: 46%; width: 14px; height: 14px; background: inherit; border-left: inherit; border-top: inherit; transform: rotate(45deg); }
 .bubble-who { display: flex; align-items: center; gap: var(--sp-2); margin-bottom: 2px; font-family: var(--font-pixel); font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.85; }
 @keyframes bubble-in { from { transform: translateY(3px); opacity: 0.6; } to { transform: none; opacity: 1; } }
@@ -155,20 +173,27 @@ nav.tabs .tab:focus-visible { outline: 3px solid var(--c-yellow); outline-offset
 .stage-word-mutated { color: var(--c-lavender); }
 .stage-word-possession { color: #ff8293; }
 
-/* ---------- Device buttons ---------- */
-.buttons { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--sp-2); margin-top: var(--sp-4); }
+/* ---------- Device buttons ----------
+ * Domed rubber buttons sitting in moulded wells: a highlight on the dome, an engraved icon, a skirt that sinks
+ * 4 px when pressed. View buttons are crimson, the two toggles lavender. */
+.buttons { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; margin-top: 14px; padding: 0 26px; }
 .cbtn {
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 58px; padding: 8px 4px;
-  font-family: var(--font-pixel); font-size: 11px; line-height: 1.15; letter-spacing: 0.04em; text-align: center; color: #ffe8ee; cursor: pointer;
-  background: radial-gradient(circle at 35% 28%, #f0587a, #a3224a 55%, #6a1030 100%); border: 3px solid #1a0610; border-radius: 30px;
-  box-shadow: 0 6px 0 #45091f, inset 0 2px 0 rgba(255, 255, 255, 0.25);
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 50px; padding: 6px 4px 5px;
+  font-family: var(--font-pixel); font-size: 10px; line-height: 1.1; letter-spacing: 0.05em; text-align: center; color: #ffe1e8; cursor: pointer;
+  text-shadow: 0 1px 0 rgba(60, 0, 20, 0.7);
+  background: radial-gradient(ellipse 70% 45% at 40% 18%, rgba(255, 255, 255, 0.42), transparent 60%), radial-gradient(circle at 50% 120%, rgba(0, 0, 0, 0.4), transparent 60%), radial-gradient(circle at 38% 30%, #f05a7c, #b02650 52%, #6e1132 100%);
+  border: 2px solid #1a0610; border-radius: 26px / 24px;
+  box-shadow: 0 4px 0 #4a0a22, 0 5px 0 #14040b, 0 9px 10px rgba(0, 0, 0, 0.45), 0 0 0 4px rgba(10, 4, 14, 0.45), inset 0 -3px 6px rgba(60, 0, 20, 0.45);
   transition: transform var(--t-fast) var(--ease-out), box-shadow var(--t-fast), filter var(--t-fast);
 }
-.cbtn:hover { filter: brightness(1.12); transform: translateY(-1px); }
-.cbtn:active, .cbtn[aria-pressed='true'] { transform: translateY(5px); box-shadow: 0 1px 0 #45091f, inset 0 2px 6px rgba(0, 0, 0, 0.4); }
-.cbtn-toggle { background: radial-gradient(circle at 35% 28%, #9f86d6, #5a3f8f 55%, #2f2050 100%); box-shadow: 0 6px 0 #1b1230, inset 0 2px 0 rgba(255, 255, 255, 0.25); color: #f1eaff; }
-.cbtn-toggle:active, .cbtn-toggle[aria-pressed='true'] { box-shadow: 0 1px 0 #1b1230, inset 0 2px 6px rgba(0, 0, 0, 0.4); }
-.cbtn.active { outline: 3px solid var(--c-lime); outline-offset: 2px; box-shadow: 0 6px 0 #45091f, var(--glow-lime); }
+.cbtn .icon { color: #5a0a26; filter: drop-shadow(0 1px 0 rgba(255, 200, 215, 0.55)); }
+.cbtn:hover { filter: brightness(1.1); }
+.cbtn:active, .cbtn[aria-pressed='true'] { transform: translateY(4px); box-shadow: 0 0 0 #4a0a22, 0 1px 0 #14040b, 0 2px 4px rgba(0, 0, 0, 0.45), 0 0 0 4px rgba(10, 4, 14, 0.45), inset 0 2px 6px rgba(0, 0, 0, 0.45); }
+.cbtn-toggle { color: #f1eaff; text-shadow: 0 1px 0 rgba(20, 10, 50, 0.7); background: radial-gradient(ellipse 70% 45% at 40% 18%, rgba(255, 255, 255, 0.4), transparent 60%), radial-gradient(circle at 50% 120%, rgba(0, 0, 0, 0.4), transparent 60%), radial-gradient(circle at 38% 30%, #a790dc, #5e4396 52%, #2f2050 100%); box-shadow: 0 4px 0 #1f1438, 0 5px 0 #0a0614, 0 9px 10px rgba(0, 0, 0, 0.45), 0 0 0 4px rgba(10, 4, 14, 0.45), inset 0 -3px 6px rgba(20, 10, 50, 0.45); }
+.cbtn-toggle .icon { color: #241640; filter: drop-shadow(0 1px 0 rgba(230, 220, 255, 0.5)); }
+.cbtn-toggle:active, .cbtn-toggle[aria-pressed='true'] { box-shadow: 0 0 0 #1f1438, 0 1px 0 #0a0614, 0 2px 4px rgba(0, 0, 0, 0.45), 0 0 0 4px rgba(10, 4, 14, 0.45), inset 0 2px 6px rgba(0, 0, 0, 0.45); }
+.cbtn.active { outline: 3px solid var(--c-lime); outline-offset: 3px; }
+.cbtn.active .icon { color: #2a0010; }
 
 /* ---------- Notice dock: a bell, one reserved toast slot and a tray of pinned notices ----------
  * The dock has its own grid cell (above the panel on desktop, above the device on narrow screens). It never floats,
@@ -243,18 +268,21 @@ nav.tabs .tab:focus-visible { outline: 3px solid var(--c-yellow); outline-offset
 @keyframes view-in { from { opacity: 0; } to { opacity: 1; } }
 
 /* ---------- Possession panel and escaping parts ---------- */
-/* A slim warning plate inside the device, under the screen, so the creature stays in the first viewport. */
+/* A slim warning plate beside the device (above the panel on desktop, under the device on narrow screens),
+ * so the whole device, screen and buttons, stays in the first viewport. */
 .possession {
-  position: relative; z-index: var(--z-notice); margin: var(--sp-3) 0 0; padding: var(--sp-2) var(--sp-3);
+  grid-area: plate; position: relative; z-index: var(--z-notice); margin: 0; padding: var(--sp-2) var(--sp-3);
   display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px var(--sp-3); align-items: center;
   background: linear-gradient(90deg, rgba(110, 18, 34, 0.92), rgba(42, 8, 20, 0.94)); border: 2px solid var(--c-crimson); border-radius: var(--r-md); box-shadow: var(--glow-crimson);
 }
-.possession h2 { grid-column: 1; margin: 0; color: #ffb3bf; font-size: 13px; line-height: 1.3; }
+.possession h2 { grid-column: 1; margin: 0; color: #ffb3bf; font-size: 12px; line-height: 1.3; }
 .possession p { grid-column: 1; margin: 0; font-size: var(--fs-sm); line-height: 1.4; color: var(--c-ink); }
 .possession .incident { grid-column: 1 / -1; grid-row: 3; font-size: var(--fs-sm); }
+/* Desktop: the incident summary shares the line with the explanation, so the plate stays two lines tall. */
+
 .possession .row { grid-column: 2; grid-row: 1 / span 2; margin: 0; display: flex; flex-wrap: wrap; gap: var(--sp-2); justify-content: flex-end; }
 .possession .row .btn { margin: 0; min-height: 36px; padding: 4px 14px; font-size: 14px; }
-.report { font-size: var(--fs-sm); padding-left: 18px; margin: var(--sp-2) 0; }
+report { font-size: var(--fs-sm); padding-left: 18px; margin: var(--sp-2) 0; }
 .possession-brief { animation: possess-in 0.6s ease-out 1; }
 @keyframes possess-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
 .incident summary { cursor: pointer; font-weight: 650; min-height: 24px; }
@@ -312,7 +340,8 @@ nav.tabs .tab:focus-visible { outline: 3px solid var(--c-yellow); outline-offset
 
 /* ---------- Responsive ---------- */
 @media (max-width: 960px) {
-  .layout { grid-template-columns: 1fr; grid-template-rows: auto; grid-template-areas: 'dock' 'console' 'panel'; }
+  .layout { grid-template-columns: 1fr; grid-template-rows: auto; grid-template-areas: 'dock' 'console' 'plate' 'panel'; }
+  .layout > .console-wrap { margin-bottom: var(--sp-3); }
   .panel-body { max-height: none; }
   .escape { inset: -10px -4px; }
   .escape .peek { width: 48px; left: 0; }
@@ -326,9 +355,11 @@ nav.tabs .tab:focus-visible { outline: 3px solid var(--c-yellow); outline-offset
   nav.tabs .tab { flex-direction: column; justify-content: center; gap: 3px; min-height: 58px; padding: 12px 2px 8px; font-size: 11px; line-height: 1.1; text-align: center; text-wrap: balance; border-radius: 50% 50% 3px 3px / 16px 16px 3px 3px; }
   nav.tabs .tab.on { transform: translateY(-5px); }
   nav.tabs .tab.on::after { top: -11px; right: 2px; }
-  .console { padding: var(--sp-4) var(--sp-3); border-radius: 40px 40px 52px 52px; }
+  .console { padding: 12px 10px 16px; border-radius: 50% 50% 40% 40% / 44px 44px 56px 56px; }
+  .console-top { padding: 0 22px 6px; }
+  .model-mark { right: 16px; font-size: 7px; }
   .bezel { padding: var(--sp-2); }
-  .buttons { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-2); }
+  .buttons { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding: 0 12px; }
   .cbtn { min-height: 54px; font-size: 11px; }
   .persona { display: none; }
   .possession { grid-template-columns: 1fr; }

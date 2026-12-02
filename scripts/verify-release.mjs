@@ -736,11 +736,15 @@ async function viewportScenarios() {
     const pet = await page.evaluate(() => {
       const r = document.querySelector('.screen .pet-canvas')?.getBoundingClientRect();
       const possessed = !!document.querySelector('section[aria-label="Possession"]');
-      return r ? { top: Math.round(r.top), bottom: Math.round(r.bottom), left: Math.round(r.left), right: Math.round(r.right), vh: window.innerHeight, vw: window.innerWidth, possessed } : null;
+      const btns = [...document.querySelectorAll('.buttons .cbtn')].map((e) => e.getBoundingClientRect());
+      const row = btns.length ? { n: btns.length, top: Math.round(Math.min(...btns.map((b) => b.top))), bottom: Math.round(Math.max(...btns.map((b) => b.bottom))), right: Math.round(Math.max(...btns.map((b) => b.right))) } : null;
+      return r ? { top: Math.round(r.top), bottom: Math.round(r.bottom), left: Math.round(r.left), right: Math.round(r.right), vh: window.innerHeight, vw: window.innerWidth, possessed, row } : null;
     });
     const petDetail = pet ? `canvas ${pet.left},${pet.top} to ${pet.right},${pet.bottom} in ${pet.vw}x${pet.vh}, possession panel ${pet.possessed ? 'shown' : 'absent'}` : 'no canvas';
     if (w < 520) check(`viewport ${w}x${h}: the device screen starts within the first viewport (canvas top < viewport height)`, !!pet && pet.possessed && pet.top >= 0 && pet.top < pet.vh, petDetail);
     else check(`viewport ${w}x${h}: the whole creature canvas is in the first viewport with the possession panel showing (canvas bottom <= viewport height)`, !!pet && pet.possessed && pet.top >= 0 && pet.bottom <= pet.vh && pet.right <= pet.vw, petDetail);
+    // Desktop: the six device buttons sit in the same first viewport as the whole canvas.
+    if (w >= 520) check(`viewport ${w}x${h}: all six device buttons are in the first viewport with the canvas (button row bottom <= viewport height)`, !!pet?.row && pet.row.n === 6 && pet.row.top >= 0 && pet.row.bottom <= pet.vh && pet.row.right <= pet.vw, pet?.row ? `${pet.row.n} buttons, ${pet.row.top} to ${pet.row.bottom} in ${pet.vw}x${pet.vh}` : 'no buttons');
     const consoleButtons = ['Interact', 'Inspect', 'Grimoire', 'Ritual'];
     const reachable = [];
     for (const b of consoleButtons) reachable.push(await page.getByRole('button', { name: b, exact: true }).isVisible());
