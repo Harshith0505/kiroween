@@ -8,7 +8,8 @@ It must never look like a finance dashboard, a SaaS app or a CRUD form.
   Keep the `.btn.tiny` rule on one line that starts with `.btn.tiny` and has `min-height` of at least 24px (`styles.test.ts`).
 - `src/ui/console.css`: top bar and section nav, the device, screen, speech bubbles, vitals strip, device buttons, panel shell,
   possession panel, escaping parts, the Possession Lunge, calm effects, breakpoints.
-- `src/ui/screens.css`: panel views, Settings groups, onboarding, Parallel Universe, mini-game, share card.
+- `src/ui/screens.css`: every panel view and shared screen piece: dashboard, add expense, importer, ledger, interact and
+  shredder, evidence card, grimoire book, Parallel timelines, ritual altar, Settings groups, onboarding, empty and error states.
 - `src/ui/Icons.tsx`: pixel icons from 12x12 maps. Always decorative (`aria-hidden`, no `<title>`), always next to a visible label.
 
 ## Tokens (CSS custom properties on `:root`)
@@ -42,3 +43,17 @@ It must never look like a finance dashboard, a SaaS app or a CRUD form.
 ## Responsive
 - Breakpoints: 960 px (one column), 640 px (mobile nav grid, compact device), 380 px (single-column vitals).
 - No horizontal overflow at 1280x800, 1440x900 and 390x844. Every visible button, tab, input and select is at least 24 px tall.
+
+## Screen patterns (Phase 2)
+- Empty states use `Empty` from `Views.tsx` (`.empty`): an icon, what is missing, why, and a real next action. No placeholder buttons.
+- Money hierarchy: `.big-money` for the one headline figure per screen, `.mid-money` for secondary figures, both tabular.
+- Derived numbers on screen are display only (remaining = budget minus spend, percent = utilization, pace = health.pace).
+- The CSV importer keeps exactly one `[role=status]` element (the release script reads it with a strict locator). Live
+  regions for previews use `aria-live` without a role. Row errors keep the `Row N: {reason} Fix it in the file and import again.`
+  wording; previews say "Row N will be skipped" so they never duplicate it.
+- Text contracts that must stay unique on their screen: "Next", "Meet {name}", "SUMMONING RITUAL", "Load demo data",
+  "Ledger status", "REAL RECOVERY" inside `.mutation-card`. Progress rails and step indicators are list items, never buttons,
+  and never reuse those words.
+- Never put `text-transform` on `dl.facts` or `.hypo-box` labels: the release script compares their `innerText`.
+- In the ritual action phase the first `.panel-body button.btn` must be the recovery action, and a gesture step has one checkbox.
+- Tables sit in `.table-wrap` (scrolls inside, never the page). The ledger table stacks into cards under 640 px.

@@ -16,14 +16,16 @@
 - [x] Steering doc design-system.md
 
 ## Phase 2
-- [ ] Onboarding (Summoning Ritual) redesign with progress indicator and all steps
-- [ ] Status dashboard redesign
-- [ ] Add expense redesign
-- [ ] Ledger and CSV import (drag and drop, mapping, preview, errors, duplicates, success)
-- [ ] Parallel Universe as an alternate timeline
-- [ ] Grimoire as a cursed encyclopedia
-- [ ] Inspect / mutation card, Interact and mini-game
-- [ ] Ritual / exorcism screens
-- [ ] Share card
-- [ ] Error, recovery and empty states
+- [x] Onboarding (Summoning Ritual) redesign with progress indicator and all steps
+- [x] Status dashboard redesign
+- [x] Add expense redesign
+- [x] Ledger and CSV import (drag and drop, mapping, preview, errors, duplicates, success)
+- [x] Parallel Universe as an alternate timeline
+- [x] Grimoire as a cursed encyclopedia
+- [x] Inspect / mutation card, Interact and mini-game
+- [x] Ritual / exorcism screens
+- [x] Share card
+- [x] Error, recovery and empty states
+- [x] Responsive and accessibility pass (1440x900, 1280x800, 390x844: no overflow, 24 px targets, focus, labels, AA text contrast)
+- [x] Tests for drag-and-drop import, non-CSV refusal, pre-import preview, dashboard derivations, ledger empty state
 - [ ] Regenerate docs/screenshots and update README screenshots
