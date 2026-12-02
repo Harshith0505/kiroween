@@ -1,0 +1,17 @@
+{
+  "enabled": true,
+  "name": "Monster Inspector",
+  "description": "Check pet and mutation determinism on edits",
+  "version": "1",
+  "when": {
+    "type": "fileEdited",
+    "patterns": [
+      "src/pet/**/*.ts",
+      "src/mutation/**/*.ts"
+    ]
+  },
+  "then": {
+    "type": "askAgent",
+    "prompt": "Pet or mutation code changed. Run `npm test -- --run src/pet src/mutation`. Verify the pet can never die and mutation evaluation is deterministic."
+  }
+}

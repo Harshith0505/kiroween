@@ -1,1 +1,136 @@
-# kiroween
+# Debt Goblin
+
+A haunted retro handheld virtual pet. Its look, personality and mutations come from your real financial transactions. Everything runs locally in your browser. No backend, no accounts, no uploads.
+
+Not financial advice. The demo data is fictional.
+
+## Install
+
+```bash
+npm install
+npm run dev        # start the dev server
+npm run typecheck  # tsc --noEmit
+npm test -- --run  # vitest + fast-check
+npm run build      # production build into dist/ (VITE_BASE sets the base path)
+```
+
+Requires Node 20 or newer.
+
+## Local-first architecture
+
+- A static Vite + React + TypeScript single page app. There is no backend, account system, database or analytics.
+- State lives in browser `localStorage` (versioned schema, three rotating backups of damaged payloads, a cross-tab generation guard so a deleted ledger is never resurrected by a stale tab, and Delete All coordinated across tabs with Web Locks, so it needs a browser that has them; a confirmed Delete All removes everything in every tab, including newer saves the tab has not synced, and the startup cleanup of old generations is skipped without Web Locks).
+- Money is integer cents. Analysis, mutations, the pet simulation, the exorcism ritual and Parallel Universe are pure TypeScript modules under `src/` with colocated tests.
+- The hypothetical Parallel Universe and the exorcism ritual never change real transactions. Parallel savings are net of refunds.
+
+## Privacy boundaries
+
+| Stays on the device | May leave the device (optional, after consent) | Never collected |
+| --- | --- | --- |
+| Transactions, budgets, categories, creature state, CSV files, JSON export, share card image | Browser speech recognition (your browser vendor decides), the MediaPipe hand model download from storage.googleapis.com (no ledger data in the request) | Audio or video recordings, accounts, bank credentials |
+
+The share card contains only the creature name, stage, health, budget percent, rounded category shares and mutation names. It excludes merchants, dollar amounts and dates. The JSON export is your full ledger and is for you, not for sharing.
+
+## Playing
+
+1. The Summoning Ritual asks for a name and personality, a vessel (egg), your data (CSV, the fictional demo, or manual entries), and budgets.
+2. Watch the egg hatch. The creature lives on the console screen: it blinks, breathes, walks, sleeps, follows your cursor and talks.
+3. Console buttons: **Interact** (feed, comfort, poke, tease, talk), **Inspect** (mutation evidence), **Grimoire** (mutations, evidence, transactions, evolution, rituals, pacts, artifacts, dialogue), **Ritual** (exorcism), **Sleep/Wake**, **Sound**.
+4. Click a horn, eye, claw, wing or tentacle on the creature to inspect the mutation (for example SUBSCRIPTION PARASITE).
+5. Tabs under the console: Status, Add expense, Ledger (recategorize, essential flags), Parallel Universe, Settings.
+6. If the creature is possessed, a dismissible banner offers an incident report and an exorcism. Settings and financial details stay reachable.
+
+Exorcism: type an incantation or use the microphone (browser Web Speech, after a consent checkbox). The palm gesture is optional: use the hold button (mouse, touch, Space or Enter), skip it, or opt in to the camera, which lazily loads MediaPipe Hands. No audio or video is recorded or stored.
+
+Settings include mute, reduced motion, horror intensity (0 turns scares and events off), export, reset creature and delete all data. Nothing flashes faster than once per second.
+
+## Privacy
+
+Your financial ledger stays in your browser's localStorage and is never sent to a server. Settings can export your data and fully delete or reset it. The app is not free of external requests: browser speech recognition may process your voice with your browser vendor's speech service, and the optional camera gesture serves the MediaPipe WASM runtime from this app (copied from node_modules by `scripts/copy-mediapipe.mjs`) and downloads only the hand model from storage.googleapis.com on first use, after consent (that request carries no ledger data). Camera and microphone need your deliberate permission. Without it, the ritual falls back to a hold button.
+
+## How Kiro built this
+
+- **Steering** (`.kiro/steering/`): financial integrity (integer cents, no advice), accessibility and privacy, testing standards, game design and architecture rules shaped every change.
+- **Specs** (`.kiro/specs/`): requirements, design and tasks per area, with `CHECKLIST.md` tracking progress.
+- **Hooks** (`.kiro/hooks/`): ledger-guardian, monster-inspector, secret-exorcist and grimoire-keeper are configured to ask the agent to run checks when matching files are edited. They are configured, and this repository holds no execution log showing they have fired.
+- **Property tests** (fast-check): mutation determinism, parallel scenarios never mutate input, the pet is never dead, refund matching is order independent, storage migration keeps data.
+
+## Demo workflow (under three minutes)
+
+1. Open the app and choose **Quick demo** (or step through the Summoning Ritual with "Load demo data"), then hatch the goblin. All data is fictional.
+2. On the console, see the spending-driven mutation on the creature (for example a coffee or subscription mutation).
+3. Press **Inspect** (or click the body part) to open the mutation card and read the specific transactions responsible.
+4. Open **Ritual**, pick the mutation, read the evidence, pledge a recovery action, type an incantation (two words or more), hold or skip the palm gesture, and seal the pact.
+5. Open the Ledger tab. The real transactions are unchanged by the ritual.
+6. Open **Parallel Universe** and drag a slider, for example "Skip the coffee shop". The labeled HYPOTHETICAL savings per week, month and year update, and your real ledger stays as it was.
+
+## Known gaps
+
+- There is **no general period picker**. Analysis always uses the calendar month of the newest transaction.
+- There is **no full transaction audit-trail interface**. The Ledger tab lists rows and the Status view shows totals, netted refunds and excluded transfers, but it does not show a step by step calculation for each total.
+- Camera, microphone and audio playback have never been verified on physical hardware. See [docs/RELEASE_VERIFICATION.md](docs/RELEASE_VERIFICATION.md).
+- Production release is not claimed. The logged-out smoke test of the public production revision is pending the owner publishing.
+
+## Verification
+
+`npm run build`, then `npm run verify:release` runs a Playwright Chromium checklist against `dist/` and writes screenshots. Results, with real versus simulated labels, are in [docs/RELEASE_VERIFICATION.md](docs/RELEASE_VERIFICATION.md).
+
+## Demo dataset
+
+`src/finance/demoData.ts` builds three months of fictional transactions. All merchants are invented (Cafe Cobweb, Streamly, Greenleaf Grocers and so on). It is deterministic, with no randomness and no clock. A growing coffee habit, subscriptions, late night orders and delivery spending trigger the mutations. Choose "demo" in the Summoning Ritual to use it.
+
+Screenshots from the automated Chromium run (desktop 1440x900 and 1280x800, mobile 390x844):
+
+![Console, desktop](docs/screenshots/console-1440x900.png)
+![Console, mobile](docs/screenshots/console-390x844.png)
+![Mutation inspection](docs/screenshots/inspect-1280x800.png)
+![Exorcism ritual](docs/screenshots/exorcism-1280x800.png)
+![Grimoire](docs/screenshots/grimoire-1280x800.png)
+![Parallel Universe, desktop](docs/screenshots/parallel-1440x900.png)
+![Parallel Universe, mobile](docs/screenshots/parallel-390x844.png)
+![Share card preview](docs/screenshots/share-card-1280x800.png)
+![Saved data recovery](docs/screenshots/recovery-1280x800.png)
+![Settings](docs/screenshots/settings-1280x800.png)
+
+## Privacy model
+
+- Transactions are stored only in browser localStorage. There is no backend, account or upload of your ledger. The only external requests are the optional hand model download and, if you use voice input, your browser's own speech service.
+- Export and delete are in Settings.
+- Optional camera and microphone features ask for consent. Browser speech recognition may reach your browser vendor. The MediaPipe hand model is the only third-party download, after a consent click.
+- Voice output uses the browser by default. See Optional AWS for opt-in alternatives that never receive raw data.
+
+## Deploy
+
+Static site: `npm run build`, then publish `dist/`. Optional AWS hosting configs are provided (the app runs on any static host): Amplify (`amplify.yml`) and an S3 + CloudFront CloudFormation template (`deploy/aws/template.yaml`). Set `VITE_BASE` for sub-path hosting. Details and the CSP are in [deploy/README.md](deploy/README.md).
+
+## Optional AWS
+
+Amazon Polly voice and Bedrock flavor text are documented in [docs/aws-optional.md](docs/aws-optional.md). They are optional, off by default, need no SDK in this repo, and may only receive generated text or aggregate percentages, never raw financial data.
+
+## Frankenstein category mapping
+
+| Criterion | How Debt Goblin answers it |
+| --- | --- |
+| Stitched from unlike parts | A finance engine, a Tamagotchi simulation, procedural mutations, a retro canvas renderer, speech and camera rituals |
+| Kiro usage | Steering, specs, hooks and property tests drive the build |
+| Creativity | Your spending literally grows horns, wings and tentacles |
+| Polish | Accessibility settings, reduced motion, dismissible horror, offline and local first |
+| Responsible | No advice, roasts behavior not people, financial ledger stays on the device |
+
+## Using with Kiro
+
+Project guidance lives in `.kiro/` and is tracked in git:
+
+- `.kiro/steering/` holds product, architecture, financial integrity, game design, accessibility and testing rules.
+- `.kiro/specs/` holds requirements, design and tasks for eight areas (financial-ingestion-audit, living-pet-simulation, procedural-mutation, personality-horror-events, financial-exorcism, parallel-universe, retro-console-renderer, gameplay-horror-expansion), plus `CHECKLIST.md` (the single canonical checklist).
+- `.kiro/hooks/` holds agent hooks: ledger-guardian, monster-inspector, secret-exorcist, grimoire-keeper.
+
+Example prompts:
+
+- "Implement the next unchecked task in `.kiro/specs/procedural-mutation/tasks.md`."
+- "Add a new mutation to the registry and a property test that it is deterministic."
+- "Edit a file in `src/finance` and let ledger-guardian run the finance tests."
+
+## License
+
+MIT

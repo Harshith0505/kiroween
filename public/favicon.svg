@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" shape-rendering="crispEdges" role="img" aria-label="Debt Goblin">
+  <rect width="16" height="16" fill="#0c1210"/>
+  <path fill="#9a5fd0" d="M2 2h2v3H2zM12 2h2v3h-2z"/>
+  <path fill="#5fe0a0" d="M3 5h10v8H3z"/>
+  <path fill="#336e66" d="M3 12h10v1H3z"/>
+  <path fill="#0c1210" d="M5 7h2v2H5zM9 7h2v2H9z"/>
+  <path fill="#ffd23a" d="M6 7h1v1H6zM10 7h1v1h-1z"/>
+  <path fill="#0c1210" d="M5 11h6v1H5z"/>
+  <path fill="#e8e8e0" d="M6 11h1v1H6zM8 11h1v1H8zM10 11h1v1h-1z"/>
+</svg>

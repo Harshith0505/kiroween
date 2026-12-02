@@ -1,0 +1,17 @@
+{
+  "enabled": true,
+  "name": "Grimoire Keeper",
+  "description": "Keep docs and specs in sync with code",
+  "version": "1",
+  "when": {
+    "type": "fileEdited",
+    "patterns": [
+      "src/**/*.ts",
+      "src/**/*.tsx"
+    ]
+  },
+  "then": {
+    "type": "askAgent",
+    "prompt": "Source changed. Update README.md and the matching .kiro/specs tasks.md and CHECKLIST.md if behavior or progress changed. Do not use em dashes."
+  }
+}
