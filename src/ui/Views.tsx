@@ -17,7 +17,9 @@ import { formatMoney } from '../util';
 import { BudgetEditor, DataImporter } from './forms';
 import { HauntingCard } from './HauntingCard';
 import { MiniGame } from './MiniGame';
+import { PetCanvas } from './PetCanvas';
 import { titleOf } from './lines';
+import { STAGE_LABEL, moodWord } from './Vitals';
 import { pactsKept } from './state';
 import { PRIVACY_FILES, PRIVACY_LEDGER, PRIVACY_MODEL, PRIVACY_PERMISSIONS, PRIVACY_SPEECH } from './privacy';
 import type { Derived, GameState } from './state';
@@ -28,72 +30,274 @@ export interface ViewProps {
   today: string;
 }
 
-function Bar({ label, value, tone }: { label: string; value: number; tone?: string }) {
+function Bar({ label, value, tone, hint }: { label: string; value: number; tone?: string; hint?: string }) {
   const v = Math.max(0, Math.min(100, Math.round(value)));
   return (
     <div className="bar">
-      <span>{label}</span>
-      <div className="bar-track" role="progressbar" aria-label={label} aria-valuenow={v} aria-valuemin={0} aria-valuemax={100}>
+      <span className="bar-label">{label}</span>
+      <div className="bar-track" role="progressbar" aria-label={label} aria-valuenow={v} aria-valuemin={0} aria-valuemax={100} title={hint}>
         <div className={`bar-fill ${tone ?? ''}`} style={{ width: `${v}%` }} />
       </div>
-      <span className="bar-n">{v}</span>
+      <span className="bar-n num">{v}</span>
+    </div>
+  );
+}
+
+/** A friendly empty state: what is missing, why, and the next thing to do. */
+export function Empty({ icon, title, children, actions }: { icon: IconName; title: string; children?: React.ReactNode; actions?: React.ReactNode }) {
+  return (
+    <div className="empty">
+      <span className="empty-icon" aria-hidden>
+        <Icon name={icon} size={28} />
+      </span>
+      <p className="empty-title">{title}</p>
+      {children && <p className="empty-text">{children}</p>}
+      {actions && <div className="row empty-actions">{actions}</div>}
     </div>
   );
 }
 
 const catName = (s: GameState, id: string) => s.config.categories.find((c) => c.id === id)?.name ?? id;
+const severityPips = (n: number) => (
+  <span className="pips" aria-label={`Severity ${n} of 3`} role="img">
+    {[1, 2, 3].map((i) => (
+      <i key={i} className={i <= n ? 'on' : ''} />
+    ))}
+  </span>
+);
 
 export function StatusView({ state, d, onInspect, onNav }: ViewProps & { onInspect: (id: string) => void; onNav: (v: string) => void }) {
   const { ctx } = d;
   const s = ctx.summary;
   const pct = Math.round(ctx.utilization * 100);
+  const pace = Math.round(ctx.health.pace * 100);
+  const spent = s.discretionaryCents;
+  const budget = ctx.budget.monthlyCents;
+  const left = budget - spent;
+  const tone = pct > 100 ? 'over' : pct >= 80 ? 'warn' : 'ok';
+  const limits = ctx.budget.perCategory ?? {};
+  // Category rows: every spending category this period, largest first. Display only, from summary.byCategory.
+  const cats = Object.entries(s.byCategory)
+    .filter(([c, v]) => v > 0 || limits[c] !== undefined)
+    .sort((a, b) => b[1] - a[1]);
+  for (const c of Object.keys(limits)) if (!cats.some(([x]) => x === c)) cats.push([c, 0]);
+  const topCat = Math.max(1, ...cats.map(([, v]) => v));
+  const essentialIds = new Set(state.config.categories.filter((c) => c.essential).map((c) => c.id));
+  // Discretionary categories first (they count against the budget), essentials after.
+  cats.sort((a, b) => Number(essentialIds.has(a[0])) - Number(essentialIds.has(b[0])));
+  const recent = [...state.transactions].sort((a, b) => b.date.localeCompare(a.date) || (b.time ?? '').localeCompare(a.time ?? '')).slice(0, 5);
+  const overCats = ctx.health.overBudgetCategories;
+  const paceText =
+    pace > 100
+      ? `You are spending ${ctx.health.pace.toFixed(1)} times faster than an even month allows. At this rate the budget runs out early.`
+      : pace >= 85
+        ? 'Close to an even pace: spending roughly matches how much of the month has passed.'
+        : 'Slower than an even month. If this holds you finish under budget.';
   return (
-    <div>
+    <div className="status">
       <h3>Ledger status</h3>
       <p className="small">
         Period {ctx.period.start} to {ctx.period.end}, as of {d.asOf}. {ctx.txs.length} transactions this period.
       </p>
-      <Bar label="Financial health" value={ctx.health.health} tone="green" />
-      <Bar label="Corruption" value={ctx.health.corruption} tone="red" />
-      <dl className="facts">
-        <dt>Discretionary spend</dt>
-        <dd>
-          {formatMoney(s.discretionaryCents)} of {formatMoney(ctx.budget.monthlyCents)} ({pct}%)
-        </dd>
-        <dt>Spend pace</dt>
-        <dd>{Math.round(ctx.health.pace * 100)}% of the budget expected by now</dd>
-        <dt>Essentials</dt>
-        <dd>{formatMoney(s.essentialCents)} (never counted against you)</dd>
-        <dt>Income</dt>
-        <dd>{formatMoney(s.incomeCents)}</dd>
-        <dt>Refunds netted</dt>
-        <dd>{formatMoney(s.refundCents)}</dd>
-        <dt>Excluded transfers</dt>
-        <dd>{s.excludedCount}</dd>
-      </dl>
-      {Object.entries(ctx.budget.perCategory ?? {}).length > 0 && (
+
+      <section className={`hero-money tone-${tone}`} aria-label="This month">
+        <div className="hero-top">
+          <div>
+            <p className="kicker">Spent this month</p>
+            <p className="big-money num">{formatMoney(spent)}</p>
+            <p className="small">of a {formatMoney(budget)} discretionary budget. Essentials are not included.</p>
+          </div>
+          <div className={`hero-left ${left < 0 ? 'bad' : 'good'}`}>
+            <p className="kicker">{left >= 0 ? 'Remaining' : 'Over budget'}</p>
+            <p className="mid-money num">{formatMoney(Math.abs(left))}</p>
+            <p className="small">budget minus spend</p>
+          </div>
+        </div>
+        <div className="budget-bar">
+          <div className="budget-track" role="progressbar" aria-label="Budget used" aria-valuenow={Math.min(pct, 999)} aria-valuemin={0} aria-valuemax={100} aria-valuetext={`${pct}% of the monthly budget used`}>
+            <div className="budget-fill" style={{ width: `${Math.max(0, Math.min(100, pct))}%` }} />
+          </div>
+          <p className="budget-legend">
+            <span className="num">{pct}% used</span>
+            <span>{pct > 100 ? `${pct - 100}% past the limit` : pct >= 80 ? 'Getting close to the limit' : 'Within the wards'}</span>
+          </p>
+        </div>
+      </section>
+
+      {(left < 0 || overCats.length > 0 || pace > 100) && (
+        <ul className="alerts" aria-label="Overspending alerts">
+          {left < 0 && (
+            <li className="alert bad">
+              <Icon name="warn" size={16} />
+              <span>
+                <strong>Over budget by {formatMoney(-left)}.</strong> This is why the creature looks the way it does.
+              </span>
+            </li>
+          )}
+          {overCats.map((c) => (
+            <li key={c} className="alert bad">
+              <Icon name="warn" size={16} />
+              <span>
+                <strong>{catName(state, c)} is over its limit:</strong> {formatMoney(s.byCategory[c] ?? 0)} of {formatMoney(limits[c] ?? 0)}.
+              </span>
+            </li>
+          ))}
+          {pace > 100 && left >= 0 && (
+            <li className="alert warn">
+              <Icon name="warn" size={16} />
+              <span>
+                <strong>Spending ahead of pace.</strong> Still under budget, but faster than the month is passing.
+              </span>
+            </li>
+          )}
+        </ul>
+      )}
+
+      <div className="status-grid">
+        <section className="stat-card pace-card" aria-labelledby="st-pace">
+          <h4 id="st-pace">Spend pace</h4>
+          <p className={`mid-money num ${pace > 100 ? 'bad' : 'good'}`}>{pace}%</p>
+          <p className="small">{paceText}</p>
+          <p className="help">100% means spending exactly in step with the days passed this month.</p>
+        </section>
+        <section className="stat-card" aria-labelledby="st-health">
+          <h4 id="st-health">Creature vitals</h4>
+          <Bar label="Financial health" value={ctx.health.health} tone="green" hint="Higher is better. Falls when you overspend." />
+          <Bar label="Corruption" value={ctx.health.corruption} tone="red" hint="Higher is worse. Drives the creature's stage." />
+          <p className="help">
+            Stage: <strong className={`stage-word-${state.pet.stage}`}>{STAGE_LABEL[state.pet.stage]}</strong>, mood {moodWord(state.pet).toLowerCase()}.
+          </p>
+        </section>
+      </div>
+
+      <dl className="facts fact-tiles">
         <div>
-          <h4>Category limits</h4>
-          {Object.entries(ctx.budget.perCategory ?? {}).map(([c, limit]) => (
-            <p key={c} className={(s.byCategory[c] ?? 0) > limit ? 'bad' : ''}>
-              {catName(state, c)}: {formatMoney(s.byCategory[c] ?? 0)} / {formatMoney(limit)}
-              {(s.byCategory[c] ?? 0) > limit ? ' (over)' : ''}
-            </p>
-          ))}
+          <dt>Discretionary spend</dt>
+          <dd>
+            {formatMoney(s.discretionaryCents)} of {formatMoney(ctx.budget.monthlyCents)} ({pct}%)
+          </dd>
         </div>
-      )}
-      <h4>Mutations</h4>
-      {d.mutations.length === 0 ? (
-        <p>None yet. The creature is clean.</p>
-      ) : (
-        <div className="chips">
-          {d.mutations.map((m) => (
-            <button key={m.id} type="button" className={`chip ${m.benign ? 'good' : ''}`} onClick={() => onInspect(m.id)}>
-              {titleOf(m)}
-            </button>
-          ))}
+        <div>
+          <dt>Spend pace</dt>
+          <dd>{pace}% of the budget expected by now</dd>
         </div>
-      )}
+        <div>
+          <dt>Essentials</dt>
+          <dd>{formatMoney(s.essentialCents)} (never counted against you)</dd>
+        </div>
+        <div>
+          <dt>Income</dt>
+          <dd>{formatMoney(s.incomeCents)}</dd>
+        </div>
+        <div>
+          <dt>Refunds netted</dt>
+          <dd>{formatMoney(s.refundCents)}</dd>
+        </div>
+        <div>
+          <dt>Excluded transfers</dt>
+          <dd>{s.excludedCount}</dd>
+        </div>
+      </dl>
+      {s.refundCents > 0 && <p className="help">Refunds are subtracted from the category they came back to, so a returned purchase stops counting.</p>}
+
+      <section aria-labelledby="st-cats">
+        <h4 id="st-cats">Where it went</h4>
+        {cats.length === 0 ? (
+          <Empty icon="ledger" title="No spending this period yet">
+            Once transactions arrive, each category appears here with its share and any limit you set.
+          </Empty>
+        ) : (
+          <ul className="cat-list">
+            {cats.slice(0, 8).map(([c, v]) => {
+              const limit = limits[c];
+              const over = limit !== undefined && v > limit;
+              const w = limit !== undefined ? Math.min(100, (v / Math.max(limit, 1)) * 100) : (v / topCat) * 100;
+              return (
+                <li key={c} className={`cat-row ${over ? 'over' : ''} ${essentialIds.has(c) ? 'essential' : ''}`}>
+                  <span className="cat-name">
+                    {catName(state, c)}
+                    {essentialIds.has(c) && <span className="tag ess-tag">essential</span>}
+                    {over && <span className="tag over-tag">over</span>}
+                  </span>
+                  <span className="cat-amt num">
+                    {formatMoney(v)}
+                    {limit !== undefined && <span className="small"> / {formatMoney(limit)}</span>}
+                  </span>
+                  <span className="cat-track" aria-hidden>
+                    <span style={{ width: `${w}%` }} />
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        {Object.keys(limits).length > 0 && (
+          <div className="limits">
+            <h5>Category limits</h5>
+            {Object.entries(limits).map(([c, limit]) => (
+              <p key={c} className={(s.byCategory[c] ?? 0) > limit ? 'bad' : ''}>
+                {catName(state, c)}: {formatMoney(s.byCategory[c] ?? 0)} / {formatMoney(limit)}
+                {(s.byCategory[c] ?? 0) > limit ? ' (over)' : ''}
+              </p>
+            ))}
+          </div>
+        )}
+        <p className="help">Bars show each category's share of the largest one, or of its limit when you set one.</p>
+      </section>
+
+      <section aria-labelledby="st-recent">
+        <div className="sec-head">
+          <h4 id="st-recent">Recent transactions</h4>
+          <button type="button" className="btn tiny alt" onClick={() => onNav('ledger')}>
+            Open the Ledger
+          </button>
+        </div>
+        {recent.length === 0 ? (
+          <Empty
+            icon="feed"
+            title="Nothing in the ledger yet"
+            actions={
+              <button type="button" className="btn" onClick={() => onNav('add')}>
+                Add one by hand
+              </button>
+            }
+          >
+            The creature is hungry. Add an expense or import a CSV in the Ledger.
+          </Empty>
+        ) : (
+          <ul className="recent">
+            {recent.map((t) => (
+              <li key={t.id}>
+                <span className="recent-date num">{t.date}</span>
+                <span className="recent-desc">
+                  {t.description}
+                  <span className="small"> {catName(state, t.category)}</span>
+                </span>
+                <span className={`recent-amt num ${t.amountCents > 0 ? 'good' : ''}`}>{formatMoney(t.amountCents)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section aria-labelledby="st-muts">
+        <h4 id="st-muts">Mutations</h4>
+        {d.mutations.length === 0 ? (
+          <p>None yet. The creature is clean.</p>
+        ) : (
+          <>
+            <p className="help">Each one grew from real transactions. Open one to see the receipts.</p>
+            <div className="chips">
+              {d.mutations.map((m) => (
+                <button key={m.id} type="button" className={`chip mut-chip ${m.benign ? 'good' : ''}`} onClick={() => onInspect(m.id)}>
+                  <Icon name={m.benign ? 'star' : 'eye'} size={14} />
+                  {titleOf(m)}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+      </section>
       <div className="row">
         <button type="button" className="btn" onClick={() => onNav('add')}>
           Add expense
@@ -107,66 +311,131 @@ export function StatusView({ state, d, onInspect, onNav }: ViewProps & { onInspe
   );
 }
 
+const CARE: { act: CareAction; label: string; icon: IconName; hint: string; tone?: string }[] = [
+  { act: 'feed', label: 'Feed', icon: 'feed', hint: 'Raises mood and energy a little' },
+  { act: 'comfort', label: 'Comfort', icon: 'comfort', hint: 'Builds trust' },
+  { act: 'poke', label: 'Poke', icon: 'poke', hint: 'Gets a reaction. Too many pokes in a row annoy it, and sometimes it finds a trinket' },
+  { act: 'annoy', label: 'Tease', icon: 'tease', hint: 'Annoys it on purpose and lowers its mood', tone: 'alt' },
+];
+
 export function InteractView({ state, today, onAct, onTalk, onShred }: ViewProps & { onAct: (a: CareAction) => void; onTalk: () => void; onShred: (n: number) => void }) {
   const p = state.pet;
   return (
-    <div>
+    <div className="interact">
       <h3>Interact with {p.name}</h3>
-      <p className="small">{PERSONALITIES[p.personality].name}</p>
-      <Bar label="Mood" value={p.mood} tone="amber" />
-      <Bar label="Energy" value={p.energy} tone="green" />
-      <Bar label="Trust" value={p.trust} tone="purple" />
-      <div className="row">
-        <button type="button" className="btn" onClick={() => onAct('feed')}>
-          Feed
-        </button>
-        <button type="button" className="btn" onClick={() => onAct('comfort')}>
-          Comfort
-        </button>
-        <button type="button" className="btn" onClick={() => onAct('poke')}>
-          Poke
-        </button>
-        <button type="button" className="btn alt" onClick={() => onAct('annoy')}>
-          Tease
-        </button>
-        <button type="button" className="btn alt" onClick={onTalk}>
+      <p className="small">
+        {PERSONALITIES[p.personality].name}. {p.sleeping ? 'It is asleep. Wake it with the console button for livelier answers.' : `Feeling ${moodWord(p).toLowerCase()}.`}
+      </p>
+      <div className="meters">
+        <Bar label="Mood" value={p.mood} tone="amber" />
+        <Bar label="Energy" value={p.energy} tone="green" />
+        <Bar label="Trust" value={p.trust} tone="purple" />
+      </div>
+      <div className="care-grid" role="group" aria-label="Care actions">
+        {CARE.map((c) => (
+          <button key={c.act} type="button" className={`care-btn ${c.tone ?? ''}`} title={c.hint} aria-describedby={`care-${c.act}`} onClick={() => onAct(c.act)}>
+            <Icon name={c.icon} size={24} />
+            {c.label}
+          </button>
+        ))}
+        <button type="button" className="care-btn talk" title="It says something about your spending" aria-describedby="care-talk" onClick={onTalk}>
+          <Icon name="talk" size={24} />
           Ask it to talk
         </button>
       </div>
+      <ul className="care-hints small">
+        {CARE.map((c) => (
+          <li key={c.act} id={`care-${c.act}`}>
+            <strong>{c.label}:</strong> {c.hint}.
+          </li>
+        ))}
+        <li id="care-talk">
+          <strong>Talk:</strong> it comments on your spending in its own voice.
+        </li>
+      </ul>
       <MiniGame game={state.minigame} today={today} reduced={state.settings.reducedMotion} creature={p.name} onClaim={onShred} />
       <p className="small">Pokes: {p.pokes}. You can also poke by clicking the creature. Click a mutation to inspect it.</p>
-      <h4>Trinkets found</h4>
-      <p>{p.trinkets.length === 0 ? 'None. Keep poking, carefully.' : p.trinkets.map((t) => t.replace('-', ' ')).join(', ')} ({p.trinkets.length}/{TRINKETS.length})</p>
+      <h4>
+        Trinkets found ({p.trinkets.length}/{TRINKETS.length})
+      </h4>
+      <ul className="trinkets">
+        {TRINKETS.map((t) => {
+          const got = p.trinkets.includes(t);
+          return (
+            <li key={t} className={got ? 'got' : ''}>
+              <Icon name={got ? 'star' : 'lock'} size={14} />
+              {got ? t.replace('-', ' ') : 'Not found yet'}
+            </li>
+          );
+        })}
+      </ul>
+      {p.trinkets.length === 0 && <p className="small">None. Keep poking, carefully.</p>}
     </div>
   );
 }
 
-export function InspectView({ state, d, selected, onSelect, onRitual, txById }: ViewProps & { selected: string | null; onSelect: (id: string) => void; onRitual: (id: string) => void; txById: Map<string, Transaction> }) {
+export function InspectView({ state, d, selected, onSelect, onRitual, txById, onNav }: ViewProps & { selected: string | null; onSelect: (id: string) => void; onRitual: (id: string) => void; txById: Map<string, Transaction>; onNav?: (v: string) => void }) {
   const current = d.mutations.find((m) => m.id === selected) ?? d.mutations[0];
   return (
-    <div>
+    <div className="inspect">
       <h3>Inspect</h3>
-      {d.mutations.length === 0 && <p>Nothing to inspect. No mutations match your real spending.</p>}
-      <div className="chips">
+      {d.mutations.length === 0 ? (
+        <Empty
+          icon="inspect"
+          title="Nothing to inspect"
+          actions={
+            onNav && (
+              <>
+                <button type="button" className="btn" onClick={() => onNav('add')}>
+                  Add expense
+                </button>
+                <button type="button" className="btn alt" onClick={() => onNav('ledger')}>
+                  Import in the Ledger
+                </button>
+              </>
+            )
+          }
+        >
+          No mutations match your real spending. Mutations grow from patterns like repeated cafe visits or forgotten subscriptions.
+        </Empty>
+      ) : (
+        <p className="small">Pick a mutation. Its body part glows on the creature, and the card shows the transactions that grew it.</p>
+      )}
+      <div className="chips specimen-tags">
         {d.mutations.map((m) => (
-          <button key={m.id} type="button" className={`chip ${m.benign ? 'good' : ''}`} aria-pressed={current?.id === m.id} onClick={() => onSelect(m.id)}>
+          <button key={m.id} type="button" className={`chip mut-chip ${m.benign ? 'good' : ''}`} aria-pressed={current?.id === m.id} onClick={() => onSelect(m.id)}>
+            <Icon name={m.benign ? 'star' : 'eye'} size={14} />
             {titleOf(m)}
           </button>
         ))}
       </div>
-      {current && <MutationCard m={current} txById={txById} onRitual={onRitual} state={state} />}
+      {current && <MutationCard key={current.id} m={current} txById={txById} onRitual={onRitual} state={state} allLayers={d.mutations.flatMap((x) => x.layers)} />}
     </div>
   );
 }
 
-function MutationCard({ m, txById, onRitual, state }: { m: Mutation; txById: Map<string, Transaction>; onRitual: (id: string) => void; state: GameState }) {
+function MutationCard({ m, txById, onRitual, state, allLayers }: { m: Mutation; txById: Map<string, Transaction>; onRitual: (id: string) => void; state: GameState; allLayers: string[] }) {
   const ev = m.evidence;
   const rows = ev.txIds.map((id) => txById.get(id)).filter((t): t is Transaction => !!t);
   const pact = state.pacts.filter((p) => p.mutationId === m.id).at(-1);
   const progress = pact ? pactProgress(pact, state.transactions, state.config) : null;
+  const shown = rows.slice(0, 8);
+  const shownTotal = shown.reduce((n, t) => n + t.amountCents, 0);
   return (
-    <article className="card mutation-card" aria-label={`${m.name} evidence`}>
-      <h4>{titleOf(m)}</h4>
+    <article className={`card mutation-card ${m.benign ? 'benign' : ''}`} aria-label={`${m.name} evidence`}>
+      <header className="mc-head">
+        <div className="mc-specimen">
+          <PetCanvas stage={state.pet.stage} vessel={state.vessel} layers={allLayers} sleeping={false} mood={state.pet.mood} corruption={state.pet.corruption} reducedMotion horror={0} label={`${state.pet.name} with the ${m.bodyPart} outlined`} highlight={m.layers} still />
+        </div>
+        <div className="mc-title">
+          <p className="kicker">{m.benign ? 'Benign mutation' : 'Specimen record'}</p>
+          <h4>{titleOf(m)}</h4>
+          <p className="mc-meta">
+            {severityPips(m.severity)}
+            <span className="tag part-tag">{m.bodyPart}</span>
+          </p>
+        </div>
+      </header>
       <p>
         <strong>Body part:</strong> {m.bodyPart}. <span className="small">It is outlined on the creature while this card is open.</span>
       </p>
@@ -175,28 +444,35 @@ function MutationCard({ m, txById, onRitual, state }: { m: Mutation; txById: Map
       </p>
       {rows.length > 0 ? (
         <>
-          <h5>Transactions responsible ({ev.count > rows.length ? `showing ${Math.min(rows.length, 8)} of ${ev.count}` : ev.count})</h5>
-          <table className="tx">
-            <caption className="sr-only">Real transactions behind {m.name}</caption>
-            <thead>
-              <tr>
-                <th scope="col">Date</th>
-                <th scope="col">Description</th>
-                <th scope="col">Amount</th>
-                <th scope="col">Why it counts</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.slice(0, 8).map((t) => (
-                <tr key={t.id}>
-                  <td>{t.date}</td>
-                  <td>{t.description}</td>
-                  <td>{formatMoney(t.amountCents)}</td>
-                  <td>{whyCounts(m, t)}</td>
+          <h5>Transactions responsible ({ev.count > shown.length ? `showing ${shown.length} of ${ev.count}` : ev.count})</h5>
+          <div className="table-wrap">
+            <table className="tx evidence-tx">
+              <caption className="sr-only">Real transactions behind {m.name}</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Date</th>
+                  <th scope="col">Description</th>
+                  <th scope="col" className="amt">
+                    Amount
+                  </th>
+                  <th scope="col">Why it counts</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {shown.map((t) => (
+                  <tr key={t.id}>
+                    <td className="num">{t.date}</td>
+                    <td>{t.description}</td>
+                    <td className="amt num">{formatMoney(t.amountCents)}</td>
+                    <td className="why-cell">{whyCounts(m, t)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="help">
+            The {shown.length} rows shown add up to <span className="num">{formatMoney(shownTotal)}</span>.
+          </p>
         </>
       ) : (
         <p className="small">No single transaction is responsible. This one comes from your overall totals.</p>
@@ -222,6 +498,7 @@ function MutationCard({ m, txById, onRitual, state }: { m: Mutation; txById: Map
       </div>
       {!m.benign && (
         <button type="button" className="btn" onClick={() => onRitual(m.id)}>
+          <Icon name="ritual" size={16} />
           Perform ritual against this
         </button>
       )}
@@ -230,212 +507,393 @@ function MutationCard({ m, txById, onRitual, state }: { m: Mutation; txById: Map
 }
 
 const TABS = ['Mutations', 'Evidence', 'Transactions', 'Evolution', 'Rituals', 'Pacts', 'Artifacts', 'Badges', 'Haunting Report', 'Dialogue'] as const;
+type GTab = (typeof TABS)[number];
+const TAB_INTRO: Record<GTab, string> = {
+  Mutations: 'Every mutation the creature can grow. Discovered ones are growing on it now.',
+  Evidence: 'The incident report: what the ledger says this period.',
+  Transactions: 'Every transaction in the current period, newest first.',
+  Evolution: 'How the creature changed stage over time.',
+  Rituals: 'Exorcisms performed. They calm the creature and never change your money.',
+  Pacts: 'Promises sworn in rituals, checked against your real transactions.',
+  Artifacts: 'Relics found by keeping up good habits.',
+  Badges: 'Marks earned for streaks and restraint.',
+  'Haunting Report': 'A shareable card with aggregate values only.',
+  Dialogue: 'Everything it said to you, and its private diary.',
+};
 
-export function GrimoireView({ state, d, today }: ViewProps) {
-  const [tab, setTab] = useState<(typeof TABS)[number]>('Mutations');
+export function GrimoireView({ state, d, today, onNav }: ViewProps & { onNav?: (v: string) => void }) {
+  const [tab, setTab] = useState<GTab>('Mutations');
+  const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const g = state.grimoire;
+  const found = MUTATION_REGISTRY.filter((def) => d.mutations.some((x) => x.id === def.id)).length;
+  const onKey = (e: React.KeyboardEvent, i: number) => {
+    const n = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? i + 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? i - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? TABS.length - 1 : null;
+    if (n === null) return;
+    e.preventDefault();
+    const j = (n + TABS.length) % TABS.length;
+    setTab(TABS[j]);
+    tabRefs.current[j]?.focus();
+  };
+  const idOf = (t: GTab) => `gt-${t.replace(/\s+/g, '-').toLowerCase()}`;
+  const ritualBtn = onNav && (
+    <button type="button" className="btn" onClick={() => onNav('ritual')}>
+      Begin a ritual
+    </button>
+  );
   return (
-    <div>
+    <div className="grimoire">
       <h3>Grimoire</h3>
-      <div className="tabs" role="tablist">
-        {TABS.map((t) => (
-          <button key={t} type="button" role="tab" aria-selected={tab === t} className={`tab ${tab === t ? 'on' : ''}`} onClick={() => setTab(t)}>
-            {t}
-          </button>
-        ))}
-      </div>
-      <div role="tabpanel">
-        {tab === 'Mutations' && (
-          <ul className="list">
-            {MUTATION_REGISTRY.map((def) => {
-              const m = d.mutations.find((x) => x.id === def.id);
-              return <li key={def.id}>{m ? `${titleOf(m)}: ${m.evidence.summary}` : `${def.name.toUpperCase()}: not present`}</li>;
-            })}
-          </ul>
-        )}
-        {tab === 'Evidence' && (
-          <ul className="list">
-            {buildIncidentReport({ analysis: d.ctx, stage: state.pet.stage, mutations: d.mutations }).map((l) => (
-              <li key={l}>{l}</li>
+      <p className="small">
+        The cursed encyclopedia of {state.pet.name}: {found} of {MUTATION_REGISTRY.length} mutations discovered, {g.artifacts.length} of {ARTIFACTS.length} artifacts and {g.badges.length} of {BADGES.length} badges collected.
+      </p>
+      <div className="book">
+        <div className="tabs bookmarks" role="tablist" aria-label="Grimoire chapters">
+          {TABS.map((t, i) => (
+            <button
+              key={t}
+              ref={(el) => {
+                tabRefs.current[i] = el;
+              }}
+              id={idOf(t)}
+              type="button"
+              role="tab"
+              aria-selected={tab === t}
+              aria-controls="grimoire-page"
+              tabIndex={tab === t ? 0 : -1}
+              className={`tab ${tab === t ? 'on' : ''}`}
+              onClick={() => setTab(t)}
+              onKeyDown={(e) => onKey(e, i)}
+            >
+              {t}
+            </button>
+          ))}
+        </div>
+        <div role="tabpanel" id="grimoire-page" aria-labelledby={idOf(tab)} className="page" key={tab}>
+          <p className="page-intro">{TAB_INTRO[tab]}</p>
+          {tab === 'Mutations' && (
+            <ul className="entries">
+              {MUTATION_REGISTRY.map((def) => {
+                const m = d.mutations.find((x) => x.id === def.id);
+                return (
+                  <li key={def.id} className={`entry ${m ? 'found' : 'unknown'} ${def.benign ? 'benign' : ''}`}>
+                    <span className="entry-seal" aria-hidden>
+                      <Icon name={m ? (def.benign ? 'star' : 'eye') : 'lock'} size={18} />
+                    </span>
+                    <div>
+                      <p className="entry-name">{m ? titleOf(m) : def.name.toUpperCase()}</p>
+                      <p className="entry-status">{m ? `Discovered on the ${def.bodyPart}` : `Undiscovered. Grows on the ${def.bodyPart}`}</p>
+                      <p className="small">{m ? m.evidence.summary : `Not present. ${def.rule}`}</p>
+                      {m && severityPips(m.severity)}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          {tab === 'Evidence' && (
+            <ol className="journal">
+              {buildIncidentReport({ analysis: d.ctx, stage: state.pet.stage, mutations: d.mutations }).map((l) => (
+                <li key={l}>{l}</li>
+              ))}
+            </ol>
+          )}
+          {tab === 'Transactions' &&
+            (d.ctx.txs.length === 0 ? (
+              <Empty
+                icon="ledger"
+                title="No transactions this period"
+                actions={
+                  onNav && (
+                    <button type="button" className="btn" onClick={() => onNav('ledger')}>
+                      Open the Ledger
+                    </button>
+                  )
+                }
+              >
+                Import a CSV or add an expense and they are recorded here.
+              </Empty>
+            ) : (
+              <div className="table-wrap">
+                <table className="tx">
+                  <thead>
+                    <tr>
+                      <th scope="col">Date</th>
+                      <th scope="col">Description</th>
+                      <th scope="col">Category</th>
+                      <th scope="col" className="amt">
+                        Amount
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {[...d.ctx.txs].reverse().map((t) => (
+                      <tr key={t.id}>
+                        <td className="num">{t.date}</td>
+                        <td>{t.description}</td>
+                        <td>{catName(state, t.category)}</td>
+                        <td className={`amt num ${t.amountCents > 0 ? 'good' : ''}`}>{formatMoney(t.amountCents)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             ))}
-          </ul>
-        )}
-        {tab === 'Transactions' && (
-          <table className="tx">
-            <thead>
-              <tr>
-                <th>Date</th>
-                <th>Description</th>
-                <th>Category</th>
-                <th>Amount</th>
-              </tr>
-            </thead>
-            <tbody>
-              {[...d.ctx.txs].reverse().map((t) => (
-                <tr key={t.id}>
-                  <td>{t.date}</td>
-                  <td>{t.description}</td>
-                  <td>{catName(state, t.category)}</td>
-                  <td>{formatMoney(t.amountCents)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-        {tab === 'Evolution' &&
-          (g.evolutions.length === 0 ? (
-            <p>No evolutions recorded yet. Current stage: {state.pet.stage}.</p>
-          ) : (
-            <ul className="list">
-              {g.evolutions.map((e, i) => (
-                <li key={i}>
-                  {e.date}: {e.from} to {e.to}
-                  {e.mutationIds.length ? ` (${e.mutationIds.join(', ')})` : ''}
-                </li>
-              ))}
-            </ul>
-          ))}
-        {tab === 'Rituals' && <p>{state.ritualsCompleted} rituals completed. Rituals change only the creature's mood and trust. They never change your transactions.</p>}
-        {tab === 'Pacts' &&
-          (state.pacts.length === 0 ? (
-            <p>No pacts sworn. Complete a ritual to swear one.</p>
-          ) : (
-            <ul className="list real-box">
-              <li className="tag real-tag">REAL RECOVERY, measured from your transactions</li>
-              {state.pacts.map((p, i) => {
-                const pr = pactProgress(p, state.transactions, state.config);
-                return (
-                  <li key={i}>
-                    {p.label} (sworn {p.sworn}): {pr.purchasesSince} matching purchases, {formatMoney(-pr.spentSinceCents)} since. {p.description}
+          {tab === 'Evolution' &&
+            (g.evolutions.length === 0 ? (
+              <Empty icon="egg" title="No evolutions recorded yet">
+                Current stage: {state.pet.stage}. When spending pushes it into a new stage, the date is written here.
+              </Empty>
+            ) : (
+              <ol className="timeline">
+                {g.evolutions.map((e, i) => (
+                  <li key={i} className={`tl-${e.to}`}>
+                    <span className="tl-date num">{e.date}</span>
+                    <span className="tl-text">
+                      <strong className={`stage-word-${e.from}`}>{e.from}</strong> to <strong className={`stage-word-${e.to}`}>{e.to}</strong>
+                      {e.mutationIds.length ? <span className="small"> ({e.mutationIds.join(', ')})</span> : null}
+                    </span>
                   </li>
-                );
-              })}
-              <li>Pacts kept so far: {pactsKept(state.pacts, state.transactions, today, state.config)}</li>
-            </ul>
-          ))}
-        {tab === 'Artifacts' && (
-          <ul className="list">
-            {ARTIFACTS.map((a) => {
-              const got = g.artifacts.find((x) => x.id === a.id);
-              return (
-                <li key={a.id} className={got ? 'good' : 'dim'}>
-                  {got ? `${a.name} (found ${got.date})` : `??? ${a.name}`}: {a.description}
-                </li>
-              );
-            })}
-          </ul>
-        )}
-        {tab === 'Badges' && (
-          <div>
-            <p>
-              Visit streak: {g.visits.streak} day{g.visits.streak === 1 ? '' : 's'} (best {g.visits.best}). Days without delivery: {noDeliveryStreak(state.transactions, state.config, d.asOf)}. Feedings: {state.minigame.plays}.
-            </p>
-            <ul className="list">
-              {BADGES.map((b) => {
-                const got = g.badges.find((x) => x.id === b.id);
-                return (
-                  <li key={b.id} className={got ? 'good' : 'dim'}>
-                    {got ? `${b.name} (earned ${got.date})` : `??? ${b.name}`}: {b.description}
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        )}
-        {tab === 'Haunting Report' && <HauntingCard report={buildHauntingReport(d.ctx, d.mutations, state.pet.stage, state.pet.name, g.visits.streak)} />}
-        {tab === 'Dialogue' && (
-          <div>
-            <ul className="list">{state.dialogueLog.length === 0 ? <li>Silence so far.</li> : [...state.dialogueLog].reverse().map((l, i) => <li key={i}>{l}</li>)}</ul>
-            <h4>Diary</h4>
-            <ul className="list">{g.diary.length === 0 ? <li>Empty.</li> : [...g.diary].reverse().map((e, i) => <li key={i}>{e.date}: {e.text}</li>)}</ul>
-          </div>
-        )}
+                ))}
+              </ol>
+            ))}
+          {tab === 'Rituals' &&
+            (state.ritualsCompleted === 0 ? (
+              <Empty icon="ritual" title="No rituals performed" actions={ritualBtn}>
+                Rituals change only the creature's mood and trust. They never change your transactions.
+              </Empty>
+            ) : (
+              <div className="ritual-count">
+                <p className="big-money num">{state.ritualsCompleted}</p>
+                <p>{state.ritualsCompleted} rituals completed. Rituals change only the creature's mood and trust. They never change your transactions.</p>
+              </div>
+            ))}
+          {tab === 'Pacts' &&
+            (state.pacts.length === 0 ? (
+              <Empty icon="shield" title="No pacts sworn" actions={ritualBtn}>
+                Complete a ritual to swear one. Each pact is then checked against your real transactions.
+              </Empty>
+            ) : (
+              <ul className="list real-box pacts">
+                <li className="tag real-tag">REAL RECOVERY, measured from your transactions</li>
+                {state.pacts.map((p, i) => {
+                  const pr = pactProgress(p, state.transactions, state.config);
+                  return (
+                    <li key={i} className="pact">
+                      <strong>{p.label}</strong> <span className="small">(sworn {p.sworn})</span>: {pr.purchasesSince} matching purchases, <span className="num">{formatMoney(-pr.spentSinceCents)}</span> since. {p.description}
+                    </li>
+                  );
+                })}
+                <li>Pacts kept so far: {pactsKept(state.pacts, state.transactions, today, state.config)}</li>
+              </ul>
+            ))}
+          {tab === 'Artifacts' && (
+            <>
+              {g.artifacts.length === 0 && <p className="small">No artifacts yet. Each locked slot says how to earn it.</p>}
+              <ul className="relics">
+                {ARTIFACTS.map((a) => {
+                  const got = g.artifacts.find((x) => x.id === a.id);
+                  return (
+                    <li key={a.id} className={`relic ${got ? 'good got' : 'dim'}`}>
+                      <span className="relic-medal" aria-hidden>
+                        <Icon name={got ? 'star' : 'lock'} size={22} />
+                      </span>
+                      <span>
+                        {got ? `${a.name} (found ${got.date})` : `??? ${a.name}`}: {a.description}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </>
+          )}
+          {tab === 'Badges' && (
+            <div>
+              <p>
+                Visit streak: {g.visits.streak} day{g.visits.streak === 1 ? '' : 's'} (best {g.visits.best}). Days without delivery: {noDeliveryStreak(state.transactions, state.config, d.asOf)}. Feedings: {state.minigame.plays}.
+              </p>
+              {g.badges.length === 0 && <p className="small">No badges yet. Each locked slot says how to earn it.</p>}
+              <ul className="relics">
+                {BADGES.map((b) => {
+                  const got = g.badges.find((x) => x.id === b.id);
+                  return (
+                    <li key={b.id} className={`relic badge ${got ? 'good got' : 'dim'}`}>
+                      <span className="relic-medal" aria-hidden>
+                        <Icon name={got ? 'shield' : 'lock'} size={22} />
+                      </span>
+                      <span>
+                        {got ? `${b.name} (earned ${got.date})` : `??? ${b.name}`}: {b.description}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
+          {tab === 'Haunting Report' && <HauntingCard report={buildHauntingReport(d.ctx, d.mutations, state.pet.stage, state.pet.name, g.visits.streak)} />}
+          {tab === 'Dialogue' && (
+            <div className="diary">
+              <h4>What it said</h4>
+              {state.dialogueLog.length === 0 ? (
+                <Empty icon="talk" title="Silence so far.">
+                  Ask it to talk from Interact, or wait. It speaks up on its own.
+                </Empty>
+              ) : (
+                <ol className="journal said">
+                  {[...state.dialogueLog].reverse().map((l, i) => (
+                    <li key={i}>{l}</li>
+                  ))}
+                </ol>
+              )}
+              <h4>Diary</h4>
+              {g.diary.length === 0 ? (
+                <p className="small">Empty. It writes here when it finds trinkets or seals pacts.</p>
+              ) : (
+                <ul className="list journal">
+                  {[...g.diary].reverse().map((e, i) => (
+                    <li key={i}>
+                      <span className="num small">{e.date}</span> {e.text}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
 }
 
-export function LedgerView({ state, onSetCategory, onDelete, onConfig, onImport }: ViewProps & { onSetCategory: (id: string, cat: string) => void; onDelete: (id: string) => void; onConfig: (c: GameState['config']) => void; onImport: (txs: Transaction[], note: string) => void }) {
+export function LedgerView({ state, onSetCategory, onDelete, onConfig, onImport, onNav }: ViewProps & { onSetCategory: (id: string, cat: string) => void; onDelete: (id: string) => void; onConfig: (c: GameState['config']) => void; onImport: (txs: Transaction[], note: string) => void; onNav?: (v: string) => void }) {
   const [limit, setLimit] = useState(40);
   const [newCat, setNewCat] = useState('');
   const [essential, setEssential] = useState(false);
+  const [catMsg, setCatMsg] = useState('');
   const rows = [...state.transactions].reverse().slice(0, limit);
   const addCat = (e: React.FormEvent) => {
     e.preventDefault();
     const name = newCat.trim();
-    if (!name) return;
+    if (!name) return setCatMsg('Type a name first, for example Board games.');
     const id = name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    if (!/[a-z0-9]/.test(id)) return setCatMsg('Use at least one letter or number in the name.');
+    const exists = state.config.categories.some((c) => c.id === id);
     onConfig(upsertCategory(state.config, { id, name, essential, keywords: [id] }));
+    setCatMsg(exists ? `Updated ${name}.` : `Added ${name}. You can now choose it on any transaction above.`);
     setNewCat('');
   };
+  const out = state.transactions.filter((t) => t.amountCents < 0).length;
   return (
-    <div>
+    <div className="ledger">
       <h3>Ledger and categories</h3>
       <p className="small">Change a category and the creature re-reads your spending. Marking a category essential means it is never roasted.</p>
-      <table className="tx">
-        <thead>
-          <tr>
-            <th>Date</th>
-            <th>Description</th>
-            <th>Category</th>
-            <th>Amount</th>
-            <th />
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((t) => (
-            <tr key={t.id}>
-              <td>{t.date}</td>
-              <td>{t.description}</td>
-              <td>
-                <select aria-label={`Category for ${t.description}`} value={t.category} onChange={(e) => onSetCategory(t.id, e.target.value)}>
-                  {state.config.categories.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
-              </td>
-              <td>{formatMoney(t.amountCents)}</td>
-              <td>
-                <button type="button" className="btn tiny alt" aria-label={`Delete ${t.description}`} onClick={() => onDelete(t.id)}>
-                  Remove
-                </button>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      {state.transactions.length === 0 ? (
+        <Empty
+          icon="ledger"
+          title="No transactions yet."
+          actions={
+            onNav && (
+              <button type="button" className="btn" onClick={() => onNav('add')}>
+                Add expense
+              </button>
+            )
+          }
+        >
+          The ledger is empty, so the creature has nothing to react to. Add one by hand, or drop a bank CSV in the import box below.
+        </Empty>
+      ) : (
+        <>
+          <ul className="import-tally ledger-tally" aria-label="Ledger summary">
+            <li>
+              <strong className="num">{state.transactions.length}</strong> transactions
+            </li>
+            <li>
+              <strong className="num">{out}</strong> money out
+            </li>
+            <li className="good">
+              <strong className="num">{state.transactions.length - out}</strong> money in
+            </li>
+          </ul>
+          <div className="table-wrap ledger-wrap">
+            <table className="tx ledger-tx">
+              <caption className="sr-only">All transactions, newest first</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Date</th>
+                  <th scope="col">Description</th>
+                  <th scope="col">Category</th>
+                  <th scope="col" className="amt">
+                    Amount
+                  </th>
+                  <th scope="col">
+                    <span className="sr-only">Remove</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((t) => (
+                  <tr key={t.id}>
+                    <td className="num">{t.date}</td>
+                    <td className="desc">{t.description}</td>
+                    <td>
+                      <select aria-label={`Category for ${t.description}`} value={t.category} onChange={(e) => onSetCategory(t.id, e.target.value)}>
+                        {state.config.categories.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.name}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
+                    <td className={`amt num ${t.amountCents > 0 ? 'good' : ''}`}>{formatMoney(t.amountCents)}</td>
+                    <td>
+                      <button type="button" className="btn tiny alt" aria-label={`Delete ${t.description}`} onClick={() => onDelete(t.id)}>
+                        Remove
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="small">
+            Showing {Math.min(limit, state.transactions.length)} of {state.transactions.length}, newest first. Remove deletes a row from this browser only.
+          </p>
+        </>
+      )}
       {state.transactions.length > limit && (
         <button type="button" className="btn alt" onClick={() => setLimit(limit + 60)}>
           Show more
         </button>
       )}
-      {state.transactions.length === 0 && <p>No transactions yet.</p>}
-      <h4>Categories</h4>
-      <ul className="list">
-        {state.config.categories.map((c) => (
-          <li key={c.id}>
-            <label className="check">
-              <input type="checkbox" checked={c.essential} onChange={(e) => onConfig(upsertCategory(state.config, { ...c, essential: e.target.checked }))} /> {c.name} is essential
-            </label>
-          </li>
-        ))}
-      </ul>
-      <form className="form" onSubmit={addCat}>
-        <label>
-          New category
-          <input value={newCat} onChange={(e) => setNewCat(e.target.value)} />
-        </label>
-        <label className="check">
-          <input type="checkbox" checked={essential} onChange={(e) => setEssential(e.target.checked)} /> Essential
-        </label>
-        <button type="submit" className="btn">
-          Add category
-        </button>
-      </form>
-      <h4>Import more data</h4>
-      <DataImporter existing={state.transactions} config={state.config} onImport={onImport} showDemo={false} />
+      <section className="ledger-sec" aria-labelledby="lg-cats">
+        <h4 id="lg-cats">Categories</h4>
+        <p className="help">Essential categories (rent, groceries and the like) are never counted against your budget.</p>
+        <ul className="cat-toggles">
+          {state.config.categories.map((c) => (
+            <li key={c.id} className={c.essential ? 'on' : ''}>
+              <label className="check">
+                <input type="checkbox" checked={c.essential} onChange={(e) => onConfig(upsertCategory(state.config, { ...c, essential: e.target.checked }))} /> {c.name} is essential
+              </label>
+            </li>
+          ))}
+        </ul>
+        <form className="form cat-form" onSubmit={addCat}>
+          <label>
+            New category
+            <input value={newCat} onChange={(e) => (setNewCat(e.target.value), setCatMsg(''))} placeholder="Board games" />
+          </label>
+          <label className="check">
+            <input type="checkbox" checked={essential} onChange={(e) => setEssential(e.target.checked)} /> Essential
+          </label>
+          <button type="submit" className="btn">
+            Add category
+          </button>
+          {catMsg && <p className="note">{catMsg}</p>}
+        </form>
+      </section>
+      <section className="ledger-sec" aria-labelledby="lg-import">
+        <h4 id="lg-import">Import more data</h4>
+        <DataImporter existing={state.transactions} config={state.config} onImport={onImport} showDemo={false} />
+      </section>
     </div>
   );
 }

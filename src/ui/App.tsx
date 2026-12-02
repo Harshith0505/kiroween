@@ -538,16 +538,7 @@ export function App({ store: injected }: { store?: DataStore }) {
   if (!game.onboarded) {
     return (
       <Shell game={game} reduced={reduced}>
-      {deletedElsewhere && (
-        <div className="notices" role="alert">
-          <div className="notice fake">
-            All data was deleted in another tab. This tab did not save anything. Start again below.
-            <button type="button" className="btn tiny alt" onClick={() => setDeletedElsewhere(false)}>
-              Dismiss
-            </button>
-          </div>
-        </div>
-      )}
+      {deletedElsewhere && <DeletedElsewhere onDismiss={() => setDeletedElsewhere(false)} />}
       {recovery && (
         <RecoveryNotice
           store={store}
@@ -612,16 +603,7 @@ export function App({ store: injected }: { store?: DataStore }) {
           ))}
         </nav>
       </header>
-      {deletedElsewhere && (
-        <div className="notices" role="alert">
-          <div className="notice fake">
-            All data was deleted in another tab. This tab did not save anything. Start again below.
-            <button type="button" className="btn tiny alt" onClick={() => setDeletedElsewhere(false)}>
-              Dismiss
-            </button>
-          </div>
-        </div>
-      )}
+      {deletedElsewhere && <DeletedElsewhere onDismiss={() => setDeletedElsewhere(false)} />}
       {recovery && (
         <RecoveryNotice
           store={store}
@@ -633,7 +615,13 @@ export function App({ store: injected }: { store?: DataStore }) {
       )}
       {saveFailed && (
         <div className="notices" role="alert">
-          <div className="notice fake">Your data could not be saved. Browser storage is full or blocked. Export your data now so nothing is lost.</div>
+          <div className="notice fake notice-system">
+            <Icon name="warn" size={18} />
+            <span>Your data could not be saved. Browser storage is full or blocked. Export your data now so nothing is lost.</span>
+            <button type="button" className="btn tiny" onClick={exportData}>
+              Export now
+            </button>
+          </div>
         </div>
       )}
       {notices.length > 0 && (
@@ -764,14 +752,25 @@ export function App({ store: injected }: { store?: DataStore }) {
             <div className="view" key={view}>
             {view === 'status' && <StatusView state={game} d={d} today={today} onInspect={(id) => (setSelected(id), setView('inspect'))} onNav={(v) => go(v as View)} />}
             {view === 'interact' && <InteractView state={game} d={d} today={today} onAct={act} onTalk={talk} onShred={shred} />}
-            {view === 'inspect' && <InspectView state={game} d={d} today={today} selected={selected} onSelect={setSelected} txById={txById} onRitual={(id) => (setRitualFor(id), setView('ritual'))} />}
-            {view === 'grimoire' && <GrimoireView state={game} d={d} today={today} />}
+            {view === 'inspect' && <InspectView state={game} d={d} today={today} selected={selected} onSelect={setSelected} txById={txById} onRitual={(id) => (setRitualFor(id), setView('ritual'))} onNav={(v) => go(v as View)} />}
+            {view === 'grimoire' && <GrimoireView state={game} d={d} today={today} onNav={(v) => (v === 'ritual' && setRitualFor(null), go(v as View))} />}
             {view === 'ritual' && <RitualView key={ritualFor ?? 'any'} mutations={d.mutations} pet={pet} today={today} reduced={reduced} initialMutation={ritualFor} onComplete={completeRitualUi} onCancel={() => setView('status')} />}
             {view === 'add' && (
-              <div>
+              <div className="add-view">
                 <h3>Add expense</h3>
                 <p className="small">{pet.name} will react and may evolve.</p>
-                <AddExpenseForm state={game} defaultDate={d.asOf > today ? today : d.asOf} onAdd={addTx} />
+                <div className="receipt-card">
+                  <p className="receipt-head" aria-hidden>
+                    <span>RECEIPT FOR {pet.name.toUpperCase()}</span>
+                    <span>No. {String(game.transactions.length + 1).padStart(4, '0')}</span>
+                  </p>
+                  <AddExpenseForm state={game} defaultDate={d.asOf > today ? today : d.asOf} onAdd={addTx} />
+                </div>
+                <ul className="add-notes small">
+                  <li>Spending lowers health when it pushes you over budget, and can grow mutations.</li>
+                  <li>Tick Money in for a refund or income. Refunds are netted against the purchase.</li>
+                  <li>Many purchases at once? Import a bank CSV in the Ledger instead.</li>
+                </ul>
               </div>
             )}
             {view === 'ledger' && (
@@ -779,6 +778,7 @@ export function App({ store: injected }: { store?: DataStore }) {
                 state={game}
                 d={d}
                 today={today}
+                onNav={(v) => go(v as View)}
                 onSetCategory={(id, cat) => {
                   const r = commit((s) => {
                     const t = s.transactions.find((x) => x.id === id);
@@ -826,6 +826,20 @@ export function App({ store: injected }: { store?: DataStore }) {
         <PossessionLunge name={pet.name} stage={pet.stage} vessel={game.vessel} layers={layers} line={lunge.line} mode={lunge.mode} origin={lunge.origin} onDone={() => setLunge(null)} />
       )}
     </Shell>
+  );
+}
+
+function DeletedElsewhere({ onDismiss }: { onDismiss: () => void }) {
+  return (
+    <div className="notices" role="alert">
+      <div className="notice fake notice-system">
+        <Icon name="warn" size={18} />
+        <span>All data was deleted in another tab. This tab did not save anything. Start again below.</span>
+        <button type="button" className="btn tiny alt" onClick={onDismiss}>
+          Dismiss
+        </button>
+      </div>
+    </div>
   );
 }
 
