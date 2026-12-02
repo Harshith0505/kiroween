@@ -58,7 +58,7 @@ html, body { margin: 0; background: var(--bg); color: var(--ink); font-family: v
 .btn { background: #2d5a3e; color: #f0fff4; border: 2px solid #5cf08a; padding: 8px 14px; cursor: pointer; font: inherit; font-weight: 600; border-radius: 3px; margin: 4px 4px 4px 0; display: inline-block; }
 .btn.alt { background: #1c1730; border-color: var(--purple); color: #d8c8ff; }
 .btn.danger { background: #5a1420; border-color: var(--crimson); color: #ffd0d8; }
-.btn.tiny { padding: 2px 8px; font-size: 12px; }
+.btn.tiny { padding: 2px 8px; font-size: 12px; min-height: 28px; }
 .btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .btn.file input { display: none; }
 .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }

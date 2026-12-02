@@ -387,6 +387,67 @@ describe('cross-tab generation guard', () => {
   });
 });
 
+describe('stale write racing a delete-all and a new generation', () => {
+  const snapshot = (m: ReturnType<typeof memoryKv>, keys: string[]) => keys.map((k) => [k, m.getItem(k)]);
+  it('a paused old-generation write cannot overwrite or delete the new generation', () => {
+    const base = memoryKv();
+    const writes: string[] = [];
+    let beforePrimaryWrite: (() => void) | null = null;
+    // Tab A's view of storage. It pauses right before its primary write, while tab B uses `base` directly.
+    const aKv = {
+      getItem: (k: string) => base.getItem(k),
+      removeItem: (k: string) => base.removeItem(k),
+      setItem: (k: string, v: string) => {
+        if (k === 'k' && beforePrimaryWrite) {
+          const run = beforePrimaryWrite;
+          beforePrimaryWrite = null;
+          run();
+        }
+        writes.push(k);
+        base.setItem(k, v);
+      },
+    };
+    const a = createStore(aKv, 'k');
+    a.save({ ...emptyData(), transactions: [tx('old#0')] });
+    a.load();
+    const b = createStore(base, 'k');
+    let bSaved: AppData | null = null;
+    beforePrimaryWrite = () => {
+      b.load();
+      b.reset();
+      bSaved = b.save({ ...emptyData(), transactions: [tx('new#0', 'Fresh')] });
+      expect(createStore(base, 'k').load().transactions.map((t) => t.id)).toEqual(['new#0']);
+    };
+    expect(() => a.save({ ...emptyData(), transactions: [tx('old#0'), tx('old#1')] })).toThrow(StaleGenerationError);
+    expect(bSaved).not.toBeNull();
+    // B's data and the generation counter are intact.
+    expect(base.getItem('k:gen')).toBe('1');
+    const fresh = createStore(base, 'k');
+    expect(fresh.load().transactions.map((t) => t.id)).toEqual(['new#0']);
+    expect(fresh.status()).toBe('ok');
+    // The stale tab left nothing behind in the old namespace, and wrote nothing into the new one.
+    for (const k of ['k', 'k:good', 'k:v1-backup', 'k:corrupt.1', 'k:corrupt.2', 'k:corrupt.3']) expect(base.getItem(k)).toBeNull();
+    const before = snapshot(base, ['k:g1', 'k:g1:good', 'k:g1:corrupt.1', 'k:g1:v1-backup']);
+    expect(() => a.save(emptyData())).toThrow(StaleGenerationError);
+    expect(snapshot(base, ['k:g1', 'k:g1:good', 'k:g1:corrupt.1', 'k:g1:v1-backup'])).toEqual(before);
+    expect(writes.filter((k) => k.startsWith('k:g1'))).toEqual([]);
+  });
+
+  it('a paused old-generation backup write cannot land in the new generation', () => {
+    const base = memoryKv();
+    const a = createStore(base, 'k');
+    a.save({ ...emptyData(), transactions: [tx('old#0')] });
+    const b = createStore(base, 'k');
+    b.reset();
+    b.save({ ...emptyData(), transactions: [tx('new#0')] });
+    const before = [...Array(1)].map(() => base.getItem('k:g1'));
+    base.setItem('k:g1:corrupt.1', 'sentinel');
+    expect(() => a.save({ ...emptyData(), transactions: [tx('old#0'), tx('old#1')] })).toThrow(StaleGenerationError);
+    expect(base.getItem('k:g1')).toBe(before[0]);
+    expect(base.getItem('k:g1:corrupt.1')).toBe('sentinel');
+  });
+});
+
 describe('simultaneous edits across tabs', () => {
   const seed = (): { kv: ReturnType<typeof memoryKv>; a: ReturnType<typeof createStore>; b: ReturnType<typeof createStore>; base: AppData } => {
     const kv = memoryKv();

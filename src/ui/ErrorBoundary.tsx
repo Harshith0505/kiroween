@@ -1,5 +1,6 @@
 import { Component } from 'react';
 import type { ErrorInfo, ReactNode } from 'react';
+import { currentPrimaryKey } from '../storage';
 import type { DataStore } from '../storage';
 import { downloadBackups } from './Recovery';
 
@@ -22,7 +23,7 @@ export class ErrorBoundary extends Component<Props, { error: Error | null }> {
 
   private currentRaw(): string | null {
     try {
-      return localStorage.getItem('debt-goblin:v1');
+      return localStorage.getItem(currentPrimaryKey(localStorage));
     } catch {
       return null;
     }

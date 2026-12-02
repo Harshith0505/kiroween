@@ -42,7 +42,54 @@ describe('amount parsing is strict', () => {
   });
 });
 
+describe('malformed spacing, apostrophes and fractional grouping', () => {
+  it.each(['1 2.34', "1'2.34", '1.2 3', '1 23.45', '12 34.56', "1'23'456.00", "1 234'567", '1 234.5 6', '1,234 567', '1 2 3', '1  234', '1 234.567'])('rejects %s', (v) => {
+    expect(parseAmountToCents(v)).toBeNull();
+  });
+  it.each([
+    ['1 234.56', 123456],
+    ["1'234.56", 123456],
+    ['1 234 567,89', 123456789],
+    ["1'234'567.00", 123456700],
+    ['$ 1 234.50', 123450],
+    ['(1 234.50)', -123450],
+    ['1 234,5', 123450],
+  ])('keeps valid grouping %s', (v, c) => {
+    expect(parseAmountToCents(v)).toBe(c);
+  });
+  it('property: grouping a number into 3-digit groups with a space or apostrophe round trips', () => {
+    fc.assert(
+      fc.property(fc.integer({ min: 1000, max: 999999999 }), fc.integer({ min: 0, max: 99 }), fc.constantFrom(' ', "'"), (n, c, sep) => {
+        const grouped = String(n).replace(/\B(?=(\d{3})+(?!\d))/g, sep);
+        return parseAmountToCents(`${grouped}.${String(c).padStart(2, '0')}`) === n * 100 + c;
+      }),
+    );
+  });
+  it('property: moving a space or apostrophe to a non-3-digit boundary never yields an amount', () => {
+    fc.assert(
+      fc.property(fc.integer({ min: 1000, max: 99999999 }), fc.integer({ min: 0, max: 99 }), fc.constantFrom(' ', "'"), fc.integer({ min: 1, max: 7 }), (n, c, sep, at) => {
+        const whole = String(n);
+        const i = at % whole.length;
+        if (i === 0 || whole.length - i === 3) return true;
+        return parseAmountToCents(`${whole.slice(0, i)}${sep}${whole.slice(i)}.${String(c).padStart(2, '0')}`) === null;
+      }),
+    );
+  });
+  it('property: a space inside the decimals never yields an amount', () => {
+    fc.assert(fc.property(fc.integer({ min: 0, max: 9999 }), fc.integer({ min: 0, max: 9 }), fc.integer({ min: 0, max: 9 }), (n, a, b) => parseAmountToCents(`${n}.${a} ${b}`) === null));
+  });
+});
+
 describe('csv integrity', () => {
+  it('shows a row-level error for malformed spacing and keeps valid rows', () => {
+    const r = importCsv("Date,Description,Amount\n2025-01-02,Fictional A,1 2.34\n2025-01-03,Fictional B,1'2.34\n2025-01-04,Fictional C,1.2 3\n2025-01-05,Fictional D,-1 234.50\n", config);
+    expect(r.transactions.map((t) => t.amountCents)).toEqual([-123450]);
+    expect(r.skippedRows).toBe(3);
+    expect(r.skipped.map((x) => x.row)).toEqual([1, 2, 3]);
+    expect(r.skipped[0].reason).toContain('1 2.34');
+    expect(r.skipped[1].reason).toContain("1'2.34");
+    expect(r.skipped[2].reason).toContain('1.2 3');
+  });
   it('rejects 1O0.00 with a visible reason and keeps the other rows', () => {
     const r = importCsv('Date,Description,Amount\n2025-01-02,Cafe Cobweb,1O0.00\n2025-01-03,Cafe Cobweb,-4.00\n', config);
     expect(r.transactions.map((t) => t.amountCents)).toEqual([-400]);

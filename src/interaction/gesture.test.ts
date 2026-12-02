@@ -72,4 +72,35 @@ describe('palm watch camera lifecycle (simulated camera and delayed model)', () 
     expect(close).toHaveBeenCalledTimes(1);
     expect(tracks.every((t) => t.stop.mock.calls.length === 1)).toBe(true);
   });
+
+  it('releases everything and reports the error when detect() throws after a successful start', async () => {
+    const { stream, tracks } = fakeStream();
+    const close = vi.fn();
+    const detect = vi.fn(() => {
+      throw new Error('detector exploded');
+    });
+    const raf = vi.fn();
+    let cb: (() => void) | null = null;
+    const video = fakeVideo();
+    const onOpen = vi.fn();
+    const onError = vi.fn();
+    const session = startPalmWatch(video, onOpen, { getUserMedia: async () => stream, loadLandmarker: async () => ({ detect, close }), raf: (f) => (raf(), (cb = f)), now: () => 1 }, onError);
+    await session.ready;
+    expect(video.srcObject).toBe(stream);
+    const before = raf.mock.calls.length;
+    expect(() => cb!()).not.toThrow();
+    expect(raf.mock.calls.length).toBe(before);
+    expect(session.stopped).toBe(true);
+    expect(tracks.every((t) => t.stop.mock.calls.length === 1)).toBe(true);
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(video.srcObject).toBeNull();
+    expect(onOpen).toHaveBeenLastCalledWith(false);
+    expect(onError).toHaveBeenCalledTimes(1);
+    expect((onError.mock.calls[0][0] as Error).message).toBe('detector exploded');
+    session.stop();
+    cb!();
+    expect(detect).toHaveBeenCalledTimes(1);
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(tracks.every((t) => t.stop.mock.calls.length === 1)).toBe(true);
+  });
 });

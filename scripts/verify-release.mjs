@@ -1,8 +1,13 @@
 // Browser regression: cross-tab deletion safety, simultaneous edits, Parallel Universe layout at three viewports,
 // and camera cleanup during a delayed hand-model download (fake camera device, simulated: no real camera or microphone).
 // Usage: npm run build, then node scripts/verify-release.mjs [url]. Without a url it serves dist/ on a free port.
+// NOTE: the two-tab scenarios run steps in a fixed sequence (A, then B, then A). They check the write boundary and merge for
+// those orderings. They do NOT prove arbitrary concurrent interleavings; the paused-write race is covered deterministically in
+// src/storage/storage.test.ts with an injected shared KeyValueStore.
 // Both pages share one browser context, so they share localStorage like two tabs of one browser. Fictional data only.
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { createServer } from 'node:net';
 import { chromium } from 'playwright';
 import { preview } from 'vite';
@@ -275,8 +280,11 @@ async function cameraScenario() {
 // ---------------------------------------------------------------------------------------------
 // Release checklist scenarios. Real Chromium via Playwright. Camera, microphone and audio are NOT real here.
 // ---------------------------------------------------------------------------------------------
-const SHOTS = 'docs/screenshots';
+// Screenshots go to a fresh temp directory by default so verification never modifies tracked files.
+// Set RELEASE_SHOTS_DIR=docs/screenshots to regenerate the committed set on purpose.
+const SHOTS = process.env.RELEASE_SHOTS_DIR ?? mkdtempSync(join(tmpdir(), 'debt-goblin-shots-'));
 mkdirSync(SHOTS, { recursive: true });
+console.log(`Screenshots: ${SHOTS}`);
 const FILL = async (page, csv) => {
   await page.getByLabel('Or paste CSV text').fill(csv);
   await page.getByRole('button', { name: 'Import pasted text' }).click();
@@ -324,6 +332,16 @@ async function csvScenarios() {
   check('csv: only the two valid rows were imported', stored.transactions.length === 2 && descs.includes('Fictional Cafe Cobweb|-450') && descs.includes('Fictional Greenleaf Grocers|-1200'), descs.join(','));
   check('csv: malformed amount and date rows were rejected, not guessed', !descs.some((d) => d.includes('Bat Diner')) && !descs.some((d) => d.endsWith('|10000') || d.endsWith('|-10000')));
   check('csv: the user saw a visible reason for each rejected row', r.problems.filter((p) => /^Row \d+:/.test(p)).length >= 2, r.problems.join(' / '));
+  await ctx.close();
+
+  ({ ctx, page } = await newPage());
+  watch(page, 'csv-spacing');
+  const spacing = ['Date,Description,Amount', '2025-03-01,Fictional Spaced One,1 2.34', "2025-03-02,Fictional Spaced Two,1'2.34", '2025-03-03,Fictional Spaced Three,1.2 3', '2025-03-04,Fictional Spaced Four,-1 234.50', '2025-03-05,Fictional Spaced Five,-4.00'].join('\n');
+  const sp = await onboardWithCsv(page, spacing);
+  const spStored = (await readJson(page)).transactions.map((t) => `${t.description}|${t.amountCents}`).sort();
+  check('csv spacing: 1 2.34, 1\'2.34 and 1.2 3 are not imported as 1234, 1234 or 123 cents', spStored.length === 2 && spStored.includes('Fictional Spaced Four|-123450') && spStored.includes('Fictional Spaced Five|-400'), spStored.join(','));
+  check('csv spacing: each malformed row shows a visible row-level error naming the value', ['Row 1:', 'Row 2:', 'Row 3:'].every((r, i) => sp.problems.some((p) => p.startsWith(r) && p.includes(['1 2.34', "1'2.34", '1.2 3'][i]))), sp.problems.join(' / '));
+  check('csv spacing: valid space-grouped amount (1 234.50) is kept', spStored.includes('Fictional Spaced Four|-123450'));
   await ctx.close();
 
   ({ ctx, page } = await newPage());
@@ -380,7 +398,7 @@ async function evidenceScenario() {
   await ctx.close();
 }
 
-/** 7 and the demo flow. Typed exorcism by mouse, and a keyboard-only exorcism. The real ledger must stay identical. */
+/** 7 and the demo flow. Typed exorcism by mouse, and a exorcism driven by keyboard events (programmatic focus, then Enter/Space). The real ledger must stay identical. */
 async function exorcismScenarios() {
   for (const mode of ['typed', 'keyboard']) {
     const { ctx, page } = await newPage();
@@ -422,7 +440,7 @@ async function exorcismScenarios() {
     await click(cont);
     const seal = page.getByRole('button', { name: 'Seal the pact' });
     const reached = await appears(seal, 15000);
-    check(`exorcism (${mode}): reached the pact step`, reached, reached ? '' : await page.locator('.panel-body').innerText());
+    check(`exorcism (${mode === 'keyboard' ? 'keyboard events, programmatic focus' : mode}): reached the pact step`, reached, reached ? '' : await page.locator('.panel-body').innerText());
     if (!reached) { await ctx.close(); continue; }
     await click(seal);
     await page.waitForTimeout(500);
@@ -449,7 +467,8 @@ async function dataScenarios() {
   // Damaged data: break a transaction and add junk to the stored payload.
   const good = await readJson(page);
   const broken = { ...good, transactions: [{ ...good.transactions[0], amountCents: 'lots' }, ...good.transactions.slice(1)] };
-  await page.evaluate(([k, v]) => localStorage.setItem(k, v), [KEY, JSON.stringify(broken)]);
+  const originalRaw = JSON.stringify(broken);
+  await page.evaluate(([k, v]) => localStorage.setItem(k, v), [KEY, originalRaw]);
   await page.reload();
   const notice = page.getByRole('alert', { name: 'Saved data recovery' });
   check('damaged data: a visible recovery notice appears', await appears(notice));
@@ -459,6 +478,8 @@ async function dataScenarios() {
   const keys = await storageKeys(page);
   const backups = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('debt-goblin') && /backup|corrupt/.test(k)));
   check('damaged data: the original payload is preserved in a backup key', backups.length >= 1, backups.join(','));
+  const backupValues = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('debt-goblin') && /backup|corrupt/.test(k)).map((k) => localStorage.getItem(k)));
+  check('damaged data: a backup holds the original damaged payload byte for byte', backupValues.includes(originalRaw), `${originalRaw.length} bytes expected, backups: ${backupValues.map((v) => v?.length).join(',')}`);
   check('damaged data: recovery notice offers Download original data', (await notice.getByRole('button', { name: 'Download original data' }).count()) === 1);
   await page.screenshot({ path: `${SHOTS}/recovery-1280x800.png` });
 
@@ -491,6 +512,65 @@ async function dataScenarios() {
   const pf = await png;
   check('share card: Download PNG saves haunting-report.png', pf.suggestedFilename() === 'haunting-report.png');
   await page.screenshot({ path: `${SHOTS}/share-card-1280x800.png` });
+  await ctx.close();
+}
+
+/** Real Tab key traversal: focus order reaches each console button, shows a focus ring, and Enter activates it. */
+async function tabNavigationScenario() {
+  const { ctx, page } = await newPage();
+  watch(page, 'tab-nav');
+  await quickDemo(page);
+  await page.evaluate(() => document.activeElement?.blur());
+  const seen = [];
+  const ring = {};
+  let focusedInspect = false;
+  for (let i = 0; i < 80 && !focusedInspect; i++) {
+    await page.keyboard.press('Tab');
+    const info = await page.evaluate(() => {
+      const e = document.activeElement;
+      const cs = e ? getComputedStyle(e) : null;
+      return { name: (e?.getAttribute('aria-label') || e?.textContent || e?.tagName || '').trim().slice(0, 40), visible: !!e && e.matches(':focus-visible'), outline: cs ? `${cs.outlineStyle} ${cs.outlineWidth}` : '' };
+    });
+    seen.push(info.name);
+    ring[info.name] = info.visible && !/^none/.test(info.outline);
+    if (info.name === 'Inspect') focusedInspect = true;
+  }
+  check('keyboard Tab: pressing Tab alone reaches Interact then Inspect in focus order', focusedInspect && seen.indexOf('Interact') !== -1 && seen.indexOf('Interact') < seen.indexOf('Inspect'), seen.join(' > '));
+  check('keyboard Tab: the focused control shows a visible focus ring', ring.Inspect === true, JSON.stringify(ring.Inspect));
+  await page.keyboard.press('Enter');
+  check('keyboard Tab: Enter on the Tab-focused Inspect button opens the mutation card', await appears(page.locator('.mutation-card')));
+  await page.keyboard.press('Shift+Tab');
+  const back = await page.evaluate(() => (document.activeElement?.textContent ?? '').trim().slice(0, 40));
+  check('keyboard Tab: Shift+Tab moves focus backwards to a different control', back !== 'Inspect', back);
+  await ctx.close();
+}
+
+/** At 390x844 the persistent notices (gremlin evolved, badge earned) are on screen and their Dismiss buttons are at least 24px. */
+async function mobileNoticeScenario() {
+  const { ctx, page } = await newPage(390, 844);
+  watch(page, 'mobile-notices');
+  await quickDemo(page);
+  await page.getByRole('button', { name: 'Ritual', exact: true }).click();
+  await page.getByText('Choose what to exorcise').waitFor();
+  await page.locator('.chip').first().click();
+  await page.getByRole('button', { name: 'I have seen the evidence' }).click();
+  await page.getByText('Choose a recovery action to pledge.').waitFor();
+  await page.locator('.panel-body button.btn').filter({ hasNotText: /Start over|Leave/ }).first().click();
+  await page.getByLabel('Incantation').fill('Begone spending demon');
+  await page.getByRole('button', { name: 'Speak', exact: true }).click();
+  await page.getByText('Hold to raise palm').waitFor();
+  await page.getByRole('button', { name: 'Skip gesture' }).click();
+  await page.getByText('The air goes still.').waitFor({ timeout: 15000 });
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await page.getByRole('button', { name: 'Seal the pact' }).click({ timeout: 15000 });
+  await page.waitForTimeout(600);
+  const notices = await page.evaluate(() => [...document.querySelectorAll('.notice')].map((n) => ({ text: n.querySelector('strong')?.textContent ?? n.textContent ?? '', h: n.querySelector('button')?.getBoundingClientRect().height ?? 0 })));
+  const titles = notices.map((n) => n.text).join(' | ');
+  check('mobile 390x844: persistent notices (gremlin evolved, badge earned) are present to measure', notices.some((n) => /Gremlin evolved/i.test(n.text)) && notices.some((n) => /Badge earned: Cold Stove Cleansed/.test(n.text)), titles);
+  check('mobile 390x844: every persistent notice Dismiss button is at least 24px tall', notices.length > 0 && notices.every((n) => n.h >= 24), notices.map((n) => n.h).join(','));
+  const small = await page.evaluate(() => [...document.querySelectorAll('button, .tab, input, select, textarea')].filter((e) => e.offsetParent && e.getBoundingClientRect().width > 0 && e.getBoundingClientRect().height < 24 && e.type !== 'checkbox' && e.type !== 'range').length);
+  check('mobile 390x844: with notices showing, all interactive controls are at least 24px tall', small === 0, `${small} smaller`);
+  await page.screenshot({ path: `${SHOTS}/notices-390x844.png` });
   await ctx.close();
 }
 
@@ -538,10 +618,10 @@ async function viewportScenarios() {
 }
 
 try {
-  await staleTabScenario('stale write boundary (storage events blocked in A)', true);
-  await staleTabScenario('stale tab with cross-tab events', false);
-  await simultaneousScenario('simultaneous edits (events blocked)', true);
-  await simultaneousScenario('simultaneous edits (events on)', false);
+  await staleTabScenario('sequential stale-tab write (A -> B deletes -> A writes; storage events blocked in A)', true);
+  await staleTabScenario('sequential stale-tab deletion (cross-tab events on)', false);
+  await simultaneousScenario('sequential unsynced edits (A adds, then B adds, events blocked)', true);
+  await simultaneousScenario('sequential unsynced edits (A adds, then B adds, events on)', false);
   for (const vp of VIEWPORTS) await layoutScenario(vp);
   await inspectScenario();
   await cameraScenario();
@@ -550,6 +630,8 @@ try {
   await evidenceScenario();
   await exorcismScenarios();
   await dataScenarios();
+  await tabNavigationScenario();
+  await mobileNoticeScenario();
   await viewportScenarios();
 } finally {
   await browser.close();

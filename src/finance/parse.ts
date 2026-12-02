@@ -50,7 +50,11 @@ export function parseAmountToCents(input: string): Cents | null {
   // Grouping spaces and apostrophes are only valid between digits.
   if (!/^\d(?:[\d.,]|[ '](?=\d))*$/.test(s) && !/^[.,]\d+$/.test(s)) return null;
   if (/[.,]{2}/.test(s)) return null;
-  s = s.replace(/[\s']/g, '');
+  // Space and apostrophe grouping is validated BEFORE it is removed: one consistent separator, a leading
+  // group of 1 to 3 digits, then groups of exactly 3, and nothing after an optional decimal part.
+  // "1 2.34", "1'2.34" and "1.2 3" are malformed and must never collapse into 1234 or 123 cents.
+  if (/[ ']/.test(s) && !/^\d{1,3}([ '])\d{3}(?:\1\d{3})*(?:[.,]\d{1,2})?$/.test(s)) return null;
+  s = s.replace(/[ ']/g, '');
   const sep = Math.max(s.lastIndexOf('.'), s.lastIndexOf(','));
   let intPart = s;
   let frac = '';

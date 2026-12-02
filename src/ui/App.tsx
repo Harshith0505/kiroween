@@ -208,7 +208,7 @@ export function App({ store: injected }: { store?: DataStore }) {
       }
     };
     const onStorage = (e: StorageEvent) => {
-      if (e.key === null || e.key === 'debt-goblin:v1' || e.key === 'debt-goblin:v1:gen') sync();
+      if (e.key === null || e.key.startsWith('debt-goblin:v1')) sync();
     };
     const onVisible = () => document.visibilityState === 'visible' && sync();
     window.addEventListener('storage', onStorage);

@@ -76,9 +76,9 @@ const defaultDeps = (): PalmDeps => ({
  *
  * The session is returned synchronously so the caller can stop the camera at any moment: while the
  * permission prompt is open, while the hand model downloads, or while tracking. A stream that arrives
- * after stop() is stopped on arrival, and a landmarker that finishes loading after stop() is closed.
+ * after stop() is stopped on arrival, a detector error while tracking stops everything and calls onError, and a landmarker that finishes loading after stop() is closed.
  */
-export function startPalmWatch(video: HTMLVideoElement, onOpen: (open: boolean) => void, overrides: Partial<PalmDeps> = {}): GestureSession {
+export function startPalmWatch(video: HTMLVideoElement, onOpen: (open: boolean) => void, overrides: Partial<PalmDeps> = {}, onError?: (e: unknown) => void): GestureSession {
   const deps = { ...defaultDeps(), ...overrides };
   let stopped = false;
   let stream: MediaStream | null = null;
@@ -86,11 +86,20 @@ export function startPalmWatch(video: HTMLVideoElement, onOpen: (open: boolean) 
   const stop = () => {
     if (stopped) return;
     stopped = true;
-    stream?.getTracks().forEach((t) => t.stop());
-    stream = null;
-    video.srcObject = null;
-    landmarker?.close();
-    landmarker = null;
+    // Each step is isolated so one failure cannot leave the camera running.
+    try {
+      stream?.getTracks().forEach((t) => t.stop());
+    } finally {
+      stream = null;
+      video.srcObject = null;
+      const lm = landmarker;
+      landmarker = null;
+      try {
+        lm?.close();
+      } catch {
+        /* already closed or failed, nothing more to release */
+      }
+    }
   };
   const run = async () => {
     const s = await deps.getUserMedia();
@@ -110,8 +119,16 @@ export function startPalmWatch(video: HTMLVideoElement, onOpen: (open: boolean) 
     if (stopped) return;
     const tick = () => {
       if (stopped || !landmarker) return;
-      const res = landmarker.detect(video, deps.now());
-      onOpen(res.length > 0 && isOpenPalm(res[0]));
+      try {
+        const res = landmarker.detect(video, deps.now());
+        onOpen(res.length > 0 && isOpenPalm(res[0]));
+      } catch (e) {
+        // A detector failure after startup releases the camera and tracker, and lets the UI offer the typed fallback.
+        stop();
+        onOpen(false);
+        onError?.(e);
+        return;
+      }
       deps.raf(tick);
     };
     deps.raf(tick);

@@ -201,7 +201,16 @@ export function Gesture({ onResult }: { onResult: (r: 'done' | 'skipped') => voi
     setStatus('Loading the hand tracker...');
     session.current?.stop();
     // The session exists immediately, so leaving the ritual stops the camera even while the model loads.
-    const started = startPalmWatch(video.current as HTMLVideoElement, (o) => (open.current = o));
+    const started = startPalmWatch(
+      video.current as HTMLVideoElement,
+      (o) => (open.current = o),
+      {},
+      () => {
+        // Detector failed mid-session: the camera is already released, so offer the typed fallback.
+        if (session.current === started) setCamera(false);
+        setStatus('The camera or tracker stopped working. Use the hold button below instead.');
+      },
+    );
     session.current = started;
     setCamera(true);
     started.ready.then(

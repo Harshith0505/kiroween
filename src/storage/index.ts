@@ -186,11 +186,17 @@ interface Stored {
   rows: number;
 }
 
+/**
+ * Keys that hold data for one generation. Generation 0 uses the plain key so existing saves keep working.
+ * Later generations use `${key}:g${n}` as their own namespace, so a tab still on an older generation can
+ * only ever touch keys the newer generation never reads or writes.
+ */
+export function generationBase(key: string, gen: string): string {
+  return gen === '0' ? key : `${key}:g${gen}`;
+}
+
 export function createStore(kv: KeyValueStore, key: string = KEY): DataStore {
-  const slots = [1, 2, 3].map((i) => `${key}:corrupt.${i}`);
   const genKey = `${key}:${GEN}`;
-  const goodKey = `${key}:${GOOD}`;
-  const v1Key = `${key}:${V1}`;
   const readGen = (): string => {
     try {
       return kv.getItem(genKey) ?? '0';
@@ -200,6 +206,15 @@ export function createStore(kv: KeyValueStore, key: string = KEY): DataStore {
   };
   /** The generation this tab believes is current. Only changes by reset() here or adopt(). */
   let gen = readGen();
+  const keysFor = (g: string) => {
+    const base = generationBase(key, g);
+    return { primary: base, slots: [1, 2, 3].map((i) => `${base}:corrupt.${i}`), good: `${base}:${GOOD}`, v1: `${base}:${V1}`, legacy: `${base}:corrupt` };
+  };
+  let K = keysFor(gen);
+  const setGen = (g: string) => {
+    gen = g;
+    K = keysFor(g);
+  };
   let baseData: AppData = emptyData();
   let baseRev = 0;
   let recoveryInfo: RecoveryInfo | null = null;
@@ -212,7 +227,7 @@ export function createStore(kv: KeyValueStore, key: string = KEY): DataStore {
   };
 
   const readStored = (): Stored => {
-    const raw = kv.getItem(key);
+    const raw = kv.getItem(K.primary);
     const none = { raw, data: emptyData(), issues: [] as string[], rev: 0, salvaged: [] as string[], version: null, unreadable: false, rows: 0 };
     if (raw === null || raw === '') return { ...none, raw: raw === '' ? raw : null, unreadable: raw === '' };
     let parsed: unknown;
@@ -245,19 +260,21 @@ export function createStore(kv: KeyValueStore, key: string = KEY): DataStore {
     try {
       if (raw === null) return;
       assertFresh();
-      if (slots.some((k) => kv.getItem(k) === raw)) return;
+      if (K.slots.some((k) => kv.getItem(k) === raw)) return;
       for (let i = BACKUP_SLOTS - 1; i > 0; i--) {
-        const prev = kv.getItem(slots[i - 1]);
-        if (prev !== null) kv.setItem(slots[i], prev);
+        const prev = kv.getItem(K.slots[i - 1]);
+        if (prev !== null) kv.setItem(K.slots[i], prev);
       }
-      kv.setItem(slots[0], raw);
+      kv.setItem(K.slots[0], raw);
     } catch {
       /* storage unavailable or stale, nothing more to do */
     }
   };
 
-  const wipe = () => {
-    for (const k of [key, `${key}:corrupt`, ...slots, goodKey, v1Key]) kv.removeItem(k);
+  /** Remove every key of one generation. Only ever called for this tab's own (or an older) generation. */
+  const wipe = (g: string = gen) => {
+    const k = keysFor(g);
+    for (const x of [k.primary, k.legacy, ...k.slots, k.good, k.v1]) kv.removeItem(x);
   };
 
   const readInto = (st: Stored) => {
@@ -293,15 +310,16 @@ export function createStore(kv: KeyValueStore, key: string = KEY): DataStore {
       return;
     }
     // Pre-v2 data is kept once, before the first v2 save replaces it.
-    if ((cur.version === null || cur.version < 2) && kv.getItem(v1Key) === null) kv.setItem(v1Key, cur.raw);
+    if ((cur.version === null || cur.version < 2) && kv.getItem(K.v1) === null) kv.setItem(K.v1, cur.raw);
     // Last known-good: only ever a payload that validated clean and was not a salvaged recovery.
-    if (cur.salvaged.length === 0 && kv.getItem(goodKey) !== cur.raw) kv.setItem(goodKey, cur.raw);
+    if (cur.salvaged.length === 0 && kv.getItem(K.good) !== cur.raw) kv.setItem(K.good, cur.raw);
   };
 
   const write = (data: AppData, cur: Stored): AppData => {
     const payload = JSON.stringify({ ...data, version: STORAGE_VERSION, rev: cur.rev + 1, ...(recoveryInfo ? { salvaged: recoveryInfo.issues } : {}) });
-    kv.setItem(key, payload);
-    // Close the check-then-write window: a delete-all that raced this write wins.
+    kv.setItem(K.primary, payload);
+    // The write above landed in this tab's own generation namespace, so a newer generation is never touched.
+    // If a delete-all raced it, remove only what this stale tab just created.
     if (readGen() !== gen) {
       wipe();
       throw new StaleGenerationError();
@@ -336,15 +354,15 @@ export function createStore(kv: KeyValueStore, key: string = KEY): DataStore {
         const raw = kv.getItem(k);
         if (raw !== null) out.push({ label, key: k, raw });
       };
-      slots.forEach((k, i) => add(`Unreadable data copy ${i + 1}`, k));
-      add('Last known-good copy', goodKey);
-      add('Copy from before the version 2 upgrade', v1Key);
+      K.slots.forEach((k, i) => add(`Unreadable data copy ${i + 1}`, k));
+      add('Last known-good copy', K.good);
+      add('Copy from before the version 2 upgrade', K.v1);
       return out;
     },
     status() {
       if (readGen() !== gen) return 'deleted';
       try {
-        const raw = kv.getItem(key);
+        const raw = kv.getItem(K.primary);
         if (raw === null) return baseRev === 0 ? 'ok' : 'changed';
         const parsed: unknown = JSON.parse(raw);
         const rev = isRec(parsed) && typeof parsed.rev === 'number' ? parsed.rev : 0;
@@ -354,7 +372,7 @@ export function createStore(kv: KeyValueStore, key: string = KEY): DataStore {
       }
     },
     adopt() {
-      gen = readGen();
+      setGen(readGen());
       baseData = emptyData();
       baseRev = 0;
       baseKnown = false;
@@ -362,8 +380,8 @@ export function createStore(kv: KeyValueStore, key: string = KEY): DataStore {
       skipped = 0;
     },
     startFresh() {
-      gen = readGen();
-      kv.removeItem(key);
+      setGen(readGen());
+      kv.removeItem(K.primary);
       baseData = emptyData();
       baseRev = 0;
       baseKnown = true;
@@ -409,10 +427,15 @@ export function createStore(kv: KeyValueStore, key: string = KEY): DataStore {
     },
     reset: () => {
       // Bump first: any tab still holding the old generation is rejected from here on.
-      const next = String((Number.parseInt(readGen(), 10) || 0) + 1);
+      const prev = gen;
+      const stored = readGen();
+      const next = String((Number.parseInt(stored, 10) || 0) + 1);
       kv.setItem(genKey, next);
-      gen = next;
-      wipe();
+      setGen(next);
+      // Clear the generation this tab was on and the one just left behind, never any other tab's newer one.
+      wipe(prev);
+      if (stored !== prev) wipe(stored);
+      wipe(next);
       baseData = emptyData();
       baseRev = 0;
       baseKnown = true;
@@ -420,6 +443,17 @@ export function createStore(kv: KeyValueStore, key: string = KEY): DataStore {
       skipped = 0;
     },
   };
+}
+
+/** The key that holds the current generation's saved payload. For code that reads the raw string directly. */
+export function currentPrimaryKey(kv: KeyValueStore, key: string = KEY): string {
+  let g = '0';
+  try {
+    g = kv.getItem(`${key}:${GEN}`) ?? '0';
+  } catch {
+    /* unreadable generation counts as 0 */
+  }
+  return generationBase(key, g);
 }
 
 /** In-memory store for tests and non-browser environments. */
