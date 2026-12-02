@@ -573,7 +573,10 @@ label.persona-card { position: relative; display: grid; grid-template-columns: a
   .altar { padding: var(--sp-3); }
   .page { padding: var(--sp-3); }
   .panel .tabs.bookmarks { padding-left: var(--sp-3); }
-  /* Ledger rows stack into cards so nothing scrolls sideways. */
+}
+/* Ledger rows stack into cards when the panel is narrow (container query), so nothing scrolls sideways. */
+.ledger { container-type: inline-size; }
+@container (max-width: 560px) {
   .ledger-wrap { max-height: none; border: 0; background: transparent; }
   .ledger-tx thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .ledger-tx, .ledger-tx tbody { display: block; }
