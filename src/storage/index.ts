@@ -49,6 +49,8 @@ export interface RawBackup {
 
 export interface DataStore {
   load(): AppData;
+  /** The saved lastSeen timestamp. Read-only: does not touch the merge base or recovery state. */
+  peekLastSeen(): string | null;
   /**
    * Write data. Throws StaleGenerationError (and writes nothing, not even backups) when all data was
    * deleted from another tab. When another tab saved since this tab last read, the two are merged
@@ -315,6 +317,13 @@ export function createStore(kv: KeyValueStore, key: string = KEY): DataStore {
 
   return {
     load,
+    peekLastSeen() {
+      try {
+        return readStored().data.lastSeen;
+      } catch {
+        return null;
+      }
+    },
     skippedRows: () => skipped,
     recovery: () => recoveryInfo,
     acknowledgeRecovery: () => {

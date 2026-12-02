@@ -24,8 +24,11 @@ export function parseAmountToCents(input: string): Cents | null {
   s = s.replace(/\s*\b(CR|DR|DEBIT|CREDIT)\s*$/i, '').trim();
   let currency = false;
   const stripCurrency = () => {
-    const t = s.replace(CURRENCY, '').replace(CURRENCY_END, '').trim();
-    if (t !== s) {
+    const noPrefix = s.replace(CURRENCY, '').trim();
+    const t = noPrefix.replace(CURRENCY_END, '').trim();
+    const markers = (noPrefix !== s ? 1 : 0) + (t !== noPrefix ? 1 : 0);
+    if (markers > 1) return false;
+    if (markers === 1) {
       if (currency) return false;
       currency = true;
       s = t;
@@ -62,6 +65,15 @@ export function parseAmountToCents(input: string): Cents | null {
       intPart = s.slice(0, sep);
       frac = s.slice(sep + 1);
     }
+  }
+  // Whatever separators remain in the integer part are grouping and must form valid groups,
+  // so "1.2.3" or "1,2,3" is rejected instead of becoming 123.
+  if (/[.,]/.test(intPart)) {
+    if (/\./.test(intPart) && /,/.test(intPart)) return null;
+    const groups = intPart.split(/[.,]/);
+    const last = groups.length - 1;
+    const ok = groups.every((g, i) => (i === 0 ? /^\d{1,3}$/.test(g) : i === last ? /^\d{3}$/.test(g) : /^\d{2,3}$/.test(g)));
+    if (!ok) return null;
   }
   intPart = intPart.replace(/[.,]/g, '');
   if (!/^\d*$/.test(frac) || frac.length > 2) return null;

@@ -8,7 +8,7 @@ Branch `feat/debt-goblin-mvp`. All data in these runs is fictional.
 
 ## How it was run
 
-- `npm ci`, `npm run typecheck`, `npm test -- --run` (29 files, 235 tests passed), `npm run build`.
+- `npm ci`, `npm run typecheck`, `npm test -- --run` (29 files, 239 tests passed), `npm run build`.
 - `npm run verify:release` (`scripts/verify-release.mjs`): Playwright driving Chromium 159.0.8154.6 (Playwright's bundled Chromium, not branded Google Chrome) headless against the built `dist/` served by `vite preview`. It runs 98 checks, all PASS, and writes screenshots to `docs/screenshots/`.
 - Re-run it with `npm run build && npm run verify:release`.
 

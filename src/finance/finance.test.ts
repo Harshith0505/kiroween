@@ -156,3 +156,20 @@ describe('refund target tie-break', () => {
     expect(summarize([a, b, r], config, period)).toEqual(summarize([r, b, a], config, period));
   });
 });
+
+describe('amount grouping and currency markers', () => {
+  it('rejects malformed grouping', () => {
+    for (const s of ['1.2.3', '1,2,3', '1,23,4', '1234,567', '1.234,56.7', '1,2345,678']) expect(parseAmountToCents(s), s).toBeNull();
+  });
+  it('still accepts valid grouping', () => {
+    expect(parseAmountToCents('1,234,567.89')).toBe(123456789);
+    expect(parseAmountToCents('1.234.567,89')).toBe(123456789);
+    expect(parseAmountToCents('1,00,000.00')).toBe(10000000);
+    expect(parseAmountToCents('1,234')).toBe(123400);
+  });
+  it('rejects a currency marker at both ends', () => {
+    expect(parseAmountToCents('$ 5 USD')).toBeNull();
+    expect(parseAmountToCents('$5')).toBe(500);
+    expect(parseAmountToCents('5 USD')).toBe(500);
+  });
+});

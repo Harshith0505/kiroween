@@ -136,7 +136,7 @@ export function App({ store: injected }: { store?: DataStore }) {
     const r = commit((s) => s);
     afterRecompute(r);
     const s = r.state;
-    const away = (Date.now() - new Date(store.load().lastSeen ?? Date.now()).getTime()) / 3_600_000;
+    const away = (Date.now() - new Date(store.peekLastSeen() ?? Date.now()).getTime()) / 3_600_000;
     say(away > 1 ? `You were gone ${Math.round(away)} hours. I waited. I did not mind. Much.` : generateLine({ analysis: r.derived.ctx, stage: s.pet.stage, mutations: r.derived.mutations }, s.pet.personality, `boot|${Date.now()}`, s.recentLines).text);
     runEvents(`boot|${todayIso(Date.now())}|${s.pet.name}`);
   }, [commit, afterRecompute, say, runEvents, store]);

@@ -462,3 +462,15 @@ describe('simultaneous edits across tabs', () => {
     expect(m.transactions.map((t) => `${t.id}:${t.description}`).sort()).toEqual(['1:edited', '3:Fictional Cafe', '4:Fictional Cafe']);
   });
 });
+
+describe('peekLastSeen', () => {
+  it('reads lastSeen without changing the merge base', () => {
+    const kv = memoryKv();
+    const a = createStore(kv, 'p');
+    a.save({ ...emptyData(), lastSeen: '2026-01-01T00:00:00.000Z' });
+    const b = createStore(kv, 'p');
+    expect(b.peekLastSeen()).toBe('2026-01-01T00:00:00.000Z');
+    expect(b.status()).toBe('changed');
+    expect(createStore(memoryKv(), 'p').peekLastSeen()).toBeNull();
+  });
+});
