@@ -10,8 +10,33 @@ interface AudioLike {
 let audio: AudioLike | null = null;
 let drone: { osc: OscillatorNode[]; gain: GainNode } | null = null;
 let muted = false;
+let unlocked = false;
+
+/**
+ * Call from a real user gesture (pointer, key or a button handler). Until then no AudioContext is
+ * created, so page load, saved-session startup and timers never start audio on their own.
+ */
+export function unlockAudio(): void {
+  unlocked = true;
+  if (muted) return;
+  const a = ensure();
+  if (a && a.ctx.state === 'suspended') void a.ctx.resume?.();
+}
+
+export function audioUnlocked(): boolean {
+  return unlocked;
+}
+
+/** Test helper: forget the unlocked state and any context. */
+export function resetAudioForTests(): void {
+  stopAmbient();
+  audio = null;
+  unlocked = false;
+  muted = false;
+}
 
 function ensure(): AudioLike | null {
+  if (!unlocked) return null;
   if (audio) return audio;
   const Ctor: typeof AudioContext | undefined = typeof window === 'undefined' ? undefined : (window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext);
   if (!Ctor) return null;
@@ -34,8 +59,9 @@ export function setMuted(m: boolean): void {
 }
 
 function tone(freq: number, dur: number, type: OscillatorType, vol: number, delay = 0, slideTo?: number) {
+  if (muted) return;
   const a = ensure();
-  if (!a || muted) return;
+  if (!a) return;
   const t = a.ctx.currentTime + delay;
   const osc = a.ctx.createOscillator();
   const g = a.ctx.createGain();
@@ -82,8 +108,9 @@ export function playSfx(kind: Sfx): void {
 
 /** Two detuned low oscillators. Starts only after a user gesture, and only when not muted. */
 export function startAmbient(): void {
+  if (muted || drone) return;
   const a = ensure();
-  if (!a || muted || drone) return;
+  if (!a) return;
   const gain = a.ctx.createGain();
   gain.gain.value = 0.025;
   gain.connect(a.master);

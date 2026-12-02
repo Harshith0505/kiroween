@@ -1,12 +1,12 @@
 import { useEffect, useRef } from 'react';
 import type { Stage } from '../pet';
-import { GRID_H, GRID_W, dayPhase, defaultSprite, drawEgg, drawPet, hitTest, onBody } from '../render';
+import { GRID_H, GRID_W, PART_RECTS, dayPhase, defaultSprite, drawEgg, drawPet, hitTest, onBody } from '../render';
 import type { DayPhase } from '../render';
 import type { SpriteState, VesselId } from '../render';
 
 const W = 160;
 const H = 120;
-const S = 3;
+const S = 4;
 const SPR_W = GRID_W * S;
 const SPR_H = GRID_H * S;
 
@@ -20,6 +20,8 @@ export interface PetCanvasProps {
   reducedMotion: boolean;
   horror: number;
   label: string;
+  /** Layer ids to outline, for example the body part of the selected mutation. */
+  highlight?: string[];
   /** Small fixed pose for side by side views. */
   still?: boolean;
   onPart?: (layerId: string) => void;
@@ -94,6 +96,21 @@ function drawCracks(ctx: CanvasRenderingContext2D) {
   ctx.stroke();
 }
 
+/** Outline the affected body part. Dashed and bracketed so it does not rely on color. Pulses only when motion is allowed. */
+function drawHighlight(ctx: CanvasRenderingContext2D, layers: string[], ox: number, ms: number) {
+  const on = ms === 0 || Math.floor(ms / 500) % 2 === 0;
+  ctx.save();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = on ? '#ffd23a' : '#ff9a3a';
+  ctx.setLineDash([4, 3]);
+  for (const id of layers) {
+    const r = PART_RECTS[id];
+    if (!r) continue;
+    ctx.strokeRect(ox + r.x * S - 1, HEIGHT_OFFSET + r.y * S - 1, r.w * S + 2, r.h * S + 2);
+  }
+  ctx.restore();
+}
+
 export function PetCanvas(props: PetCanvasProps) {
   const ref = useRef<HTMLCanvasElement>(null);
   const latest = useRef(props);
@@ -165,12 +182,13 @@ export function PetCanvas(props: PetCanvasProps) {
       drawPet(ctx, st, S, px, HEIGHT_OFFSET);
       (canvas as HTMLCanvasElement & { __pos?: number }).__pos = px;
       if (p.stage === 'possession' && p.horror > 0) drawCracks(ctx);
+      if (p.highlight && p.highlight.length > 0) drawHighlight(ctx, p.highlight, px, p.reducedMotion ? 0 : ms);
       if (p.reducedMotion || p.still) return; // static views draw one frame per prop change
       raf = requestAnimationFrame(frame);
     };
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
-  }, [props.reducedMotion, props.stage, props.vessel, props.layers.join(','), props.sleeping, props.mood > 65, props.mood < 30, props.still, props.corruption]);
+  }, [props.reducedMotion, props.stage, props.vessel, props.layers.join(','), props.sleeping, props.mood > 65, props.mood < 30, props.still, props.corruption, (props.highlight ?? []).join(',')]);
 
   const toLocal = (e: React.PointerEvent | React.MouseEvent) => {
     const c = ref.current as HTMLCanvasElement & { __pos?: number };

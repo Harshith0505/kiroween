@@ -191,7 +191,7 @@ export function DataImporter({ existing, config, onImport, showDemo = true }: { 
           ))}
         </ul>
       )}
-      <p className="small">Your file is read in this browser only. Nothing is uploaded.</p>
+      <p className="small">Your file is read in this browser. The transactions are not uploaded.</p>
     </div>
   );
 }

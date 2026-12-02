@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { upsertCategory } from '../finance';
 import type { Transaction } from '../finance';
 import { ARTIFACTS, BADGES, buildHauntingReport, noDeliveryStreak } from '../grimoire';
-import { MUTATION_REGISTRY } from '../mutation';
+import { MUTATION_REGISTRY, whyCounts } from '../mutation';
 import type { Mutation } from '../mutation';
 import { buildIncidentReport, PERSONALITIES } from '../dialogue';
 import type { EventKind, HorrorIntensity } from '../events';
@@ -15,6 +15,7 @@ import { HauntingCard } from './HauntingCard';
 import { MiniGame } from './MiniGame';
 import { titleOf } from './lines';
 import { pactsKept } from './state';
+import { PRIVACY_FILES, PRIVACY_LEDGER, PRIVACY_MODEL, PRIVACY_PERMISSIONS, PRIVACY_SPEECH } from './privacy';
 import type { Derived, GameState } from './state';
 
 export interface ViewProps {
@@ -156,39 +157,65 @@ export function InspectView({ state, d, selected, onSelect, onRitual, txById }: 
 
 function MutationCard({ m, txById, onRitual, state }: { m: Mutation; txById: Map<string, Transaction>; onRitual: (id: string) => void; state: GameState }) {
   const ev = m.evidence;
+  const rows = ev.txIds.map((id) => txById.get(id)).filter((t): t is Transaction => !!t);
+  const pact = state.pacts.filter((p) => p.mutationId === m.id).at(-1);
+  const progress = pact ? pactProgress(pact, state.transactions, state.config) : null;
   return (
-    <article className="card">
+    <article className="card mutation-card" aria-label={`${m.name} evidence`}>
       <h4>{titleOf(m)}</h4>
-      <p>Severity {m.severity}/3. {m.benign ? 'A benign mutation earned by restraint.' : 'Grown from real transactions.'}</p>
-      <p className="evidence">{ev.summary}</p>
-      {ev.merchants.length > 0 && <p>Merchants: {ev.merchants.join(', ')}</p>}
-      {ev.txIds.length > 0 && (
-        <table className="tx">
-          <thead>
-            <tr>
-              <th>Date</th>
-              <th>Description</th>
-              <th>Amount</th>
-            </tr>
-          </thead>
-          <tbody>
-            {ev.txIds.slice(0, 8).map((id) => {
-              const t = txById.get(id);
-              return t ? (
-                <tr key={id}>
+      <p>
+        <strong>Body part:</strong> {m.bodyPart}. <span className="small">It is outlined on the creature while this card is open.</span>
+      </p>
+      <p className="why">
+        <strong>Why it grew:</strong> {m.reason}
+      </p>
+      {rows.length > 0 ? (
+        <>
+          <h5>Transactions responsible ({ev.count > rows.length ? `showing ${Math.min(rows.length, 8)} of ${ev.count}` : ev.count})</h5>
+          <table className="tx">
+            <caption className="sr-only">Real transactions behind {m.name}</caption>
+            <thead>
+              <tr>
+                <th scope="col">Date</th>
+                <th scope="col">Description</th>
+                <th scope="col">Amount</th>
+                <th scope="col">Why it counts</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.slice(0, 8).map((t) => (
+                <tr key={t.id}>
                   <td>{t.date}</td>
                   <td>{t.description}</td>
                   <td>{formatMoney(t.amountCents)}</td>
+                  <td>{whyCounts(m, t)}</td>
                 </tr>
-              ) : null;
-            })}
-          </tbody>
-        </table>
+              ))}
+            </tbody>
+          </table>
+        </>
+      ) : (
+        <p className="small">No single transaction is responsible. This one comes from your overall totals.</p>
       )}
-      <p>
-        Recovery: <strong>{m.recovery.label}</strong>. {m.recovery.description}
-      </p>
-      <p className="small">Personality effect: {m.personality.traits.join(', ') || 'none'} ({PERSONALITIES[state.pet.personality].name} voice)</p>
+      <details className="more">
+        <summary>More detail</summary>
+        <p>Severity {m.severity}/3. {m.benign ? 'A benign mutation earned by restraint.' : 'Grown from real transactions.'}</p>
+        {ev.merchants.length > 0 && <p>Merchants: {ev.merchants.join(', ')}</p>}
+        <p className="small">Personality effect: {m.personality.traits.join(', ') || 'none'} ({PERSONALITIES[state.pet.personality].name} voice)</p>
+      </details>
+      <div className="real-box">
+        <span className="tag real-tag">REAL RECOVERY</span>
+        <p>
+          Suggested: <strong>{m.recovery.label}</strong>. {m.recovery.description}
+        </p>
+        {progress && pact ? (
+          <p>
+            Since you sealed this pact on {pact.sworn}, your real transactions show {progress.purchasesSince} matching purchases, {formatMoney(-progress.spentSinceCents)}.
+          </p>
+        ) : (
+          <p className="small">Real recovery is measured from your actual transactions after you seal a pact. It is never a what-if.</p>
+        )}
+      </div>
       {!m.benign && (
         <button type="button" className="btn" onClick={() => onRitual(m.id)}>
           Perform ritual against this
@@ -269,7 +296,8 @@ export function GrimoireView({ state, d, today }: ViewProps) {
           (state.pacts.length === 0 ? (
             <p>No pacts sworn. Complete a ritual to swear one.</p>
           ) : (
-            <ul className="list">
+            <ul className="list real-box">
+              <li className="tag real-tag">REAL RECOVERY, measured from your transactions</li>
               {state.pacts.map((p, i) => {
                 const pr = pactProgress(p, state.transactions, state.config);
                 return (
@@ -443,10 +471,13 @@ export function SettingsView({ state, onSettings, onBudget, onReset, onDeleteAll
       <h4>Budget</h4>
       <BudgetEditor state={state} onChange={onBudget} />
       <h4>Privacy</h4>
-      <p>
-        All data stays in this browser (local storage). There are no accounts and no servers. CSV files are read locally. Microphone and camera are used only when you press a button, are never recorded or stored, and are
-        optional. Browser speech recognition may send audio to your browser's speech service. The optional camera gesture runs the MediaPipe runtime from this app and downloads the hand model (about 8 MB) from a public host the first time you use it.
-      </p>
+      <ul className="list privacy">
+        <li>{PRIVACY_LEDGER}</li>
+        <li>{PRIVACY_FILES}</li>
+        <li>{PRIVACY_MODEL}</li>
+        <li>{PRIVACY_SPEECH}</li>
+        <li>{PRIVACY_PERMISSIONS}</li>
+      </ul>
       <p>
         <strong>Not financial advice.</strong> Debt Goblin is a game. Its creatures, scares and error messages are fictional. Check real balances with your bank.
       </p>

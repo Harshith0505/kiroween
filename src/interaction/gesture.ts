@@ -26,7 +26,12 @@ export function holdProgress(prev: number, open: boolean, dtMs: number, goalMs: 
 }
 
 export interface GestureSession {
+  /** Stops every camera track right away, even while the hand model is still loading. Safe to call many times. */
   stop(): void;
+  /** True once stop() has run. */
+  readonly stopped: boolean;
+  /** Resolves when the tracker is running. Rejects if it could not start. Never rejects after stop(). */
+  readonly ready: Promise<void>;
 }
 
 /** MediaPipe WASM is self-hosted. scripts/copy-mediapipe.mjs copies it from node_modules into public/mediapipe. */
@@ -38,38 +43,89 @@ export function canUseCamera(): boolean {
   return typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia;
 }
 
+export interface PalmLandmarker {
+  detect(video: HTMLVideoElement, now: number): Landmark[][];
+  close(): void;
+}
+
+export interface PalmDeps {
+  getUserMedia: () => Promise<MediaStream>;
+  loadLandmarker: () => Promise<PalmLandmarker>;
+  raf: (cb: () => void) => void;
+  now: () => number;
+}
+
+async function loadMediaPipe(): Promise<PalmLandmarker> {
+  const vision = await import('@mediapipe/tasks-vision');
+  const fileset = await vision.FilesetResolver.forVisionTasks(WASM_PATH);
+  const lm = await vision.HandLandmarker.createFromOptions(fileset, { baseOptions: { modelAssetPath: MODEL_URL }, runningMode: 'VIDEO', numHands: 1 });
+  return { detect: (v, t) => lm.detectForVideo(v, t).landmarks, close: () => lm.close() };
+}
+
+const defaultDeps = (): PalmDeps => ({
+  getUserMedia: () => navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false }),
+  loadLandmarker: loadMediaPipe,
+  raf: (cb) => requestAnimationFrame(cb),
+  now: () => performance.now(),
+});
+
 /**
  * Start webcam open-palm detection. Called only from a user click. MediaPipe is loaded lazily with a
  * dynamic import. Frames are analyzed in memory and never recorded, stored or uploaded. The WASM
  * runtime is served from this app. Only the hand model is fetched from a public host, which the UI discloses.
+ *
+ * The session is returned synchronously so the caller can stop the camera at any moment: while the
+ * permission prompt is open, while the hand model downloads, or while tracking. A stream that arrives
+ * after stop() is stopped on arrival, and a landmarker that finishes loading after stop() is closed.
  */
-export async function startPalmWatch(video: HTMLVideoElement, onOpen: (open: boolean) => void): Promise<GestureSession> {
-  const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
+export function startPalmWatch(video: HTMLVideoElement, onOpen: (open: boolean) => void, overrides: Partial<PalmDeps> = {}): GestureSession {
+  const deps = { ...defaultDeps(), ...overrides };
   let stopped = false;
+  let stream: MediaStream | null = null;
+  let landmarker: PalmLandmarker | null = null;
   const stop = () => {
+    if (stopped) return;
     stopped = true;
-    stream.getTracks().forEach((t) => t.stop());
+    stream?.getTracks().forEach((t) => t.stop());
+    stream = null;
     video.srcObject = null;
+    landmarker?.close();
+    landmarker = null;
   };
-  try {
-    const vision = await import('@mediapipe/tasks-vision');
-    const fileset = await vision.FilesetResolver.forVisionTasks(WASM_PATH);
-    const landmarker = await vision.HandLandmarker.createFromOptions(fileset, { baseOptions: { modelAssetPath: MODEL_URL }, runningMode: 'VIDEO', numHands: 1 });
-    video.srcObject = stream;
+  const run = async () => {
+    const s = await deps.getUserMedia();
+    if (stopped) {
+      s.getTracks().forEach((t) => t.stop());
+      return;
+    }
+    stream = s;
+    const lm = await deps.loadLandmarker();
+    if (stopped) {
+      lm.close();
+      return;
+    }
+    landmarker = lm;
+    video.srcObject = s;
     await video.play();
+    if (stopped) return;
     const tick = () => {
-      if (stopped) {
-        landmarker.close();
-        return;
-      }
-      const res = landmarker.detectForVideo(video, performance.now());
-      onOpen(res.landmarks.length > 0 && isOpenPalm(res.landmarks[0]));
-      requestAnimationFrame(tick);
+      if (stopped || !landmarker) return;
+      const res = landmarker.detect(video, deps.now());
+      onOpen(res.length > 0 && isOpenPalm(res[0]));
+      deps.raf(tick);
     };
-    requestAnimationFrame(tick);
-  } catch (e) {
+    deps.raf(tick);
+  };
+  const ready = run().catch((e) => {
+    const wasStopped = stopped;
     stop();
-    throw e;
-  }
-  return { stop };
+    if (!wasStopped) throw e;
+  });
+  return {
+    stop,
+    get stopped() {
+      return stopped;
+    },
+    ready,
+  };
 }

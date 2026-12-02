@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import type { HauntingReport } from '../grimoire';
+import { downloadBlob } from './download';
 
 export const CARD_W = 320;
 export const CARD_H = 400;
@@ -57,20 +58,40 @@ export function HauntingCard({ report }: { report: HauntingReport }) {
     const c = ref.current;
     if (!c || typeof c.toBlob !== 'function') return;
     c.toBlob((blob) => {
-      if (!blob) return;
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = 'haunting-report.png';
-      a.click();
-      URL.revokeObjectURL(a.href);
+      if (blob) downloadBlob(blob, 'haunting-report.png');
     }, 'image/png');
   };
 
   const summary = `Haunting report for ${report.creature}. Stage ${report.stage}. Health ${report.health} out of 100. Budget used ${report.budgetUsedPercent} percent. ${report.categoryShares.map((r) => `${r.name} ${r.percent} percent`).join(', ')}.`;
   return (
     <div className="haunting">
-      <p className="small">This card shows only percentages and mutation names. No merchants, no amounts, no dates. It is made on this device and nothing is uploaded.</p>
+      <h4>Preview of your share card</h4>
+      <p className="small">The image below is exactly what Download PNG saves. It is made on this device. Nothing is uploaded, and sharing it is up to you.</p>
       <canvas ref={ref} width={CARD_W} height={CARD_H} className="haunting-card" role="img" aria-label={summary} />
+      <h5>What the card contains</h5>
+      <ul className="preview-list" aria-label="Values included in the share card">
+        <li>
+          Creature name: <span className="user-named">{report.creature}</span> (a name you chose)
+        </li>
+        <li>Stage: {report.stage}</li>
+        <li>
+          Aggregate values: health {report.health}/100, budget used {report.budgetUsedPercent}%, visit streak {report.visitStreak} day{report.visitStreak === 1 ? '' : 's'}
+        </li>
+        <li>
+          Spending shares by category name (rounded percents):{' '}
+          {report.categoryShares.length === 0
+            ? 'none'
+            : report.categoryShares.map((r, i) => (
+                <span key={r.name}>
+                  {i > 0 && ', '}
+                  <span className="user-named">{r.name}</span> {r.percent}%
+                </span>
+              ))}
+          . Category names come from your category settings and may be names you created.
+        </li>
+        <li>Mutation names: {report.mutations.length === 0 ? 'none' : report.mutations.join(', ')}</li>
+        <li>Not included: merchants, dollar amounts, dates, transaction details.</li>
+      </ul>
       <div className="row">
         <button type="button" className="btn" onClick={download}>
           Download PNG

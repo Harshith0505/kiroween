@@ -1,0 +1,75 @@
+import { describe, expect, it, vi } from 'vitest';
+import { startPalmWatch } from './gesture';
+import type { PalmLandmarker } from './gesture';
+
+function fakeStream() {
+  const tracks = [{ stop: vi.fn() }, { stop: vi.fn() }];
+  return { stream: { getTracks: () => tracks } as unknown as MediaStream, tracks };
+}
+function fakeVideo() {
+  return { srcObject: null, play: vi.fn(async () => {}) } as unknown as HTMLVideoElement;
+}
+function deferred<T>() {
+  let resolve!: (v: T) => void;
+  const promise = new Promise<T>((r) => (resolve = r));
+  return { promise, resolve };
+}
+const flush = () => new Promise((r) => setTimeout(r, 0));
+
+describe('palm watch camera lifecycle (simulated camera and delayed model)', () => {
+  it('stops every track immediately while the hand model is still loading, and is idempotent', async () => {
+    const { stream, tracks } = fakeStream();
+    const model = deferred<PalmLandmarker>();
+    const close = vi.fn();
+    const video = fakeVideo();
+    const session = startPalmWatch(video, () => {}, { getUserMedia: async () => stream, loadLandmarker: () => model.promise, raf: () => {} });
+    await flush();
+    expect(tracks.every((t) => t.stop.mock.calls.length === 0)).toBe(true);
+    session.stop();
+    expect(tracks.every((t) => t.stop.mock.calls.length === 1)).toBe(true);
+    session.stop();
+    session.stop();
+    expect(tracks.every((t) => t.stop.mock.calls.length === 1)).toBe(true);
+    expect(session.stopped).toBe(true);
+    // The delayed model finally arrives: it is closed and the video is never attached.
+    model.resolve({ detect: () => [], close });
+    await session.ready;
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(video.srcObject).toBeNull();
+    expect(video.play).not.toHaveBeenCalled();
+  });
+
+  it('stops a stream that arrives after stop() while the permission prompt was open', async () => {
+    const { stream, tracks } = fakeStream();
+    const media = deferred<MediaStream>();
+    const session = startPalmWatch(fakeVideo(), () => {}, { getUserMedia: () => media.promise, loadLandmarker: async () => ({ detect: () => [], close: () => {} }), raf: () => {} });
+    session.stop();
+    media.resolve(stream);
+    await session.ready;
+    expect(tracks.every((t) => t.stop.mock.calls.length === 1)).toBe(true);
+  });
+
+  it('stops tracks and rejects when the model fails to load', async () => {
+    const { stream, tracks } = fakeStream();
+    const session = startPalmWatch(fakeVideo(), () => {}, { getUserMedia: async () => stream, loadLandmarker: async () => Promise.reject(new Error('offline')), raf: () => {} });
+    await expect(session.ready).rejects.toThrow('offline');
+    expect(tracks.every((t) => t.stop.mock.calls.length === 1)).toBe(true);
+    expect(session.stopped).toBe(true);
+  });
+
+  it('stops the tracking loop and closes the landmarker when stopped while running', async () => {
+    const { stream, tracks } = fakeStream();
+    const close = vi.fn();
+    const detect = vi.fn(() => []);
+    let cb: (() => void) | null = null;
+    const session = startPalmWatch(fakeVideo(), () => {}, { getUserMedia: async () => stream, loadLandmarker: async () => ({ detect, close }), raf: (f) => (cb = f), now: () => 1 });
+    await session.ready;
+    cb!();
+    expect(detect).toHaveBeenCalledTimes(1);
+    session.stop();
+    cb!();
+    expect(detect).toHaveBeenCalledTimes(1);
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(tracks.every((t) => t.stop.mock.calls.length === 1)).toBe(true);
+  });
+});

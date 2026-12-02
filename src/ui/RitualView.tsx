@@ -161,7 +161,8 @@ function Incantation({ onSpeak }: { onSpeak: (text: string, mode: 'typed' | 'voi
   );
 }
 
-function Gesture({ onResult }: { onResult: (r: 'done' | 'skipped') => void }) {
+/** Exported for tests. */
+export function Gesture({ onResult }: { onResult: (r: 'done' | 'skipped') => void }) {
   const [progress, setProgress] = useState(0);
   const [consent, setConsent] = useState(false);
   const [status, setStatus] = useState('');
@@ -171,7 +172,6 @@ function Gesture({ onResult }: { onResult: (r: 'done' | 'skipped') => void }) {
   const open = useRef(false);
   const holding = useRef(false);
   const prog = useRef(0);
-  const unmounted = useRef(false);
 
   useEffect(() => {
     let last = performance.now();
@@ -186,28 +186,33 @@ function Gesture({ onResult }: { onResult: (r: 'done' | 'skipped') => void }) {
         onResult('done');
       }
     }, 100);
+    // Leaving the page also releases the camera, even if React never gets to unmount.
+    const release = () => session.current?.stop();
+    window.addEventListener('pagehide', release);
     return () => {
-      unmounted.current = true;
+      window.removeEventListener('pagehide', release);
       clearInterval(t);
-      session.current?.stop();
+      release();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const startCamera = async () => {
+  const startCamera = () => {
     setStatus('Loading the hand tracker...');
-    try {
-      const started = await startPalmWatch(video.current as HTMLVideoElement, (o) => (open.current = o));
-      if (unmounted.current) {
-        started.stop();
-        return;
-      }
-      session.current = started;
-      setCamera(true);
-      setStatus('Show an open palm to the camera and hold it still.');
-    } catch {
-      setStatus('The camera or tracker could not start. Use the hold button below instead.');
-    }
+    session.current?.stop();
+    // The session exists immediately, so leaving the ritual stops the camera even while the model loads.
+    const started = startPalmWatch(video.current as HTMLVideoElement, (o) => (open.current = o));
+    session.current = started;
+    setCamera(true);
+    started.ready.then(
+      () => {
+        if (!started.stopped) setStatus('Show an open palm to the camera and hold it still.');
+      },
+      () => {
+        if (session.current === started) setCamera(false);
+        setStatus('The camera or tracker could not start. Use the hold button below instead.');
+      },
+    );
   };
 
   const hold = (on: boolean) => () => {
@@ -240,12 +245,25 @@ function Gesture({ onResult }: { onResult: (r: 'done' | 'skipped') => void }) {
       {canUseCamera() && !camera && (
         <div>
           <label className="check">
-            <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} /> Use my camera for the open palm. Video stays on this device, is analyzed live, and is never recorded or stored. The hand model (about 8 MB) is downloaded from a public host when you start.
+            <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} /> Use my camera for the open palm. Video stays on this device, is analyzed live, and is never recorded or stored. The hand model (about 8 MB) is downloaded from storage.googleapis.com (Google Cloud Storage) when you start. Your ledger is not part of that request. Your browser will ask for camera permission.
           </label>
           <button type="button" className="btn alt" disabled={!consent} onClick={startCamera}>
             Use camera
           </button>
         </div>
+      )}
+      {camera && (
+        <button
+          type="button"
+          className="btn alt"
+          onClick={() => {
+            session.current?.stop();
+            setCamera(false);
+            setStatus('Camera stopped. Use the hold button instead.');
+          }}
+        >
+          Stop camera
+        </button>
       )}
       <video ref={video} className={camera ? 'cam' : 'cam hidden'} muted playsInline aria-label="Camera preview" />
       {status && (

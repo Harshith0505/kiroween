@@ -31,7 +31,7 @@ Settings include mute, reduced motion, horror intensity (0 turns scares and even
 
 ## Privacy
 
-Transactions stay in your browser's localStorage. Settings can export your data and fully delete or reset it. Browser speech recognition may send audio to your browser vendor's speech service. The optional camera gesture serves the MediaPipe WASM runtime from this app (copied from node_modules by `scripts/copy-mediapipe.mjs`) and downloads only the hand model from a public host on first use, after consent. Without it, the ritual falls back to a hold button.
+Your financial ledger stays in your browser's localStorage and is never sent to a server. Settings can export your data and fully delete or reset it. The app is not free of external requests: browser speech recognition may process your voice with your browser vendor's speech service, and the optional camera gesture serves the MediaPipe WASM runtime from this app (copied from node_modules by `scripts/copy-mediapipe.mjs`) and downloads only the hand model from storage.googleapis.com on first use, after consent (that request carries no ledger data). Camera and microphone need your deliberate permission. Without it, the ritual falls back to a hold button.
 
 ## How Kiro built this
 
@@ -52,7 +52,7 @@ Transactions stay in your browser's localStorage. Settings can export your data 
 
 ## Privacy model
 
-- Transactions are stored only in browser localStorage. There is no backend, account or upload.
+- Transactions are stored only in browser localStorage. There is no backend, account or upload of your ledger. The only external requests are the optional hand model download and, if you use voice input, your browser's own speech service.
 - Export and delete are in Settings.
 - Optional camera and microphone features ask for consent. Browser speech recognition may reach your browser vendor. The MediaPipe hand model is the only third-party download, after a consent click.
 - Voice output uses the browser by default. See Optional AWS for opt-in alternatives that never receive raw data.
@@ -73,7 +73,7 @@ Amazon Polly voice and Bedrock flavor text are documented in [docs/aws-optional.
 | Kiro usage | Steering, specs, hooks and property tests drive the build |
 | Creativity | Your spending literally grows horns, wings and tentacles |
 | Polish | Accessibility settings, reduced motion, dismissible horror, offline and local first |
-| Responsible | No advice, roasts behavior not people, data never leaves the device |
+| Responsible | No advice, roasts behavior not people, financial ledger stays on the device |
 
 ## Using with Kiro
 

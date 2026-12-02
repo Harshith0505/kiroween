@@ -1,6 +1,7 @@
 import { formatMoney } from '../util';
 import { discretionarySpend, isWeekend, lateNightPurchases, merchantsOf, purchases, totalOf } from './context';
 import type { AnalysisContext, MutationDef, MutationEvidence, Severity, Mutation } from './types';
+import { normalizeMerchant } from '../finance';
 import type { Transaction } from '../finance';
 
 function level(n: number, t1: number, t2: number, t3: number): Severity | null {
@@ -40,6 +41,9 @@ export const SMALL_CENTS = 1000;
 export const MUTATION_REGISTRY: MutationDef[] = [
   {
     id: 'caffeine-eyes',
+    bodyPart: 'eyes',
+    rule: '6 or more coffee purchases in the budget period. 12 and 20 raise the severity.',
+    countsAs: 'coffee purchase',
     name: 'Caffeine Eyes',
     benign: false,
     layers: ['eyes.caffeine'],
@@ -54,6 +58,9 @@ export const MUTATION_REGISTRY: MutationDef[] = [
   },
   {
     id: 'impulse-horns',
+    bodyPart: 'head',
+    rule: '3 or more shopping purchases in the budget period. 6 and 10 raise the severity.',
+    countsAs: 'shopping purchase',
     name: 'Impulse Horns',
     benign: false,
     layers: ['head.horns'],
@@ -68,6 +75,9 @@ export const MUTATION_REGISTRY: MutationDef[] = [
   },
   {
     id: 'subscription-tentacles',
+    bodyPart: 'body',
+    rule: '3 or more recurring charges (same merchant and amount, weekly or monthly spacing) found in your ledger. 5 and 7 raise the severity.',
+    countsAs: 'recurring charge',
     name: 'Subscription Tentacles',
     benign: false,
     layers: ['body.tentacles'],
@@ -85,13 +95,21 @@ export const MUTATION_REGISTRY: MutationDef[] = [
           totalCents: monthly,
           count: ctx.recurring.length,
           merchants: ctx.recurring.slice(0, 3).map((r) => r.merchant),
-          txIds: [],
+          // Real occurrences of each detected charge, newest first.
+          txIds: ctx.ledger
+            .filter((t) => ctx.recurring.some((r) => normalizeMerchant(t.description) === r.merchant && -t.amountCents === r.amountCents))
+            .sort((a, b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id))
+            .slice(0, 12)
+            .map((t) => t.id),
         },
       };
     },
   },
   {
     id: 'delivery-jaws',
+    bodyPart: 'mouth and claws',
+    rule: '4 or more delivery orders in the budget period. 8 and 14 raise the severity.',
+    countsAs: 'delivery order',
     name: 'Delivery Jaws and Claws',
     benign: false,
     layers: ['mouth.jaws', 'arms.claws'],
@@ -106,6 +124,9 @@ export const MUTATION_REGISTRY: MutationDef[] = [
   },
   {
     id: 'hypnotic-eyes',
+    bodyPart: 'eyes',
+    rule: '5 or more purchases at one merchant in the budget period, outside categories that have their own mutation. 10 and 16 raise the severity.',
+    countsAs: 'repeat purchase at the same merchant',
     name: 'Hypnotic Eyes',
     benign: false,
     layers: ['eyes.hypnotic'],
@@ -120,6 +141,9 @@ export const MUTATION_REGISTRY: MutationDef[] = [
   },
   {
     id: 'nocturnal-wings',
+    bodyPart: 'back',
+    rule: '2 or more discretionary purchases between 23:00 and 04:00, only when most purchases carry a time. 4 and 8 raise the severity.',
+    countsAs: 'late-night purchase',
     name: 'Nocturnal Wings',
     benign: false,
     layers: ['back.wings'],
@@ -136,6 +160,9 @@ export const MUTATION_REGISTRY: MutationDef[] = [
   },
   {
     id: 'impulse-imp',
+    bodyPart: 'side',
+    rule: '8 or more discretionary purchases under $10.00 in the budget period. 14 and 22 raise the severity.',
+    countsAs: 'small purchase',
     name: 'Impulse Imp',
     benign: false,
     layers: ['side.imp'],
@@ -150,6 +177,9 @@ export const MUTATION_REGISTRY: MutationDef[] = [
   },
   {
     id: 'weekend-wraith',
+    bodyPart: 'lower body',
+    rule: '5 or more weekend purchases, and at least half of all discretionary purchases on a weekend. 9 and 14 raise the severity.',
+    countsAs: 'weekend purchase',
     name: 'Weekend Wraith',
     benign: false,
     layers: ['body.wisp'],
@@ -170,6 +200,9 @@ export const MUTATION_REGISTRY: MutationDef[] = [
   },
   {
     id: 'gaming-gremlin',
+    bodyPart: 'hand',
+    rule: '3 or more entertainment purchases in the budget period. 6 and 10 raise the severity.',
+    countsAs: 'entertainment purchase',
     name: 'Gaming Gremlin',
     benign: false,
     layers: ['hand.controller'],
@@ -184,6 +217,9 @@ export const MUTATION_REGISTRY: MutationDef[] = [
   },
   {
     id: 'restaurant-revenant',
+    bodyPart: 'head',
+    rule: '3 or more restaurant meals in the budget period. 6 and 10 raise the severity.',
+    countsAs: 'restaurant meal',
     name: 'Restaurant Revenant',
     benign: false,
     layers: ['head.toque'],
@@ -198,6 +234,9 @@ export const MUTATION_REGISTRY: MutationDef[] = [
   },
   {
     id: 'healthy-halo',
+    bodyPart: 'head',
+    rule: 'Financial health of 85 or more out of 100. 92 and 98 raise the severity.',
+    countsAs: 'aggregate health score',
     name: 'Healthy Halo',
     benign: true,
     layers: ['head.halo'],
@@ -215,6 +254,9 @@ export const MUTATION_REGISTRY: MutationDef[] = [
   },
   {
     id: 'healthy-treasure',
+    bodyPart: 'body',
+    rule: 'Discretionary spend at or below 75% of the budget expected by now. 55% and 40% raise the severity.',
+    countsAs: 'aggregate spend pace',
     name: 'Treasure Hoard',
     benign: true,
     layers: ['body.treasure'],
@@ -233,6 +275,29 @@ export const MUTATION_REGISTRY: MutationDef[] = [
   },
 ];
 
+/** Plain-language reason, built only from the evidence the detector returned. */
+function explain(def: MutationDef, severity: Severity, ev: MutationEvidence): string {
+  const basis = ev.txIds.length > 0 ? `Found in your ledger: ${ev.summary}.` : `Based on your totals, not on one transaction: ${ev.summary}.`;
+  return `${basis} Rule: ${def.rule} Your numbers reach severity ${severity} of 3.`;
+}
+
+/** Why one specific transaction counts toward a mutation. Reads the transaction itself, never invents data. */
+export function whyCounts(m: Mutation, t: Transaction): string {
+  switch (m.id) {
+    case 'nocturnal-wings':
+      return `Bought at ${t.time ?? 'an unknown time'}, inside the 23:00 to 04:00 window`;
+    case 'weekend-wraith':
+      return `${t.date} is a weekend day`;
+    case 'impulse-imp':
+      return `${formatMoney(-t.amountCents)} is under ${formatMoney(SMALL_CENTS)}`;
+    case 'hypnotic-eyes':
+    case 'subscription-tentacles':
+      return `Same merchant again: ${t.description}`;
+    default:
+      return `Counts as a ${m.countsAs}`;
+  }
+}
+
 /** Deterministic and coexisting: every matching mutation applies, ordered by registry order. */
 export function detectMutations(ctx: AnalysisContext, registry: MutationDef[] = MUTATION_REGISTRY): Mutation[] {
   const out: Mutation[] = [];
@@ -249,6 +314,10 @@ export function detectMutations(ctx: AnalysisContext, registry: MutationDef[] = 
       evidence: hit.evidence,
       recovery: { ...def.recovery },
       benign: def.benign,
+      bodyPart: def.bodyPart,
+      rule: def.rule,
+      countsAs: def.countsAs,
+      reason: explain(def, hit.severity, hit.evidence),
     });
   }
   return out;

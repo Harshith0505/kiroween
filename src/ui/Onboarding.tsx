@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { PERSONALITIES } from '../dialogue';
 import { PERSONALITY_IDS } from '../pet';
 import type { PersonalityId } from '../pet';
+import { demoTransactions, mergeImport } from '../finance';
 import { VESSELS } from '../render';
 import type { VesselId } from '../render';
 import { playSfx, setMuted } from '../interaction';
@@ -31,6 +32,16 @@ export function Onboarding({ state, setState, onFinish, today }: { state: GameSt
     setStep(STEPS[idx + 1]);
   };
   const back = () => setStep(STEPS[idx - 1]);
+  /** One click for judges and curious visitors: fictional ledger, default wards, straight to the hatching. */
+  const quickDemo = () => {
+    playSfx('blip');
+    setState((s) => ({
+      ...s,
+      pet: { ...s.pet, name: name.trim() || 'Gremlin', personality },
+      transactions: mergeImport(s.transactions, demoTransactions()).merged,
+    }));
+    setStep('hatch');
+  };
 
   useEffect(() => {
     if (!hatching) return;
@@ -58,6 +69,12 @@ export function Onboarding({ state, setState, onFinish, today }: { state: GameSt
         <div className="ob-body">
           {step === 'name' && (
             <div className="form">
+              <div className="demo-cta">
+                <button type="button" className="btn" onClick={quickDemo}>
+                  Quick demo: fictional data, no upload
+                </button>
+                <p className="small">Skips setup and hatches a creature fed with an invented ledger. No bank file needed.</p>
+              </div>
               <label>
                 Creature name
                 <input value={name} maxLength={16} onChange={(e) => setName(e.target.value)} placeholder="Gremlin" autoFocus />
@@ -111,7 +128,7 @@ export function Onboarding({ state, setState, onFinish, today }: { state: GameSt
           {step === 'hatch' && (
             <div className="hatch">
               <EggCanvas vessel={state.vessel} cracks={hatching ? hatchLine * 2 + 1 : 0} wobble={hatching && !reduced && hatchLine % 2 === 0} size={8} />
-              {!hatching && <p>The egg is ready. Everything you entered stays in this browser.</p>}
+              {!hatching && <p>The egg is ready. Your ledger stays in this browser.</p>}
               <ul className="hatch-lines" aria-live="polite">
                 {hatching && HATCH_LINES.slice(0, hatchLine + 1).map((l) => <li key={l}>{l}</li>)}
               </ul>

@@ -27,6 +27,8 @@ The bucket is private (public access blocked) and readable only by the CloudFron
 
 ## Content Security Policy
 
+The policy lives in one file, `deploy/csp.txt`. Edit it, then run `npm run sync-csp` to copy it into `amplify.yml` and `deploy/aws/template.yaml`. A unit test fails if either copy drifts.
+
 | Directive | Value | Why |
 | --- | --- | --- |
 | `default-src` | `'self'` | Nothing loads from other origins by default |

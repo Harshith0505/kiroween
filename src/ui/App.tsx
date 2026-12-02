@@ -5,7 +5,7 @@ import type { GameEvent } from '../events';
 import { setMerchantCategory } from '../finance';
 import type { Transaction } from '../finance';
 import { addDiary, emptyGrimoire } from '../grimoire';
-import { startAmbient, playSfx, setMuted, stopAmbient, stopSpeaking, getVoiceProvider } from '../interaction';
+import { startAmbient, playSfx, setMuted, stopAmbient, stopSpeaking, getVoiceProvider, unlockAudio } from '../interaction';
 import { applyAction, claimShred, createPet, catchUp, emptyMiniGame, moodBaseline } from '../pet';
 import type { CareAction, PetState } from '../pet';
 import type { Pact } from '../ritual';
@@ -19,6 +19,7 @@ import { GrimoireView, InspectView, InteractView, LedgerView, SettingsView, Stat
 import { ParallelView } from './ParallelView';
 import { RitualView } from './RitualView';
 import { EscapeFx } from './EscapeFx';
+import { downloadBlob } from './download';
 import { LINES, pickLine, titleOf } from './lines';
 import { addTransaction, defaultState, derive, fromAppData, recompute, todayIso, toAppData } from './state';
 import type { GameState } from './state';
@@ -55,7 +56,7 @@ export function App({ store: injected }: { store?: DataStore }) {
   const [bubble, setBubble] = useState('');
   const [notices, setNotices] = useState<Notice[]>([]);
   const [dismissed, setDismissed] = useState(false);
-  const [showReport, setShowReport] = useState(true);
+  const [showReport, setShowReport] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
   const [shaking, setShaking] = useState(false);
   const pokes = useRef<number[]>([]);
@@ -226,13 +227,20 @@ export function App({ store: injected }: { store?: DataStore }) {
     if (!game.settings.voice) stopSpeaking();
   }, [game.settings.muted, game.settings.voice]);
 
-  // Ambient hum begins after the first user gesture, only when sound is on.
+  // Audio is created only after an intentional interaction (pointer or key), never at page load or on saved-session startup.
+  // The ambient hum then starts only when sound is on, the creature is hatched and scares are not off.
   useEffect(() => {
     const go = () => {
-      if (!gameRef.current.settings.muted && gameRef.current.settings.horror > 0 && gameRef.current.onboarded) startAmbient();
+      unlockAudio();
+      const g = gameRef.current;
+      if (!g.settings.muted && g.settings.horror > 0 && g.onboarded) startAmbient();
     };
-    window.addEventListener('pointerdown', go, { once: true });
-    return () => window.removeEventListener('pointerdown', go);
+    window.addEventListener('pointerdown', go);
+    window.addEventListener('keydown', go);
+    return () => {
+      window.removeEventListener('pointerdown', go);
+      window.removeEventListener('keydown', go);
+    };
   }, []);
 
   // Self-initiated chatter and occasional haunting.
@@ -337,6 +345,7 @@ export function App({ store: injected }: { store?: DataStore }) {
     setSettings({ muted });
     setMuted(muted);
     if (!muted) {
+      unlockAudio();
       playSfx('blip');
       if (game.settings.horror > 0) startAmbient();
     }
@@ -354,11 +363,7 @@ export function App({ store: injected }: { store?: DataStore }) {
   const exportData = () => {
     try {
       const blob = new Blob([JSON.stringify(toAppData(gameRef.current, Date.now()), null, 2)], { type: 'application/json' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = 'debt-goblin-export.json';
-      a.click();
-      URL.revokeObjectURL(a.href);
+      downloadBlob(blob, 'debt-goblin-export.json');
     } catch {
       setBubble('Export is not available in this browser.');
     }
@@ -496,22 +501,22 @@ export function App({ store: injected }: { store?: DataStore }) {
         </div>
       )}
       {possessed && (
-        <section className="possession" aria-label="Possession">
+        <section className="possession possession-brief" aria-label="Possession">
           <h2>{pet.name.toUpperCase()} IS POSSESSED</h2>
-          <p>The screen is cracking. It is trying to get out of the console.</p>
-          {showReport && (
+          <p>
+            Your spending has taken hold of it. {d.mutations.filter((m) => !m.benign).length} mutations are active. Click one on the creature, or open the details below.
+          </p>
+          <details className="incident" open={showReport} onToggle={(e) => setShowReport((e.currentTarget as HTMLDetailsElement).open)}>
+            <summary>Incident details</summary>
             <ul className="report">
               {report.map((l) => (
                 <li key={l}>{l}</li>
               ))}
             </ul>
-          )}
+          </details>
           <div className="row">
             <button type="button" className="btn" onClick={() => (setRitualFor(null), setView('ritual'))}>
               Begin exorcism
-            </button>
-            <button type="button" className="btn alt" onClick={() => setShowReport(!showReport)}>
-              {showReport ? 'Hide report' : 'Show report'}
             </button>
             <button type="button" className="btn alt" onClick={() => setDismissed(true)}>
               Dismiss
@@ -539,6 +544,7 @@ export function App({ store: injected }: { store?: DataStore }) {
                   reducedMotion={reduced}
                   horror={game.settings.horror}
                   label={`${pet.name}, a ${pet.stage} creature. ${pet.sleeping ? 'Asleep.' : 'Awake.'}`}
+                  highlight={view === 'inspect' ? (d.mutations.find((m) => m.id === selected) ?? d.mutations[0])?.layers : undefined}
                   onPart={openPart}
                   onBody={() => act('poke')}
                 />
@@ -620,7 +626,7 @@ export function App({ store: injected }: { store?: DataStore }) {
           </div>
         </section>
       </div>
-      <footer className="foot">Debt Goblin is a game. Not financial advice. Data stays in this browser.</footer>
+      <footer className="foot">Debt Goblin is a game. Not financial advice. Your ledger stays in this browser. Optional camera and voice features have their own disclosures in Settings.</footer>
     </Shell>
   );
 }

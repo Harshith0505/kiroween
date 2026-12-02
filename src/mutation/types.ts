@@ -6,6 +6,8 @@ export interface AnalysisContext {
   period: BudgetPeriod;
   budget: Budget;
   config: CategoryConfig;
+  /** The whole ledger, for evidence that spans periods (recurring charges). */
+  ledger: Transaction[];
   /** Transactions inside the period. */
   txs: Transaction[];
   summary: FinanceSummary;
@@ -52,12 +54,23 @@ export interface Mutation {
   recovery: RecoveryAction;
   /** True for the positive mutations (halo, treasure). */
   benign: boolean;
+  /** Which part of the creature shows it, in words. */
+  bodyPart: string;
+  /** The detection rule in plain language, with the same thresholds the detector uses. */
+  rule: string;
+  /** What one matching transaction is called, for example "coffee purchase". */
+  countsAs: string;
+  /** Why this mutation is on the creature now, built from the evidence. */
+  reason: string;
 }
 
 export interface MutationDef {
   id: string;
   name: string;
   benign: boolean;
+  bodyPart: string;
+  rule: string;
+  countsAs: string;
   layers: string[];
   animations: string[];
   personality: PersonalityEffect;

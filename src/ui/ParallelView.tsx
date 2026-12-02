@@ -31,27 +31,25 @@ export function ParallelView({ state, d }: ViewProps) {
       </p>
       <div className="parallel">
         <figure>
-          <figcaption>REAL: {state.pet.name} now</figcaption>
+          <figcaption>
+            <span className="tag real-tag">REAL</span> {state.pet.name} now
+          </figcaption>
           <PetCanvas stage={state.pet.stage} vessel={state.vessel} layers={layersOf(d.mutations)} sleeping={false} mood={state.pet.mood} corruption={state.pet.corruption} reducedMotion horror={0} label="Your real creature" still />
           <p>
             Health {d.ctx.health.health}, spend {formatMoney(d.ctx.summary.discretionaryCents)}
           </p>
         </figure>
-        <figure className="hypothetical">
-          <figcaption>HYPOTHETICAL: {state.pet.name} if...</figcaption>
+        <figure className="hypothetical focus">
+          <figcaption>
+            <span className="tag hypo-tag">HYPOTHETICAL</span> {state.pet.name} if...
+          </figcaption>
           <PetCanvas stage={hStage} vessel={state.vessel} layers={hLayers} sleeping={false} mood={Math.min(100, state.pet.mood + 20)} corruption={result.ctx.health.corruption} reducedMotion horror={0} label="Hypothetical creature, not real" still />
           <p>
             Health {result.ctx.health.health}, spend {formatMoney(result.ctx.summary.discretionaryCents)}
           </p>
         </figure>
       </div>
-      {scenarios.map((sc) => (
-        <label key={sc.id} className="slider">
-          {sc.label}: {Math.round((fractions[sc.id] ?? 0) * 100)}%
-          <input type="range" min={0} max={100} step={5} value={Math.round((fractions[sc.id] ?? 0) * 100)} onChange={(e) => setFractions({ ...fractions, [sc.id]: Number(e.target.value) / 100 })} />
-        </label>
-      ))}
-      <dl className="facts">
+      <dl className="facts hypo-box" aria-label="Hypothetical savings">
         <dt>Hypothetical savings per week</dt>
         <dd>{formatMoney(result.weekly)}</dd>
         <dt>per month</dt>
@@ -59,10 +57,20 @@ export function ParallelView({ state, d }: ViewProps) {
         <dt>per year</dt>
         <dd>{formatMoney(result.annual)}</dd>
       </dl>
-      <button type="button" className="btn alt" onClick={() => setFractions({})}>
-        Reset sliders
-      </button>
-      <p className="small">Estimates are projected from this period's spending. They are not promises and not financial advice.</p>
+      <div className="parallel-controls">
+        {scenarios.map((sc) => (
+          <label key={sc.id} className="slider">
+            {sc.label}: {Math.round((fractions[sc.id] ?? 0) * 100)}%
+            <input type="range" min={0} max={100} step={5} value={Math.round((fractions[sc.id] ?? 0) * 100)} onChange={(e) => setFractions({ ...fractions, [sc.id]: Number(e.target.value) / 100 })} />
+          </label>
+        ))}
+        <div>
+          <button type="button" className="btn alt" onClick={() => setFractions({})}>
+            Reset sliders
+          </button>
+        </div>
+      </div>
+      <p className="small">Estimates are projected from this period's spending. They are not promises and not financial advice. Real recovery is shown separately, on each mutation and in the Grimoire pacts.</p>
     </div>
   );
 }

@@ -29,6 +29,20 @@ describe('Haunting Report card', () => {
     expect(screen.getByRole('img').getAttribute('aria-label')).toContain('Mortimer');
     expect(screen.getByText('Download PNG')).toBeTruthy();
     screen.getByText('Download PNG').click();
-    expect(screen.getByText(/nothing is uploaded/)).toBeTruthy();
+    expect(screen.getByText(/Nothing is uploaded/)).toBeTruthy();
+  });
+
+  it('shows a preview and lists aggregate values and user-entered names before export', () => {
+    HTMLCanvasElement.prototype.getContext = vi.fn(() => null) as never;
+    render(<HauntingCard report={report} />);
+    const list = screen.getByLabelText('Values included in the share card');
+    expect(list.textContent).toContain('Mortimer');
+    expect(list.textContent).toContain(`health ${report.health}/100`);
+    for (const r of report.categoryShares) expect(list.textContent).toContain(`${r.name} ${r.percent}%`);
+    expect(list.textContent).toContain('Not included: merchants, dollar amounts, dates');
+    expect(screen.getByText('Preview of your share card')).toBeTruthy();
+    // The preview precedes the export button in reading order.
+    const order = screen.getByText('Preview of your share card').compareDocumentPosition(screen.getByText('Download PNG'));
+    expect(order & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });

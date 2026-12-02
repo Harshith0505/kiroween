@@ -29,6 +29,7 @@ export function buildContext(
     period,
     budget,
     config,
+    ledger: all,
     txs,
     summary,
     health,
