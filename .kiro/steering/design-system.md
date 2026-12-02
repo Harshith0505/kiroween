@@ -4,7 +4,8 @@ The app is a haunted virtual pet that lives inside your finances. The creature i
 It must never look like a finance dashboard, a SaaS app or a CRUD form.
 
 ## Files
-- `src/ui/haunt.css` + `src/ui/Haunt.tsx`: the haunted arcade backdrop, device stickers and charm, bezel slime, dripping logo, peeking goblins, button gulp.
+- `src/ui/haunt.css` + `src/ui/Haunt.tsx`: the cursed toy shop backdrop, the device sticker and charm, bezel slime, dripping logo, the logo peeker, button gulp.
+- `src/ui/creatureMotion.ts` (pure, seeded behaviour layer), `src/ui/room.ts` (the nest inside the screen) and `src/ui/PetCanvas.tsx` (one rAF loop that draws them).
 - `src/ui/styles.css`: tokens and primitives (buttons, chips, inputs, toggles, cards, tables, notices, dialogs, reduced motion).
   Keep the `.btn.tiny` rule on one line that starts with `.btn.tiny` and has `min-height` of at least 24px (`styles.test.ts`).
 - `src/ui/console.css`: top bar and section nav, the device, screen, speech bubbles, device buttons, notice dock, panel shell,
@@ -49,9 +50,10 @@ It must never look like a finance dashboard, a SaaS app or a CRUD form.
   newest notice, one line, retires to the tray after 9 s). The bell (`.dock-bell`, `aria-expanded`, unread count) opens the tray
   (`role=region` "Haunted notices") with every notice and Dismiss all. Every notice keeps `.notice[role=status] > strong` and a
   `.btn.tiny` Dismiss. Persistent alerts (recovery, deleted-elsewhere, save failed) render at the top of the dock cell, so on
-  desktop they never push the device. The possession panel is a slim plate inside the device under the bezel. verify:release asserts
-  the whole `.screen .pet-canvas` is in the first viewport at 1440x900 and 1280x800 and that its top is in the first viewport at
-  390x844; its mobile notice check opens the tray with the bell first.
+  desktop they never push the device. The possession panel is a slim plate in its own grid cell (`plate`): above the panel on desktop,
+  under the device on narrow screens. verify:release asserts the whole `.screen .pet-canvas` and all six `.buttons .cbtn` are in the
+  first viewport at 1440x900 and 1280x800, and that the canvas top is in the first viewport at 390x844; its mobile notice check
+  opens the tray with the bell first. Do not add height inside the device: the button row has about 70 px to spare at 1280x800.
 
 ## Screen patterns (Phase 2)
 - Empty states use `Empty` from `Views.tsx` (`.empty`): an icon, what is missing, why, and a real next action. No placeholder buttons.
@@ -67,12 +69,35 @@ It must never look like a finance dashboard, a SaaS app or a CRUD form.
 - In the ritual action phase the first `.panel-body button.btn` must be the recovery action, and a gesture step has one checkbox.
 - Tables sit in `.table-wrap` (scrolls inside, never the page). The ledger table stacks into cards under 640 px.
 
-## Haunted scenery (polish pass)
-- The backdrop (`Backdrop` in `src/ui/Haunt.tsx`) is the only page background. It is `position: fixed`, `z-index: 0`, `aria-hidden`, `pointer-events: none` (only the moon and the DEBT-MAN cabinet take clicks, as harmless Easter eggs) and never takes focus. Content stays at `--z-content`.
-- Gating: horror 0 renders only calm scenery (sky, moon without a face, skyline, cabinets, fog, garland). Eyes, cobwebs, spider, falling coins and receipts, the crossing ghost, the moon's face, peekers, bezel drips and cracks need horror 1+. Eye count grows with stage (`eyeCount`). Possession adds cracks and a blood moon.
-- Motion: CSS keyframes on transform and opacity only. Nothing flickers faster than once per 3 s and flickers dim, never flash to white. `.app.reduced`, `.app.fx-calm` and `prefers-reduced-motion` make it static; give every new animated decoration the `hx` class so those rules catch it. The pointer-following eyes use one passive listener and at most one rAF per frame, and are off when static.
+## Haunted scenery (refinement pass B)
+- The backdrop (`Backdrop` in `src/ui/Haunt.tsx`) is the only page background: one composed scene, a cursed toy shop at night.
+  Layers far to near: the interior wall, toy shelves in the dark (left mirrored, right with the turning plush and the eyes), the arched
+  shop window (sky, moon glow, dead-carnival skyline, mist) centred on the device (`--fx`), the pixel moon, the light pool, the hanging
+  lamp with a moth, the DEBT-MAN cabinet, the counter the device stands on (`--counter`) with a reflection, one fog layer, a vignette.
+  It is `position: fixed`, `z-index: 0`, `aria-hidden`, `pointer-events: none` (only the moon and the DEBT-MAN cabinet take clicks,
+  as harmless Easter eggs) and never takes focus.
+- Fewer, better details. Do not bring back scattered clutter (garlands, motes, falling debris, corner cobwebs, spiders, many eyes).
+  Stage changes the light through `--hx-*` variables (ghost cool moonlight, glitching sickly green, mutated amber, possession crimson),
+  not the amount of stuff. Eyes: at most three pairs (`eyeCount`).
+- Gating: horror 0 has no eyes, turning toy, window ghost, moon face, logo peeker, bezel drips or cracks. Possession cracks the window glass.
+- Motion is slow: fog drift (80 to 110 s), light breathing (11 to 14 s), lamp swing (12 s); rare events every 37 to 52 s (lamp dip,
+  toy head turn, window ghost). CSS keyframes on transform and opacity only, never a flash. `.app.reduced`, `.app.fx-calm` and
+  `prefers-reduced-motion` show the same scene static; give every new animated decoration the `hx` class.
+- Narrow screens (960 px and below) keep only the window, moon, pool and counter around the device.
+- The device is a collectible toy: domed egg shell with an inner lip, sheen and grain, a key ring, embossed `GOBLINTCHI` and the
+  `DG-13` model mark, domed buttons with engraved icons. One sticker only. It is at most 652 px wide and centred in its column.
+- Inside the screen (`room.ts`): wall, shelf with jars and a skull (a dead plant at horror 0), cracked mirror (eyes at possession,
+  horror 1+), cobweb, window with the day, dusk and night logic, rug nest (straw when mutated), candle on a ledger stool, receipts and
+  coins that pile up with mutation layers. Props stay small, low contrast and behind the creature. The static part is cached and
+  repainted only when `roomKey` changes.
+- Creature motion (`creatureMotion.ts`): seeded weighted behaviours (rest, bob, weight shift, shuffle, scoot, hop, peek, look) by
+  mood, energy, stage and sleep, plus pointer lean, poke recoil, care hop, mood reactions and a smooth speaking mouth. Positions are
+  floats in logic and snapped at draw time; squash and stretch scale the sprite buffer around the feet with nearest-neighbour, lean
+  shifts whole-cell bands. Sleep and Calm: no locomotion, a slow breath only. Reduced motion, still views and the lunge: one still
+  frame, no loop. Clicks hit the drawn pose (`canvas.__pose`). One rAF loop per canvas, 30 fps (10 fps when Calm or asleep), stopped
+  while the tab is hidden.
 - Section tabs are tombstones on a strip of ground (`nav.tabs`); the active one rises, glows and carries a pixel ghost (`::after`). Grimoire chapters are stitched bookmarks; the open one is a crimson ribbon with a candle. Keep `.tab` text, `aria-current`, and the tablist semantics.
-- New decorations must not change layout height around the console (the first-viewport canvas assertion) and must not add horizontal overflow (the backdrop clips itself).
+- New decorations must not add horizontal overflow (the backdrop clips itself).
 
 ## Paper and evidence (refinement pass A)
 - Paper surfaces are reserved for finance evidence: receipt slips (`.slip`, `Receipts.tsx`), the goblin diagnosis case note

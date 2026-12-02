@@ -4,7 +4,7 @@
 See `.kiro/steering/design-system.md`. Component inventory:
 - Shell (`App.tsx`): top bar (logo, `nav.tabs`), layout grid (notice dock, console, panel), footer, lunge overlay.
 - `Notices.tsx`: `NoticeDock` (bar with one toast slot, bell with unread count, tray of pinned notices with Dismiss all) and `NoticeSlip`.
-- Device: `.console` > `.console-top` (brand, personality, LED) > `.bezel` > `.screen` (PetCanvas, HUD, scanlines, sparkles) + `.bubble` > possession plate > `.buttons` (six in a row on desktop).
+- Device: `.console` > `.console-top` (brand, personality, LED eye) > `.bezel` (model mark) > `.screen` (PetCanvas with the nest room, HUD, scanlines, sparkles) + `.bubble` > `.buttons` (six in a row on desktop). The possession plate is its own grid cell (`plate`) beside the device on desktop and under it on narrow screens.
 - `Vitals.tsx`: helpers only (`STAGE_LABEL`, `moodWord`, `topCause`). The vitals strip under the device was removed in refinement pass A because it repeated the Status hero.
 - `Receipts.tsx`: `ReceiptSlip`, `slipKind`, `evidenceIndex`, `overLimitIds`. Presentation only.
 - `Icons.tsx`: pixel icons. `PossessionLunge.tsx`, `lunge.ts`: the lunge. Settings: `SettingsView` with `Group` and `Toggle` helpers.

@@ -45,3 +45,11 @@
 - [x] Shorter copy on Interact, Inspect, Settings, Parallel Universe and the ritual
 - [x] Tests for the dock, evidence marking, slip kinds and the diagnosis; verify-release opens the tray and the Details disclosure
 - [x] Regenerate docs/screenshots
+
+## Refinement pass B (creature, habitat, device, backdrop)
+- [x] Creature motion layer (`creatureMotion.ts`, seeded, pure): weighted idle behaviours by mood, energy, stage and sleep; pointer lean, poke recoil, care hop, mood reactions, smooth speaking mouth; still under reduced motion, no locomotion when Calm or asleep
+- [x] PetCanvas: one 30 fps rAF loop paused when hidden, squash and stretch around the feet, whole-cell lean bands, floor shadow, stage crossfade, floating receipts and coins; clicks hit the drawn pose
+- [x] Nest habitat inside the screen (`room.ts`) with cached set dressing and layered light; props react to mutations, corruption, possession and health
+- [x] Device as a collectible toy; possession plate in its own grid cell so the canvas and all six buttons fit the desktop first viewport (verify-release asserts the button row)
+- [x] Backdrop as one cursed toy shop scene framing the device; old scattered clutter removed; static under reduced motion and Calm
+- [x] Tests for motion, hit testing after motion and backdrop composition and gating; regenerate docs/screenshots
