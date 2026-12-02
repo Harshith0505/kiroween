@@ -706,6 +706,7 @@ async function mobileNoticeScenario() {
   check('mobile 390x844: the notice bell is reachable and at least 24px tall', (await bell.count()) === 1 && ((await bell.boundingBox())?.height ?? 0) >= 24);
   if ((await bell.getAttribute('aria-expanded')) !== 'true') await bell.click();
   await page.getByRole('region', { name: 'Haunted notices' }).waitFor();
+  await page.waitForTimeout(600); // let the tray's short entrance finish before measuring and the screenshot
   const notices = await page.evaluate(() => [...document.querySelectorAll('.notice')].map((n) => ({ text: n.querySelector('strong')?.textContent ?? n.textContent ?? '', h: n.querySelector('button')?.getBoundingClientRect().height ?? 0 })));
   const titles = notices.map((n) => n.text).join(' | ');
   check('mobile 390x844: persistent notices (gremlin evolved, badge earned) are present to measure', notices.some((n) => /Gremlin evolved/i.test(n.text)) && notices.some((n) => /Badge earned: Cold Stove Cleansed/.test(n.text)), titles);
