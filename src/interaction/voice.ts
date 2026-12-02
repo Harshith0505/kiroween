@@ -1,5 +1,6 @@
 import type { PersonalityId } from '../pet';
 import { canSpeak, speak, stopSpeaking } from './speech';
+import type { SpeakOptions } from './speech';
 
 /**
  * Pluggable voice output. The default is the browser's SpeechSynthesis, which makes no network
@@ -9,7 +10,8 @@ import { canSpeak, speak, stopSpeaking } from './speech';
 export interface VoiceProvider {
   readonly id: string;
   canSpeak(): boolean;
-  speak(text: string, personality: PersonalityId): void;
+  /** Speak a line. A new call interrupts the previous line. `opts.voiceURI` is a hint the provider may ignore. */
+  speak(text: string, personality: PersonalityId, opts?: SpeakOptions): void;
   stop(): void;
 }
 
