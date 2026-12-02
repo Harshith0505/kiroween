@@ -28,4 +28,4 @@
 - [x] Error, recovery and empty states
 - [x] Responsive and accessibility pass (1440x900, 1280x800, 390x844: no overflow, 24 px targets, focus, labels, AA text contrast)
 - [x] Tests for drag-and-drop import, non-CSV refusal, pre-import preview, dashboard derivations, ledger empty state
-- [ ] Regenerate docs/screenshots and update README screenshots
+- [x] Regenerate docs/screenshots and update README screenshots

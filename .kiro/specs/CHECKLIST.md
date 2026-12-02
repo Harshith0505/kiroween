@@ -80,7 +80,7 @@ Tick items as they are completed.
 ## haunted-tamagotchi-ui
 - [x] Phase 1: design system, console, navigation, Possession Lunge, Goblin Voice 2.0, Settings (see .kiro/specs/haunted-tamagotchi-ui/tasks.md)
 - [x] Phase 2: onboarding, dashboard, add expense, ledger and import (drag and drop, preview), parallel, grimoire, inspect, interact, ritual, share card, error and empty states (see .kiro/specs/haunted-tamagotchi-ui/tasks.md)
-- [ ] Phase 2 screenshots regenerated in docs/screenshots
+- [x] Phase 2 screenshots regenerated in docs/screenshots (verify:release and smoke, automated Chromium only, not a human device review)
 - [ ] Audible check of voice selection and sound effects on real speakers (never run, the sandbox has no audio output)
 
 ## Known gaps (documented, not implemented)
