@@ -625,7 +625,7 @@ export function App({ store: injected }: { store?: DataStore }) {
         </div>
       )}
       {notices.length > 0 && (
-        <div className="notices" role="region" aria-label="Notices">
+        <div className="notices toasts" role="region" aria-label="Notices">
           {notices.map((n) => (
             <div key={n.id} className={`notice ${n.fictional ? 'fake' : ''}`} role="status">
               <strong>{n.title}</strong>
@@ -635,31 +635,12 @@ export function App({ store: injected }: { store?: DataStore }) {
               </button>
             </div>
           ))}
+          {notices.length > 1 && (
+            <p className="toast-more" aria-hidden>
+              {notices.length - 1} more behind this one
+            </p>
+          )}
         </div>
-      )}
-      {possessed && (
-        <section className="possession possession-brief" aria-label="Possession">
-          <h2>{pet.name.toUpperCase()} IS POSSESSED</h2>
-          <p>
-            Your spending has taken hold of it. {d.mutations.filter((m) => !m.benign).length} mutations are active. Click one on the creature, or open the details below.
-          </p>
-          <details className="incident" open={showReport} onToggle={(e) => setShowReport((e.currentTarget as HTMLDetailsElement).open)}>
-            <summary>Incident details</summary>
-            <ul className="report">
-              {report.map((l) => (
-                <li key={l}>{l}</li>
-              ))}
-            </ul>
-          </details>
-          <div className="row">
-            <button type="button" className="btn" onClick={() => (setRitualFor(null), go('ritual'))}>
-              Begin exorcism
-            </button>
-            <button type="button" className="btn alt" onClick={() => setDismissed(true)}>
-              Dismiss
-            </button>
-          </div>
-        </section>
       )}
       <div className="layout">
         <div className="console-wrap">
@@ -723,6 +704,30 @@ export function App({ store: injected }: { store?: DataStore }) {
                 {bubble || `${pet.name} stirs.`}
               </div>
             </div>
+            {possessed && (
+              <section className="possession possession-brief" aria-label="Possession">
+                <h2>{pet.name.toUpperCase()} IS POSSESSED</h2>
+                <p>
+                  Your spending has taken hold of it. {d.mutations.filter((m) => !m.benign).length} mutations are active. Click one on the creature, or open the details below.
+                </p>
+                <details className="incident" open={showReport} onToggle={(e) => setShowReport((e.currentTarget as HTMLDetailsElement).open)}>
+                  <summary>Incident details</summary>
+                  <ul className="report">
+                    {report.map((l) => (
+                      <li key={l}>{l}</li>
+                    ))}
+                  </ul>
+                </details>
+                <div className="row">
+                  <button type="button" className="btn" onClick={() => (setRitualFor(null), go('ritual'))}>
+                    Begin exorcism
+                  </button>
+                  <button type="button" className="btn alt" onClick={() => setDismissed(true)}>
+                    Dismiss
+                  </button>
+                </div>
+              </section>
+            )}
             <Vitals pet={pet} d={d} />
             <div className="buttons" role="group" aria-label="Console buttons">
               {buttons.map((b) => (
