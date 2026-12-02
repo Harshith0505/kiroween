@@ -22,6 +22,10 @@ export interface SpriteState {
   reducedMotion: boolean;
   /** 0..3, how much to glitch the body. */
   glitch: number;
+  /** Presentational: the creature is talking, so the mouth flaps open and shut. */
+  talking?: boolean;
+  /** Presentational: eyes charge up and glow, used by the Possession Lunge. */
+  charge?: boolean;
 }
 
 export function defaultSprite(): SpriteState {
@@ -139,8 +143,15 @@ export function drawPet(ctx: Ctx, st: SpriteState, s: number, ox: number, oy: nu
 
 function drawEyes(ctx: Ctx, st: SpriteState, s: number, ox: number, oy: number, flip: boolean, w: number) {
   const boxes = [EYE_BOXES.left, EYE_BOXES.right];
-  const sleepy = st.sleeping || isBlinking(st.ms);
-  const eyeColor = st.stage === 'possession' ? '#ff3050' : '#e8e8e0';
+  const sleepy = st.sleeping || (!st.charge && isBlinking(st.ms));
+  const eyeColor = st.charge ? '#d6ff3a' : st.stage === 'possession' ? '#ff3050' : '#e8e8e0';
+  if (st.charge && !st.sleeping) {
+    // Glow halo one cell around each eye, drawn first so the eye sits on top.
+    ctx.save();
+    ctx.globalAlpha = 0.6;
+    for (const b of boxes) for (let dy = -1; dy < 4; dy++) for (let dx = -1; dx < 4; dx++) px(ctx, '#e8ffb0', flip ? w - 1 - (b.x + dx) : b.x + dx, b.y + dy, s, ox, oy);
+    ctx.restore();
+  }
   const pupil = st.stage === 'possession' ? '#1a0004' : '#10080c';
   const p = (x: number, y: number, c: string) => px(ctx, c, flip ? w - 1 - x : x, y, s, ox, oy);
   const caffeine = st.layers.includes('eyes.caffeine');
@@ -150,7 +161,7 @@ function drawEyes(ctx: Ctx, st: SpriteState, s: number, ox: number, oy: number, 
       for (let i = 0; i < 3; i++) p(b.x + i, b.y + 1, pupil);
       continue;
     }
-    for (let dy = 0; dy < 3; dy++) for (let dx = 0; dx < 3; dx++) p(b.x + dx, b.y + dy, caffeine ? '#f0e8c8' : eyeColor);
+    for (let dy = 0; dy < 3; dy++) for (let dx = 0; dx < 3; dx++) p(b.x + dx, b.y + dy, caffeine && !st.charge ? '#f0e8c8' : eyeColor);
     if (caffeine) {
       // Bloodshot veins.
       p(b.x, b.y, '#c8203a');
@@ -182,9 +193,16 @@ function drawMouth(ctx: Ctx, st: SpriteState, s: number, ox: number, oy: number,
   const p = (x: number, y: number, c: string) => px(ctx, c, flip ? w - 1 - x : x, y, s, ox, oy);
   const c = '#10080c';
   const { x, y } = MOUTH_POS;
+  const flapOpen = st.talking && !st.sleeping && (st.ms === 0 || Math.floor(st.ms / 140) % 2 === 0);
   if (st.sleeping) {
     p(x + 1, y, c);
     p(x + 2, y, c);
+  } else if (flapOpen) {
+    // Open mouth while talking: a dark 2x2 hole with a tongue pixel.
+    p(x + 1, y, c);
+    p(x + 2, y, c);
+    p(x + 1, y + 1, c);
+    p(x + 2, y + 1, '#c8405a');
   } else if (st.mood >= 65) {
     p(x, y, c);
     p(x + 3, y, c);

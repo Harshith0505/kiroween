@@ -26,6 +26,12 @@ export interface PetCanvasProps {
   still?: boolean;
   onPart?: (layerId: string) => void;
   onBody?: () => void;
+  /** Presentational: mouth flaps while the creature talks. */
+  speaking?: boolean;
+  /** Presentational: idle and walking freeze in place, for example while the Possession Lunge plays. */
+  paused?: boolean;
+  /** Presentational: changes on every poke or care action so the creature does a short hop. */
+  reactKey?: number;
 }
 
 const DAY_TINT: Record<DayPhase, string | null> = { day: 'rgba(240,220,150,0.10)', dusk: 'rgba(200,110,60,0.10)', night: null };
@@ -116,6 +122,8 @@ export function PetCanvas(props: PetCanvasProps) {
   const latest = useRef(props);
   latest.current = props;
   const sim = useRef({ x: 50, dir: 1, target: 50, nextWalk: 3000, look: { x: 0, y: 0 }, start: 0, walking: false });
+  const reacted = useRef({ key: props.reactKey ?? 0, at: -1e9 });
+  if ((props.reactKey ?? 0) !== reacted.current.key) reacted.current = { key: props.reactKey ?? 0, at: performance.now() };
 
   // Cursor following. Looks toward the pointer wherever it is on the page.
   useEffect(() => {
@@ -149,7 +157,7 @@ export function PetCanvas(props: PetCanvasProps) {
       last = now;
       const ms = now - t0;
       const sm = sim.current;
-      const still = p.still || p.reducedMotion;
+      const still = p.still || p.reducedMotion || p.paused;
       sm.walking = false;
       if (!still && !p.sleeping) {
         if (ms > sm.nextWalk && Math.abs(sm.target - sm.x) < 1) {
@@ -175,20 +183,24 @@ export function PetCanvas(props: PetCanvasProps) {
         walking: sm.walking,
         facingLeft: sm.dir < 0,
         reducedMotion: p.reducedMotion,
-        glitch: p.stage === 'glitching' ? 1 : p.stage === 'possession' ? Math.min(2, p.horror) : p.stage === 'mutated' ? Math.min(1, p.horror) : 0,
+        glitch: p.paused ? 0 : p.stage === 'glitching' ? 1 : p.stage === 'possession' ? Math.min(2, p.horror) : p.stage === 'mutated' ? Math.min(1, p.horror) : 0,
+        talking: !!p.speaking,
       };
+      // A short hop after a poke or care action. Motion only, so never under reduced motion.
+      const since = now - reacted.current.at;
+      const hop = !p.reducedMotion && !p.still && !p.sleeping && since >= 0 && since < 320 ? Math.round(Math.sin((since / 320) * Math.PI) * 2) * S : 0;
       drawRoom(ctx, p.stage, p.corruption, ms, p.reducedMotion, dayPhase(new Date().getHours()));
       const px = p.still ? (W - SPR_W) / 2 : Math.round(sm.x);
-      drawPet(ctx, st, S, px, HEIGHT_OFFSET);
+      drawPet(ctx, st, S, px, HEIGHT_OFFSET - hop);
       (canvas as HTMLCanvasElement & { __pos?: number }).__pos = px;
       if (p.stage === 'possession' && p.horror > 0) drawCracks(ctx);
       if (p.highlight && p.highlight.length > 0) drawHighlight(ctx, p.highlight, px, p.reducedMotion ? 0 : ms);
-      if (p.reducedMotion || p.still) return; // static views draw one frame per prop change
+      if (p.reducedMotion || p.still || p.paused) return; // static views draw one frame per prop change
       raf = requestAnimationFrame(frame);
     };
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
-  }, [props.reducedMotion, props.stage, props.vessel, props.layers.join(','), props.sleeping, props.mood > 65, props.mood < 30, props.still, props.corruption, (props.highlight ?? []).join(',')]);
+  }, [props.reducedMotion, props.stage, props.vessel, props.layers.join(','), props.sleeping, props.mood > 65, props.mood < 30, props.still, props.corruption, (props.highlight ?? []).join(','), props.speaking, props.paused]);
 
   const toLocal = (e: React.PointerEvent | React.MouseEvent) => {
     const c = ref.current as HTMLCanvasElement & { __pos?: number };
