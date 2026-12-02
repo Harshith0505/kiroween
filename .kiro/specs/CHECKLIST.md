@@ -51,7 +51,7 @@ Tick items as they are completed.
 - [x] Exorcism with typed or voice incantation and optional palm gesture (button and keyboard fallback)
 - [x] Parallel Universe with real-time sliders, labeled hypothetical
 - [x] Settings: mute, reduced motion, horror intensity, export, reset, delete, privacy, not financial advice
-- [x] Delete All is coordinated across tabs with Web Locks (idempotent for concurrent requests, clear error without Web Locks) and states its global scope before confirming
+- [x] Delete All is coordinated across tabs with Web Locks (idempotent for concurrent requests, a confirmed click from a stale tab deletes newer data too, clear error without Web Locks, unbounded old-generation sweep) and states its global scope before confirming
 - [x] Persistence and offline catch-up on load
 - [x] Testing Library flows: summon from demo, add expense, reload restores
 - [ ] Manual check of speech recognition and webcam palm on physical hardware (only simulated browser runs exist, see docs/RELEASE_VERIFICATION.md)

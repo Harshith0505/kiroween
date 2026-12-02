@@ -584,7 +584,7 @@ describe('cross-tab coordinated reset', () => {
     expect(b.status()).toBe('ok');
   });
 
-  it('the same race with a lock that interleaves a save: the survivor keeps its data', async () => {
+  it('a save that lands between two queued resets is deleted by the second, as its warning says', async () => {
     const base = memoryKv();
     const saver = { current: null as ReturnType<typeof createStore> | null };
     let queuedB: Promise<string> | null = null;
@@ -607,12 +607,42 @@ describe('cross-tab coordinated reset', () => {
     a.save(data('old#0'));
     bStore.load();
     expect(await a.reset()).toBe('reset');
-    expect(await queuedB).toBe('already-reset');
-    expect(base.getItem('k:gen')).toBe('1');
-    expect(ids(base)).toEqual(['new#0', 'new#1']);
-    // B joined generation 1 and sees the saved data, not an empty tab it could write over it.
-    expect(bStore.load().transactions.map((t) => t.id)).toEqual(['new#0', 'new#1']);
+    // B confirmed Delete All and the generation it joined holds data saved since: that data is deleted too.
+    expect(await queuedB).toBe('reset');
+    expect(base.getItem('k:gen')).toBe('2');
+    expect(ids(base)).toEqual([]);
+    expect(base.getItem('k:g1')).toBeNull();
+    expect(() => saver.current!.save(data('late#0'))).toThrow(StaleGenerationError);
     expect(bStore.status()).toBe('ok');
+  });
+
+  it('a tab behind a generation that holds newer saved data deletes it on a confirmed reset', async () => {
+    const kv = memoryKv();
+    const stale = createStore(kv, 'k');
+    const other = createStore(kv, 'k');
+    stale.load();
+    await other.reset();
+    other.save(data('newer#0'));
+    expect(await stale.reset()).toBe('reset');
+    expect(kv.getItem('k:gen')).toBe('2');
+    expect(ids(kv)).toEqual([]);
+    expect(kv.getItem('k:g1')).toBeNull();
+    expect(() => other.save(data('o#0'))).toThrow(StaleGenerationError);
+  });
+
+  it('the sweep removes every older generation with no bound when the store lists its keys', async () => {
+    const m = new Map<string, string>();
+    const kv: KeyValueStore = { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => void m.set(k, v), removeItem: (k) => void m.delete(k), keys: () => [...m.keys()] };
+    kv.setItem('k:gen', '1000');
+    kv.setItem('k:g3', 'old');
+    kv.setItem('k:g3:good', 'old');
+    kv.setItem('k:g999', 'old');
+    kv.setItem('k:g1000', 'cur');
+    kv.setItem('k:g1001', 'newer');
+    kv.setItem('other:g3', 'unrelated');
+    await createStore(kv, 'k').sweepStale();
+    for (const key of ['k:g3', 'k:g3:good', 'k:g999']) expect(kv.getItem(key)).toBeNull();
+    for (const key of ['k:g1000', 'k:g1001', 'other:g3']) expect(kv.getItem(key)).not.toBeNull();
   });
 
   it('a deliberate Delete All after a completed reset bumps again and removes the newer data', async () => {

@@ -279,7 +279,7 @@ async function cameraScenario() {
 }
 
 
-/** Delete All wording and cancel, a stale tab that cannot delete newer data, and two tabs deleting at the same moment (real Web Locks). */
+/** Delete All wording and cancel, a stale tab whose confirmed Delete All removes the newer data too, and two tabs deleting at the same moment (real Web Locks). */
 async function deleteAllScenarios() {
   const WARNING = 'This will delete all Debt Goblin data across every open tab, including transactions and changes saved since this tab last synced. This cannot be undone.';
   const gen = (page) => page.evaluate((k) => localStorage.getItem(`${k}:gen`), KEY);
@@ -302,7 +302,7 @@ async function deleteAllScenarios() {
     check('delete all: Cancel leaves every row and the generation untouched', (await page.getByRole('alertdialog').count()) === 0 && (await gen(page)) === null && (await readJson(page)).transactions.length === rows);
     await ctx.close();
   }
-  // 2. Stale tab A (never told, events blocked) cannot delete the newer generation B created, with or without confirming.
+  // 2. Stale tab A (never told, events blocked): cancelling leaves the newer generation B created, confirming deletes it, as the warning says.
   {
     const ctx = await browser.newContext({ viewport: { width: 1100, height: 800 } });
     const a = await ctx.newPage();
@@ -321,6 +321,12 @@ async function deleteAllScenarios() {
     check('delete all (stale tab): stale tab A shows the same warning', (await dlg.innerText()).includes(WARNING));
     await dlg.getByRole('button', { name: 'Cancel' }).click();
     check('delete all (stale tab): without confirming, newer data is untouched', (await gen(b)) === '1' && ((await readJson(b, `${KEY}:g1`))?.transactions?.length ?? 0) === newer);
+    await dlg.waitFor({ state: 'detached' });
+    const dlg2 = await openDialog(a);
+    await dlg2.getByRole('button', { name: 'Yes, delete' }).click();
+    await a.getByLabel('Creature name').waitFor({ timeout: 10000 });
+    const left = (await storageKeys(a)).filter((k) => k.startsWith('debt-goblin') && !k.endsWith(':gen'));
+    check('delete all (stale tab): one confirmed click deletes the newer data and advances to generation 2', (await gen(a)) === '2' && left.length === 0, `gen ${await gen(a)} keys ${left.join(',')}`);
     await ctx.close();
   }
   // 3. Two tabs confirm Delete All at the same moment. Real Web Locks: one generation bump, and nothing newer is lost.

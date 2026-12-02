@@ -133,7 +133,7 @@ describe('Debt Goblin app', () => {
     expect(store.load().transactions.length).toBe(n);
   }, 30000);
 
-  it('a stale tab that has not synced deletes nothing newer, and says so, when another tab already reset', async () => {
+  it('a stale tab that has not synced deletes the newer data too once the user confirms, as the warning says', async () => {
     const kv = memoryKv();
     const real = createStore(kv);
     // Models a tab that has not yet noticed anything: no save or sync reaches storage until it is "unfrozen".
@@ -153,10 +153,10 @@ describe('Debt Goblin app', () => {
     // Without clicking confirm, nothing changes at all.
     expect(kv.getItem('debt-goblin:v1:gen')).toBe('1');
     fireEvent.click(within(dlg).getByText(/Yes, delete/));
-    expect(await screen.findByText(/already deleted all data/)).toBeTruthy();
-    expect(kv.getItem('debt-goblin:v1:gen')).toBe('1');
-    expect(kv.getItem('debt-goblin:v1:g1')).not.toBeNull();
-    expect(createStore(kv).load().extras.marker).toBe('newer');
+    expect(await screen.findByText(/SUMMONING RITUAL/)).toBeTruthy();
+    expect(kv.getItem('debt-goblin:v1:gen')).toBe('2');
+    expect(kv.getItem('debt-goblin:v1:g1')).toBeNull();
+    expect(createStore(kv).load().extras.marker).toBeUndefined();
   }, 30000);
 
   it('a synced tab confirming Delete all removes everything, and shows an error when coordination is unavailable', async () => {

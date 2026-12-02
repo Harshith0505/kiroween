@@ -8,7 +8,7 @@ const GOOD = 'good';
 const V1 = 'v1-backup';
 const GEN = 'gen';
 const BACKUP_SLOTS = 3;
-/** How many generations below the current one a sweep revisits. Resets are rare, so this covers every real history. */
+/** Fallback bound when the store cannot list its keys: how many generations below the current one a sweep revisits. With a listable store (localStorage, memoryKv) every older generation is removed, with no bound. */
 const SWEEP_WINDOW = 200;
 
 /** Minimal key-value surface so a Supabase-backed store can replace localStorage later. */
@@ -16,6 +16,26 @@ export interface KeyValueStore {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
   removeItem(key: string): void;
+  /** Optional key listing (localStorage exposes `length` and `key(i)` instead). Lets a sweep find every old generation. */
+  keys?(): string[];
+}
+
+function listKeys(kv: KeyValueStore): string[] | null {
+  try {
+    if (typeof kv.keys === 'function') return kv.keys();
+    const ls = kv as unknown as { length?: unknown; key?: unknown };
+    if (typeof ls.length === 'number' && typeof ls.key === 'function') {
+      const out: string[] = [];
+      for (let i = 0; i < ls.length; i++) {
+        const k = (ls.key as (i: number) => string | null).call(kv, i);
+        if (k !== null) out.push(k);
+      }
+      return out;
+    }
+  } catch {
+    /* fall through to the bounded sweep */
+  }
+  return null;
 }
 
 export interface AppData {
@@ -127,7 +147,7 @@ export interface DataStore {
   skippedRows(): number;
   /**
    * Delete every byte this app stored, coordinated across tabs under a lock. Resolves 'already-reset'
-   * (touching nothing) when another tab reset after this tab last synced, so concurrent requests cause one
+   * (touching nothing) when another tab reset after this tab last synced and nothing has been saved since, so concurrent requests cause one
    * generation bump. A later deliberate call from a synced tab bumps again. Rejects with
    * LockUnavailableError, changing nothing, when cross-tab coordination is unavailable.
    */
@@ -341,6 +361,16 @@ export function createStore(kv: KeyValueStore, key: string = KEY, lock: ResetLoc
     const n = Number.parseInt(current, 10) || 0;
     if (n <= 0) return;
     wipe('0');
+    const all = listKeys(kv);
+    if (all) {
+      const prefix = `${key}:g`;
+      for (const k of all) {
+        if (!k.startsWith(prefix)) continue;
+        const m = /^(\d+)(?::|$)/.exec(k.slice(prefix.length));
+        if (m && Number.parseInt(m[1], 10) < n) kv.removeItem(k);
+      }
+      return;
+    }
     for (let g = Math.max(1, n - SWEEP_WINDOW); g < n; g++) wipe(String(g));
   };
 
@@ -504,11 +534,15 @@ export function createStore(kv: KeyValueStore, key: string = KEY, lock: ResetLoc
           skipped = 0;
         };
         if (stored !== gen) {
-          // Another tab already reset after this tab last synced. Join it and do not wipe what it has saved since.
+          // Another tab already reset after this tab last synced. Join its generation. If nothing was saved there
+          // yet, the reset this call asked for is already done (racing requests bump once). If data was saved
+          // there since, the user confirmed deleting it ("changes saved since this tab last synced"), so reset again.
           setGen(stored);
-          sweepBelow(stored);
-          clear();
-          return 'already-reset';
+          if (kv.getItem(K.primary) === null) {
+            sweepBelow(stored);
+            clear();
+            return 'already-reset';
+          }
         }
         const next = String((Number.parseInt(stored, 10) || 0) + 1);
         // Bump first: any tab still on an older generation is rejected from here on and can only write
