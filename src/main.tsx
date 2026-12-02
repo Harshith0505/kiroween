@@ -1,4 +1,7 @@
 import { createRoot } from 'react-dom/client';
+// Self-hosted pixel display font (OFL), bundled by Vite under 'self'. Headings and game labels only.
+import '@fontsource/silkscreen/latin-400.css';
+import '@fontsource/silkscreen/latin-700.css';
 import { App } from './ui/App';
 import { ErrorBoundary } from './ui/ErrorBoundary';
 import { browserStore } from './storage';

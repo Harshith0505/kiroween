@@ -1,0 +1,96 @@
+/* Panel views, onboarding and shared screen pieces, restyled onto the design tokens in styles.css. */
+
+.panel h3 { margin: 0 0 var(--sp-2); color: var(--c-lime); font-size: 18px; font-weight: 700; text-shadow: 0 0 10px rgba(182, 255, 59, 0.25); }
+.panel h4 { margin: var(--sp-4) 0 var(--sp-1); color: var(--c-yellow); font-size: 15px; }
+.panel h5 { margin: var(--sp-3) 0 var(--sp-1); color: var(--c-ghost); font-size: 14px; }
+.panel p { margin: var(--sp-2) 0; }
+/* Grimoire's own tab list sits inside the panel. */
+.panel .tabs { display: flex; flex-wrap: wrap; gap: var(--sp-1); margin: var(--sp-2) 0 var(--sp-3); padding: var(--sp-1); background: #0e0b14; border: 1px solid var(--c-line); border-radius: var(--r-md); }
+.panel .tabs .tab { min-height: 30px; padding: 4px 10px; font-size: var(--fs-sm); border-radius: var(--r-sm); }
+
+/* Evidence and recovery */
+.evidence { color: var(--c-yellow); }
+.why { margin: var(--sp-2) 0; padding-left: var(--sp-3); border-left: 4px solid var(--c-yellow); }
+.mutation-card { border-color: var(--c-line-2); background: linear-gradient(180deg, #221a2f, var(--c-panel-2)); }
+.mutation-card h4 { margin-top: 0; font-family: var(--font-pixel); color: var(--c-lime); letter-spacing: 0.04em; }
+.mutation-card h5 { margin: var(--sp-3) 0 var(--sp-1); color: var(--c-lime); }
+.more { margin: var(--sp-2) 0; }
+.more summary, .incident summary { cursor: pointer; }
+.real-box { margin: var(--sp-3) 0; padding: var(--sp-2) var(--sp-3); background: rgba(93, 138, 20, 0.12); border: 2px solid var(--c-lime); border-radius: var(--r-sm); }
+.real-box p { margin: var(--sp-1) 0; }
+.tag { display: inline-block; margin-bottom: var(--sp-1); padding: 2px 8px; font-family: var(--font-pixel); font-size: 11px; letter-spacing: 0.06em; border-radius: var(--r-xs); list-style: none; }
+.real-tag { background: var(--c-lime); color: #0c1404; }
+.hypo-tag { background: transparent; color: var(--c-yellow); border: 1px dashed var(--c-yellow); }
+.hypo { padding: var(--sp-2) var(--sp-3); color: var(--c-yellow); font-weight: 650; background: rgba(236, 217, 92, 0.08); border: 2px dashed var(--c-yellow); border-radius: var(--r-sm); }
+.hypo-box { margin: var(--sp-3) 0; padding: var(--sp-2) var(--sp-3); background: rgba(236, 217, 92, 0.06); border: 2px dashed var(--c-yellow); border-radius: var(--r-sm); }
+
+/* Parallel Universe */
+.parallel { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-3); margin: var(--sp-3) 0; align-items: start; }
+.parallel figure { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; margin: 0; padding: var(--sp-2); background: #0e0b14; border: 2px solid var(--c-line-2); border-radius: var(--r-md); }
+.parallel .pet-canvas { height: auto; aspect-ratio: 4 / 3; cursor: default; border-radius: var(--r-xs); }
+.parallel figure.focus { border-width: 3px; }
+.parallel figure.hypothetical { border: 2px dashed var(--c-yellow); }
+.parallel figcaption { font-family: var(--font-pixel); font-size: 11px; color: var(--c-lime); overflow-wrap: anywhere; }
+.hypothetical figcaption { color: var(--c-yellow); }
+.parallel p { margin: var(--sp-1) 0; font-size: var(--fs-sm); }
+.parallel-controls { display: grid; gap: var(--sp-1); margin-top: var(--sp-4); padding-top: var(--sp-3); border-top: 1px solid var(--c-line); }
+.slider { margin: var(--sp-1) 0; }
+.slider input { width: 100%; }
+@media (max-width: 520px) { .parallel { grid-template-columns: 1fr; } }
+
+/* Feed the Goblin */
+.minigame { margin-top: var(--sp-4); padding-top: var(--sp-3); border-top: 1px dashed var(--c-line-2); }
+.receipts { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: var(--sp-2); margin: var(--sp-2) 0; }
+.receipt { min-height: 44px; padding: 8px 4px; font: inherit; font-size: var(--fs-xs); color: #20201a; cursor: pointer; background: #ece6cc; border: 2px solid #8a8660; border-radius: var(--r-xs); box-shadow: 0 2px 0 #5a5640; transition: transform var(--t-fast) var(--ease-out); }
+.receipt:hover:not(.shredded) { transform: translateY(-2px) rotate(-1deg); }
+.receipt:focus-visible { outline: 3px solid var(--c-yellow); outline-offset: 2px; }
+.receipt.shredded { opacity: 0.3; text-decoration: line-through; animation: shred 0.4s steps(4) 1; cursor: default; }
+@keyframes shred { from { transform: scaleY(1); } to { transform: scaleY(0.6) rotate(3deg); } }
+
+/* Haunting Report */
+.haunting-card { display: block; max-width: 100%; height: auto; margin: var(--sp-2) 0; border: 2px solid var(--c-line-2); border-radius: var(--r-sm); image-rendering: pixelated; }
+.preview-list { margin: var(--sp-2) 0; padding-left: 18px; font-size: var(--fs-sm); }
+.user-named { color: var(--c-yellow); font-weight: 650; }
+
+/* Ritual camera */
+.cam { width: 220px; max-width: 100%; margin-top: var(--sp-2); border: 2px solid var(--c-lavender); border-radius: var(--r-sm); transform: scaleX(-1); }
+
+/* Settings */
+.settings-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--sp-2); }
+.save-state { margin: 0; padding: 2px 10px; font-size: var(--fs-xs); color: var(--c-ink-faint); border: 1px solid transparent; border-radius: var(--r-pill); transition: color var(--t-med), border-color var(--t-med), background var(--t-med); }
+.save-state.on { color: var(--c-lime); border-color: var(--c-lime); background: rgba(182, 255, 59, 0.08); }
+.save-state.bad { color: #ff97a6; border-color: var(--c-crimson); }
+.sgroup { margin: var(--sp-4) 0 0; padding: var(--sp-3) var(--sp-4) var(--sp-4); background: rgba(14, 11, 20, 0.7); border: 1px solid var(--c-line); border-radius: var(--r-md); }
+.panel .sgroup-title { display: flex; align-items: center; gap: var(--sp-2); margin: 0; font-family: var(--font-pixel); font-size: 13px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--c-lavender); }
+.sgroup-intro { margin: 2px 0 var(--sp-2); font-size: var(--fs-sm); color: var(--c-ink-faint); }
+.setting { padding: var(--sp-2) 0; border-top: 1px solid rgba(59, 48, 80, 0.6); }
+.setting:first-of-type { border-top: 0; }
+.setting select { width: 100%; }
+.sgroup .form { gap: var(--sp-2); }
+.sgroup .form h4 { margin: var(--sp-3) 0 0; font-size: 14px; color: var(--c-ink-dim); }
+.privacy { font-size: var(--fs-sm); color: var(--c-ink-dim); }
+.danger-zone { border: 2px solid var(--c-crimson-deep); background: linear-gradient(180deg, rgba(110, 18, 34, 0.18), rgba(14, 11, 20, 0.7)); }
+.panel .danger-zone .sgroup-title { color: #ff97a6; }
+
+/* Onboarding (Phase 2 redesigns the flow; this keeps it on the new tokens). */
+.onboarding { position: relative; z-index: var(--z-content); max-width: 720px; margin: 0 auto; }
+.ob-card { padding: var(--sp-5); text-align: center; background: linear-gradient(180deg, rgba(29, 23, 39, 0.96), rgba(21, 17, 29, 0.96)); border: 1px solid var(--c-line); border-radius: var(--r-lg); box-shadow: var(--sh-3); }
+.ob-card .tagline { margin-bottom: var(--sp-4); }
+.ob-step { margin: var(--sp-3) 0; color: var(--c-lavender); font-size: 13px; }
+.ob-body { text-align: left; font-size: var(--fs-md); }
+.ob-nav { display: flex; justify-content: space-between; gap: var(--sp-2); margin-top: var(--sp-4); }
+.vessels { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--sp-3); }
+.vessel { display: grid; gap: var(--sp-1); justify-items: center; padding: var(--sp-3); font: inherit; color: var(--c-ink); cursor: pointer; background: #0e0b14; border: 2px solid var(--c-line-2); border-radius: var(--r-md); transition: border-color var(--t-fast), transform var(--t-fast) var(--ease-out); }
+.vessel:hover { transform: translateY(-2px); border-color: var(--c-lavender); }
+.vessel.on { border-color: var(--c-lime); background: rgba(93, 138, 20, 0.12); box-shadow: var(--glow-lime); }
+.egg-canvas { image-rendering: pixelated; }
+.hatch { text-align: center; }
+.hatch-lines { min-height: 8em; padding: 0; list-style: none; font-size: 13px; color: var(--c-lime); }
+.mapping { display: grid; gap: var(--sp-2); margin: var(--sp-2) 0; }
+.demo-cta { margin: 0 0 var(--sp-4); padding: var(--sp-3); text-align: center; border: 2px dashed var(--c-lavender); border-radius: var(--r-md); background: rgba(185, 163, 232, 0.06); }
+
+/* Footer */
+.foot { position: relative; z-index: var(--z-content); max-width: 1240px; margin: var(--sp-5) auto var(--sp-2); text-align: center; font-size: var(--fs-xs); color: var(--c-ink-faint); }
+
+/* Error boundary */
+.app[role='alert'] { padding: var(--sp-5); }
