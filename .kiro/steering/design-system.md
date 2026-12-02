@@ -7,7 +7,7 @@ It must never look like a finance dashboard, a SaaS app or a CRUD form.
 - `src/ui/haunt.css` + `src/ui/Haunt.tsx`: the haunted arcade backdrop, device stickers and charm, bezel slime, dripping logo, peeking goblins, button gulp.
 - `src/ui/styles.css`: tokens and primitives (buttons, chips, inputs, toggles, cards, tables, notices, dialogs, reduced motion).
   Keep the `.btn.tiny` rule on one line that starts with `.btn.tiny` and has `min-height` of at least 24px (`styles.test.ts`).
-- `src/ui/console.css`: top bar and section nav, the device, screen, speech bubbles, vitals strip, device buttons, panel shell,
+- `src/ui/console.css`: top bar and section nav, the device, screen, speech bubbles, device buttons, notice dock, panel shell,
   possession panel, escaping parts, the Possession Lunge, calm effects, breakpoints.
 - `src/ui/screens.css`: every panel view and shared screen piece: dashboard, add expense, importer, ledger, interact and
   shredder, evidence card, grimoire book, Parallel timelines, ritual altar, Settings groups, onboarding, empty and error states.
@@ -23,7 +23,7 @@ It must never look like a finance dashboard, a SaaS app or a CRUD form.
 
 ## Type
 - `--font-pixel` (self-hosted Silkscreen, OFL, from `@fontsource/silkscreen`, bundled under the CSP's 'self'): logo, panel h3,
-  device brand and buttons, settings group titles, tags, vitals labels, the lunge line. Never paragraphs, money or settings text.
+  device brand and buttons, settings group titles, tags, the notice tray title, the diagnosis title, the lunge line. Never paragraphs, money or settings text.
 - `--font-body` (system sans) for everything else. Money uses `font-variant-numeric: tabular-nums` (`.money`, `.num`, `.facts dd`).
 - No CDN fonts. The CSP has no `font-src`.
 
@@ -42,13 +42,16 @@ It must never look like a finance dashboard, a SaaS app or a CRUD form.
 - View transitions animate opacity only, so fixed-position dialogs inside the panel are never re-anchored by a transform.
 
 ## Responsive
-- Breakpoints: 960 px (one column), 640 px (mobile nav grid, compact device), 380 px (single-column vitals).
+- Breakpoints: 960 px (one column), 640 px (mobile nav grid, compact device, three-column console buttons, icon-only bell label).
 - No horizontal overflow at 1280x800, 1440x900 and 390x844. Every visible button, tab, input and select is at least 24 px tall.
-- The creature comes first: nothing transient sits in the page flow above the device. Game notices are a fixed toast stack
-  (`.notices.toasts`: top-right below the tabs on desktop, a collapsed bottom stack on mobile). The possession panel is a slim
-  plate inside the device under the bezel. verify:release asserts the whole `.screen .pet-canvas` is in the first viewport
-  at 1440x900 and 1280x800 and that its top is in the first viewport at 390x844. Persistent alerts (recovery,
-  deleted-elsewhere, save failed) stay in flow but compact.
+- The creature comes first: nothing floats over the device. Notices live in the notice dock (`Notices.tsx`, `.dock`), its own grid
+  cell: above the panel on desktop, above the device on narrow screens. The dock bar has a fixed height and one toast slot (the
+  newest notice, one line, retires to the tray after 9 s). The bell (`.dock-bell`, `aria-expanded`, unread count) opens the tray
+  (`role=region` "Haunted notices") with every notice and Dismiss all. Every notice keeps `.notice[role=status] > strong` and a
+  `.btn.tiny` Dismiss. Persistent alerts (recovery, deleted-elsewhere, save failed) render at the top of the dock cell, so on
+  desktop they never push the device. The possession panel is a slim plate inside the device under the bezel. verify:release asserts
+  the whole `.screen .pet-canvas` is in the first viewport at 1440x900 and 1280x800 and that its top is in the first viewport at
+  390x844; its mobile notice check opens the tray with the bell first.
 
 ## Screen patterns (Phase 2)
 - Empty states use `Empty` from `Views.tsx` (`.empty`): an icon, what is missing, why, and a real next action. No placeholder buttons.
@@ -70,3 +73,15 @@ It must never look like a finance dashboard, a SaaS app or a CRUD form.
 - Motion: CSS keyframes on transform and opacity only. Nothing flickers faster than once per 3 s and flickers dim, never flash to white. `.app.reduced`, `.app.fx-calm` and `prefers-reduced-motion` make it static; give every new animated decoration the `hx` class so those rules catch it. The pointer-following eyes use one passive listener and at most one rAF per frame, and are off when static.
 - Section tabs are tombstones on a strip of ground (`nav.tabs`); the active one rises, glows and carries a pixel ghost (`::after`). Grimoire chapters are stitched bookmarks; the open one is a crimson ribbon with a candle. Keep `.tab` text, `aria-current`, and the tablist semantics.
 - New decorations must not change layout height around the console (the first-viewport canvas assertion) and must not add horizontal overflow (the backdrop clips itself).
+
+## Paper and evidence (refinement pass A)
+- Paper surfaces are reserved for finance evidence: receipt slips (`.slip`, `Receipts.tsx`), the goblin diagnosis case note
+  (`.case-note`), pinned notices (`.notice.slip-notice`) and the mutation card's receipt tape. Ink on paper stays AA (ink about 13:1,
+  secondary ink about 6.5:1, red ink about 6.4:1).
+- A slip always shows merchant, amount (large, tabular), date and category. Marks come only from existing data: EVIDENCE when an
+  active non-benign mutation lists the id in `evidence.txIds`; "Over the X limit" for this period's money out in
+  `health.overBudgetCategories`; refund (`isRefund`), money in and transfer by kind. Never invent a mark or a number.
+- Status shows one hero, one diagnosis with Exhibit A (the newest receipt the top mutation cites), two actions and four receipts.
+  Everything else sits in the single `details.status-more` disclosure, closed by default. `dl.facts` lives there: scripts that read
+  its `innerText` must open the summary first.
+- Long explanations go behind a disclosure (`details.more`), not in repeated helper paragraphs. Keep helper text to one short line.

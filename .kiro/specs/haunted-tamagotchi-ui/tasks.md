@@ -36,3 +36,12 @@
 - [x] Device character (stickers, bite, scratches, charm, LED eye, slime drips), dripping logo, peeking goblins, button gulp
 - [x] Moon and cabinet Easter eggs (sfx and a bubble line only)
 - [x] Tests for backdrop gating and Easter eggs; regenerate docs/screenshots
+
+## Refinement pass A (declutter, notices, receipts)
+- [x] Console: remove the vitals strip under the device, one row of console buttons on desktop, shorter possession plate
+- [x] Status: one hero, goblin diagnosis case note with Exhibit A, four receipts, everything else in one Details disclosure
+- [x] Notice dock: fixed-height bar with one toast slot, bell with unread count, tray with Dismiss all; persistent alerts in the dock cell
+- [x] Receipt slips with EVIDENCE stamps, over-limit notes and refund, money-in and transfer kinds; Ledger as slips; receipt-tape mutation table
+- [x] Shorter copy on Interact, Inspect, Settings, Parallel Universe and the ritual
+- [x] Tests for the dock, evidence marking, slip kinds and the diagnosis; verify-release opens the tray and the Details disclosure
+- [x] Regenerate docs/screenshots

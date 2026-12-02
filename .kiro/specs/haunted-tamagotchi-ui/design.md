@@ -2,9 +2,11 @@
 
 ## Tokens and components
 See `.kiro/steering/design-system.md`. Component inventory:
-- Shell (`App.tsx`): top bar (logo, `nav.tabs`), notices, possession panel, layout (console + panel), footer, lunge overlay.
-- Device: `.console` > `.console-top` (brand, personality, LED) > `.bezel` > `.screen` (PetCanvas, HUD, scanlines, sparkles) + `.bubble` > `Vitals` > `.buttons`.
-- `Vitals.tsx`: state, this month, why it feels this way, hint. Derived only from existing values: left = budget minus discretionary, percent = utilization, pace = health.pace.
+- Shell (`App.tsx`): top bar (logo, `nav.tabs`), layout grid (notice dock, console, panel), footer, lunge overlay.
+- `Notices.tsx`: `NoticeDock` (bar with one toast slot, bell with unread count, tray of pinned notices with Dismiss all) and `NoticeSlip`.
+- Device: `.console` > `.console-top` (brand, personality, LED) > `.bezel` > `.screen` (PetCanvas, HUD, scanlines, sparkles) + `.bubble` > possession plate > `.buttons` (six in a row on desktop).
+- `Vitals.tsx`: helpers only (`STAGE_LABEL`, `moodWord`, `topCause`). The vitals strip under the device was removed in refinement pass A because it repeated the Status hero.
+- `Receipts.tsx`: `ReceiptSlip`, `slipKind`, `evidenceIndex`, `overLimitIds`. Presentation only.
 - `Icons.tsx`: pixel icons. `PossessionLunge.tsx`, `lunge.ts`: the lunge. Settings: `SettingsView` with `Group` and `Toggle` helpers.
 - Renderer hooks (`painter.ts`): optional `talking` (mouth flap) and `charge` (glowing eyes). `PetCanvas.tsx`: `speaking`, `paused`, `reactKey` (hop).
 
@@ -54,3 +56,11 @@ Sound: `playSfx('glitch')` then `'bad'` at the lunge, both silent when muted or 
 
 ## Boundaries
 No changes to finance, storage, mutation, parallel, ritual, events, grimoire or pet logic.
+
+## Refinement pass A (declutter, notices, receipts)
+- Status (`StatusView`): status head; hero (stage and mood line, spent, of budget, remaining or over, budget-used bar); goblin
+  diagnosis case note (`topCause` title, `evidence.summary`, over-limit and pace scraps, Exhibit A = newest transaction in the top
+  mutation's `evidence.txIds`, actions Inspect the evidence and Add expense); four recent receipts; `details.status-more` with pace,
+  Financial health and Corruption bars, `dl.facts`, categories and mutation chips.
+- Ledger: `ol.ledger-slips` of receipt slips with the category select (`Category for {desc}`) and Remove (`Delete {desc}`).
+- Mutation card: `table.tx.evidence-tx` styled as stapled receipt tape, stacked rows under 460 px (container query).
