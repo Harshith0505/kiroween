@@ -54,7 +54,7 @@ export function RitualView({ mutations, pet, today, reduced, initialMutation, on
       <h3>Exorcism ritual</h3>
       <RitualSteps phase={rs.phase} />
       <p className="small">
-        Phase: {rs.phase}. A ritual changes only the creature's mood and trust. It never changes your transactions or your real money.
+        Changes only the creature's mood and trust. Your money is never touched.
       </p>
       {m && rs.phase !== 'inspect' && (
         <p className="ritual-target">

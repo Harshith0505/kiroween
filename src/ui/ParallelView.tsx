@@ -39,7 +39,7 @@ export function ParallelView({ state, d }: ViewProps) {
       <p className="hypo" role="note">
         {HYPOTHETICAL_LABEL}
       </p>
-      <p className="small">Pull the timeline levers below. The creature on the right lives in a timeline where you spent less. Yours, on the left, stays exactly as it is.</p>
+      <p className="small">Pull a lever. The creature on the right lives where you spent less. Yours stays as it is.</p>
       <div className={`parallel ${anyLever ? 'diverged' : ''}`}>
         <figure className="world real-world">
           <figcaption>
@@ -104,7 +104,7 @@ export function ParallelView({ state, d }: ViewProps) {
       </dl>
       <div className="parallel-controls">
         <h4>Timeline levers</h4>
-        {scenarios.length === 0 && <p className="small">No levers yet. They appear once your ledger has discretionary spending to reduce.</p>}
+        {scenarios.length === 0 && <p className="small">No levers yet. They appear once there is discretionary spending to cut.</p>}
         {scenarios.map((sc) => {
           const v = Math.round((fractions[sc.id] ?? 0) * 100);
           return (
@@ -120,7 +120,7 @@ export function ParallelView({ state, d }: ViewProps) {
           </button>
         </div>
       </div>
-      <p className="small">Estimates are projected from this period's spending. They are not promises and not financial advice. Real recovery is shown separately, on each mutation and in the Grimoire pacts.</p>
+      <p className="small">Projected from this period. Not a promise or financial advice. Real recovery lives on each mutation and in the Grimoire pacts.</p>
     </div>
   );
 }
