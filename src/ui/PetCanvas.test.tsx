@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { PART_RECTS } from '../render';
-import { PetCanvas } from './PetCanvas';
+import { PetCanvas, leanShift } from './PetCanvas';
 
 HTMLCanvasElement.prototype.getContext = (() => null) as never;
 afterEach(cleanup);
@@ -86,8 +86,7 @@ describe('PetCanvas motion keeps clicks on the drawn creature', () => {
       const fy = d.y + 76;
       const uy = d.y + (r.y + 2.5) * S;
       const y = fy - (fy - uy) * d.sy;
-      const up = Math.max(0, Math.min(1, (fy - uy) / 88));
-      const x = fx + (d.x + sxCell * S - fx) * d.sx + d.lean * up;
+      const x = fx + (d.x + sxCell * S - fx) * d.sx + leanShift(d.lean, uy - d.y + 12);
       fireEvent.click(c, { clientX: x, clientY: y });
     }
     expect(xs.size).toBeGreaterThan(1);

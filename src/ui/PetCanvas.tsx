@@ -17,8 +17,11 @@ const HEIGHT_OFFSET = BOX.top;
 /** Headroom in the sprite buffer so the sleep Zs above the head are not clipped. */
 const PAD = 12;
 const BUF_H = SPR_H + PAD;
-/** Horizontal strips used to lean the body: the top shifts the most, the feet stay planted. */
-const STRIPS = 6;
+/**
+ * Lean is a shear in whole sprite cells: the buffer is cut into bands on cell boundaries and the upper bands
+ * shift by 0 or 1 cell, so the pixel art never shows slivers narrower than a cell. Rows below the feet stay put.
+ */
+const BANDS = [0, PAD + 24, PAD + 48, PAD + 72, BUF_H];
 const STAGE_ORDER: Record<Stage, number> = { ghost: 0, glitching: 1, mutated: 2, possession: 3 };
 const FADE_MS = 700;
 
@@ -105,23 +108,31 @@ function drawHighlight(ctx: CanvasRenderingContext2D, layers: string[], ox: numb
   ctx.restore();
 }
 
+/** Horizontal shift (canvas px, a whole number of cells) of the sprite row at buffer y `by` for a given lean. */
+export function leanShift(lean: number, by: number): number {
+  const feetBuf = PAD + FEET.y;
+  const band = BANDS.findIndex((b, i) => by >= b && by < (BANDS[i + 1] ?? Infinity));
+  const mid = (BANDS[band] + (BANDS[band + 1] ?? BUF_H)) / 2;
+  const up = Math.max(0, Math.min(1, (feetBuf - mid) / feetBuf));
+  return Math.round((lean * up) / S) * S;
+}
+
 /**
- * Blit the sprite buffer with squash and stretch around the feet and a sheared lean, snapped to whole pixels.
- * Nearest-neighbour scaling keeps the pixel art crisp; each strip shares its edge rows with the next, so no gaps.
+ * Blit the sprite buffer with squash and stretch around the feet and a banded lean, snapped to whole pixels.
+ * Nearest-neighbour scaling keeps the pixel art crisp; each band shares its edge rows with the next, so no gaps.
  */
 function blitCreature(ctx: CanvasRenderingContext2D, buf: HTMLCanvasElement, fx: number, fy: number, sx: number, sy: number, lean: number) {
   const feetBuf = PAD + FEET.y;
   const dw = Math.round(SPR_W * sx);
   const left = fx - Math.round(FEET.x * sx);
   const rowAt = (by: number) => fy - Math.round((feetBuf - by) * sy);
-  for (let k = 0; k < STRIPS; k++) {
-    const y0 = Math.round((k * BUF_H) / STRIPS);
-    const y1 = Math.round(((k + 1) * BUF_H) / STRIPS);
+  for (let k = 0; k < BANDS.length - 1; k++) {
+    const y0 = BANDS[k];
+    const y1 = BANDS[k + 1];
     const d0 = rowAt(y0);
     const d1 = rowAt(y1);
     if (d1 <= d0) continue;
-    const up = Math.max(0, Math.min(1, (feetBuf - (y0 + y1) / 2) / feetBuf));
-    ctx.drawImage(buf, 0, y0, SPR_W, y1 - y0, left + Math.round(lean * up), d0, dw, d1 - d0);
+    ctx.drawImage(buf, 0, y0, SPR_W, y1 - y0, left + leanShift(lean, y0), d0, dw, d1 - d0);
   }
 }
 
@@ -386,8 +397,7 @@ export function PetCanvas(props: PetCanvasProps) {
     const fx = d.x + FEET.x;
     const fy = d.y + FEET.y;
     const uy = fy + (y - fy) / d.sy;
-    const up = Math.max(0, Math.min(1, (fy - uy) / (PAD + FEET.y)));
-    const ux = fx + (x - fx - d.lean * up) / d.sx;
+    const ux = fx + (x - fx - leanShift(d.lean, uy - d.y + PAD)) / d.sx;
     const st = { ...defaultSprite(), layers: props.layers, facingLeft: d.facingLeft };
     const part = hitTest(st, S, d.x, d.y, ux, uy);
     const body = !part && onBody(S, d.x, d.y, ux, uy);
