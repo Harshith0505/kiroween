@@ -8,7 +8,7 @@ import { buildIncidentReport, PERSONALITIES } from '../dialogue';
 import type { EventKind, HorrorIntensity } from '../events';
 import { PERSONALITY_IDS, TRINKETS } from '../pet';
 import type { CareAction, PersonalityId } from '../pet';
-import { canSpeak, onVoicesChanged, pickVoice } from '../interaction';
+import { canSpeak, listVoices, onVoicesChanged, pickVoice } from '../interaction';
 import type { VoiceInfo } from '../interaction';
 import { Icon } from './Icons';
 import type { IconName } from './Icons';
@@ -1038,7 +1038,8 @@ export function SettingsView({ state, onSettings, onPersonality, onTestVoice, on
   const [deleteMsg, setDeleteMsg] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [savedAt, setSavedAt] = useState(0);
-  const [voices, setVoices] = useState<VoiceInfo[]>([]);
+  // Read the voices on the first render too, so a saved voice is selected at once instead of after an effect.
+  const [voices, setVoices] = useState<VoiceInfo[]>(() => listVoices());
   const speechOk = canSpeak();
   const opener = useRef<HTMLElement | null>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);

@@ -92,6 +92,15 @@ describe('Settings voice controls', () => {
     expect(ui.onTestVoice).toHaveBeenCalledTimes(1);
   });
 
+  it('a saved voice is the selected option on the very first render', () => {
+    installSynth([
+      { voiceURI: 'v-a', name: 'Alpha', lang: 'en-US', localService: true, default: true },
+      { voiceURI: 'v-b', name: 'Beta', lang: 'en-GB', localService: true, default: false },
+    ]);
+    const ui = settings({ voice: true, voiceURI: 'v-b' });
+    expect(ui.picker.value).toBe('v-b');
+  });
+
   it('with voices: the picker lists them and the toggle works', () => {
     installSynth([{ voiceURI: 'v-a', name: 'Alpha', lang: 'en-US', localService: true, default: true }]);
     const ui = settings({ voice: false });
