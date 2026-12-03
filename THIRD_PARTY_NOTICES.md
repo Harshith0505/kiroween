@@ -28,7 +28,7 @@ Country polygons (via `world-atlas`) and the trimmed populated-places list in `s
 
 ## Hand landmarker model: Google MediaPipe
 
-The gesture ritual downloads `hand_landmarker.task` at runtime from `storage.googleapis.com/mediapipe-models` (see `MODEL_URL` in `src/interaction/gesture.ts`). The model is not stored in this repository or in the build. The MediaPipe Hand Landmarker model is published by Google under the Apache License 2.0 (model card: https://storage.googleapis.com/mediapipe-assets/MediaPipe%20BlazePalm%20Model%20Card%202021.pdf, and the Hand Landmarker documentation at https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker). The camera feed is processed in the browser. Anyone redistributing the model file should confirm the current terms at those pages. This is a good-faith reading; it is not legal advice.
+The gesture ritual downloads `hand_landmarker.task` at runtime from `storage.googleapis.com/mediapipe-models` (see `MODEL_URL` in `src/interaction/gesture.ts`). The model is not stored in this repository or in the build. The MediaPipe Hand Landmarker model is published by Google under the Apache License 2.0 (see the Hand Landmarker documentation at https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker). The camera feed is processed in the browser. Anyone redistributing the model file should confirm the current terms at that page. This is a good-faith reading; it is not legal advice.
 
 ## Trademarks
 
