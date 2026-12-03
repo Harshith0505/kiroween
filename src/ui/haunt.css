@@ -233,7 +233,7 @@
 @keyframes rghost { 0%, 70% { transform: translateX(0); opacity: 0; } 72% { opacity: 0.4; } 97% { opacity: 0.4; } 100% { transform: translateX(calc(var(--pl) - 100vw - 80px)); opacity: 0; } }
 
 /* A cursed cash register on the counter under the panels, its display in the stage light. Static. */
-.bd-register { z-index: 2; left: calc(var(--pl) + 36px); top: calc(var(--counter) - 56px); width: 96px; height: 56px; overflow: visible; }
+.bd-register { z-index: 2; right: calc(var(--L) + 190px); top: calc(var(--counter) + 62px); width: 96px; height: 56px; overflow: visible; }
 .reg-body { fill: #120d18; stroke: rgba(var(--hx-glow), 0.25); stroke-width: 1.5; }
 .reg-top { fill: #0d0a12; stroke: rgba(var(--hx-glow), 0.2); stroke-width: 1.5; }
 .reg-screen { fill: color-mix(in srgb, var(--hx-screen) 16%, #05080a); }
@@ -249,6 +249,8 @@
 
 /* Narrow screens: just the window, the moon, the pool and the counter frame the device. */
 @media (max-width: 960px) { .bd-shelf, .bd-lamp, .bd-cabs, .bd-right > :not(.bd-fog2) { display: none; } }
+/* The register stands in front of the counter, below the panels: only where the viewport is tall enough to show it. */
+@media (max-height: 880px) { .bd-register { display: none; } }
 @media (max-width: 640px) { .bd-moon { top: -4px; left: auto; right: -14px; width: 56px; } .bd-pool { width: 760px; left: calc(50vw - 380px); } }
 
 /* ---------- Device character ---------- */

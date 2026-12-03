@@ -711,8 +711,7 @@ label.persona-card { position: relative; display: grid; grid-template-columns: a
 @container status (min-width: 470px) {
   .status { gap: var(--sp-4); }
   .status-top { grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); align-items: stretch; }
-  .status-top .hero-money { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-3) var(--sp-4); }
-  .status-top .hero-money .budget-bar { margin-top: auto; }
+  .status-top .hero-money { display: flex; flex-direction: column; justify-content: space-evenly; gap: var(--sp-2); padding: var(--sp-3) var(--sp-4); }
   .status-top .hero-top { grid-template-columns: 1fr; gap: var(--sp-2); }
   .status-top .hero-left { text-align: left; display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-2); flex-wrap: wrap; padding-top: var(--sp-2); border-top: 1px dashed var(--c-line-2); }
   .case-note { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 0.95fr); gap: 0 var(--sp-4); align-items: start; padding: var(--sp-3) var(--sp-4) var(--sp-3) calc(var(--sp-5) + 6px); }
@@ -784,7 +783,7 @@ label.persona-card { position: relative; display: grid; grid-template-columns: a
 }
 .claim-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: baseline; gap: 2px var(--sp-3); margin-bottom: var(--sp-3); padding-bottom: var(--sp-2); border-bottom: 3px double var(--ink); }
 .claim-form-no, .claim-no { font-family: var(--font-pixel); font-size: 10px; letter-spacing: 0.1em; color: var(--red); }
-.claim-title { font-family: var(--font-pixel); font-size: 16px; letter-spacing: 0.12em; text-transform: uppercase; text-align: center; color: var(--ink); }
+.claim-title { font-family: var(--font-pixel); font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; text-align: center; color: var(--ink); }
 .claim-for { grid-column: 1 / -1; font-size: var(--fs-xs); font-style: italic; color: var(--ink-2); }
 .expense-form.claim-form { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: 'what what' 'much file' 'when when' 'err err' 'act act'; gap: var(--sp-3) var(--sp-4); }
 .claim-form .sec-what { grid-area: what; }
@@ -834,8 +833,8 @@ label.persona-card { position: relative; display: grid; grid-template-columns: a
 
 /* ---------- Ledger: filter and the CSV drawer ---------- */
 .ledger-tools { position: sticky; top: calc(var(--sp-4) * -1); z-index: 2; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2) var(--sp-3); margin: var(--sp-3) calc(var(--sp-2) * -1) var(--sp-2); padding: var(--sp-2); background: rgba(21, 17, 29, 0.96); border-radius: var(--r-md); }
-.ledger-filter { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; background: #0e0b14; border: 1px solid var(--c-line-2); border-radius: var(--r-pill); }
-.lf-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 4px 12px; font: inherit; font-size: var(--fs-sm); font-weight: 650; color: var(--c-ink-dim); cursor: pointer; background: transparent; border: 1px solid transparent; border-radius: var(--r-pill); transition: background var(--t-fast), color var(--t-fast), border-color var(--t-fast); }
+.ledger-filter { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px; background: #0e0b14; border: 1px solid var(--c-line-2); border-radius: 19px; }
+.lf-btn { display: inline-flex; align-items: center; gap: 5px; min-height: 32px; padding: 3px 10px; font: inherit; font-size: var(--fs-sm); font-weight: 650; color: var(--c-ink-dim); cursor: pointer; background: transparent; border: 1px solid transparent; border-radius: var(--r-pill); transition: background var(--t-fast), color var(--t-fast), border-color var(--t-fast); }
 .lf-btn:hover { color: var(--c-ink); border-color: var(--c-line-2); }
 .lf-btn:focus-visible { outline: 3px solid var(--c-yellow); outline-offset: 2px; }
 .lf-btn[aria-pressed='true'] { color: #231d13; background: #f1ead3; border-color: #c3b791; box-shadow: 0 2px 0 #a59a78; }
