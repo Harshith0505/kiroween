@@ -358,6 +358,15 @@ report { font-size: var(--fs-sm); padding-left: 18px; margin: var(--sp-2) 0; }
 @media (prefers-reduced-motion: reduce) { .console.shake, .console.broken, .screen, .escape .peek, .escape .eyes-out, .scanlines::after, .aura, .led { animation: none !important; } .sparkles { display: none; } }
 .app.reduced .sparkles { display: none; }
 
+/* ---------- Haunted Atlas: the globe gets the whole stage, the device steps aside ---------- */
+.layout.atlas-open { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; grid-template-areas: 'dock' 'plate' 'panel'; }
+.layout.atlas-open > .console-wrap, .layout.atlas-open > .possession { display: none; }
+@media (min-width: 961px) {
+  .layout.atlas-open > .panel { height: max(520px, calc(100vh - 178px)); }
+  .layout.atlas-open > .panel > .panel-body { padding: var(--sp-3) var(--sp-4) var(--sp-4); }
+  .layout.atlas-open > .panel > .panel-body > .view { height: 100%; }
+}
+
 /* ---------- Responsive ---------- */
 @media (max-width: 960px) {
   .layout { grid-template-columns: 1fr; grid-template-rows: auto; grid-template-areas: 'dock' 'console' 'plate' 'panel'; }
@@ -370,8 +379,8 @@ report { font-size: var(--fs-sm); padding-left: 18px; margin: var(--sp-2) 0; }
   .app { padding: var(--sp-3) var(--sp-2); }
   .topbar { justify-content: center; }
   .title { text-align: center; width: 100%; }
-  /* Five tombstones in a row: icon above a short label, labels balanced on at most two lines. */
-  nav.tabs { width: 100%; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; padding: 16px 4px 0; }
+  /* Six tombstones in a row: icon above a short label, labels balanced on at most two lines. */
+  nav.tabs { width: 100%; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; padding: 16px 2px 0; }
   nav.tabs .tab { flex-direction: column; justify-content: center; gap: 3px; min-height: 58px; padding: 12px 2px 8px; font-size: 11px; line-height: 1.1; text-align: center; text-wrap: balance; border-radius: 50% 50% 3px 3px / 16px 16px 3px 3px; }
   nav.tabs .tab.on { transform: translateY(-5px); }
   nav.tabs .tab.on::after { top: -11px; right: 2px; }

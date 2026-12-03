@@ -16,6 +16,8 @@ export interface Transaction {
    * change, so a refund still finds the purchase it belongs to after that purchase is reduced.
    */
   originalAmountCents?: Cents;
+  /** Optional free-text place, e.g. "Lisbon, Portugal". Never coordinates; at most 120 characters. */
+  location?: string;
 }
 
 export interface CategoryDef {

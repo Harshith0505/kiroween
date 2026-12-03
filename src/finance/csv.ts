@@ -14,6 +14,11 @@ export interface ColumnMapping {
   credit?: string;
   time?: string;
   category?: string;
+  /** Optional free-text place column, e.g. "Lisbon, Portugal". Wins over city and country when both are mapped. */
+  location?: string;
+  /** Optional separate city and country columns, joined as "City, Country". */
+  city?: string;
+  country?: string;
 }
 
 export interface CsvImportResult {
@@ -63,7 +68,27 @@ export function detectColumns(headers: string[]): ColumnMapping | null {
   if (!date || !description || (!amount && !debit && !credit)) return null;
   const time = find(headers, [/^time$/i]);
   const category = find(headers, [/^category$/i]);
-  return { date, description, amount, debit, credit, time, category };
+  const out: ColumnMapping = { date, description, amount, debit, credit, time, category };
+  // Location columns are detected last and only among headers no other field uses, so they can never change the
+  // detection above. They are added only when found, so a file without them gets exactly the mapping it got before.
+  const used = new Set([date, description, amount, debit, credit, time, category].filter(Boolean));
+  const free = headers.filter((h) => !used.has(h));
+  const location = find(free, [/^(location|place|merchant location|transaction location)$/i]);
+  const city = find(free, [/^(city|town|merchant city)$/i]);
+  const country = find(free, [/^(country|merchant country|country name)$/i]);
+  if (location) out.location = location;
+  if (city) out.city = city;
+  if (country) out.country = country;
+  return out;
+}
+
+export const MAX_LOCATION_LENGTH = 120;
+
+/** Location text for one row: the location column, else "City, Country" from whichever of the two is filled. Trimmed, capped, empty when blank. */
+export function locationFromRow(row: Record<string, string>, mapping: ColumnMapping): string {
+  const cell = (c?: string) => (c ? (row[c] ?? '').replace(/\s+/g, ' ').trim() : '');
+  const text = cell(mapping.location) || [cell(mapping.city), cell(mapping.country)].filter(Boolean).join(', ');
+  return text.slice(0, MAX_LOCATION_LENGTH).trim();
 }
 
 /** Parse CSV text into transactions. Never throws on bad rows; they are counted and skipped. */
@@ -120,12 +145,15 @@ export function importCsv(text: string, config: CategoryConfig, options: CsvOpti
     const time = (mapping.time && parseDate(`2000-01-01 ${row[mapping.time] ?? ''}`)?.time) || d.time;
     const given = mapping.category ? (row[mapping.category] ?? '').trim().toLowerCase() : '';
     const known = config.categories.some((c) => c.id === given);
+    const location = locationFromRow(row, mapping);
     rows.push({
       date: d.date,
       time,
       description,
       amountCents: cents,
       category: known ? given : categorize(description, config, cents),
+      // Only present when the file gives a place, so imports without location columns are unchanged.
+      ...(location ? { location } : {}),
     });
   });
   return { transactions: assignIds(rows), headers, mapping, needsMapping: false, skippedRows: skipped.length, skipped, warnings, errors };

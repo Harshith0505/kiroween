@@ -178,7 +178,12 @@ export interface ManualDraft {
   date: string;
   time?: string;
   category?: string;
+  /** Optional free-text place, e.g. "Lisbon, Portugal". Only its length is checked. */
+  location?: string;
 }
+
+/** Same limit storage enforces on load. */
+export const MAX_LOCATION = 120;
 
 export type DraftResult = { ok: true; tx: Transaction } | { ok: false; error: string };
 
@@ -189,6 +194,8 @@ export function buildManual(s: GameState, d: ManualDraft): DraftResult {
   const cents = parseAmountToCents(d.amount);
   if (cents === null || cents === 0) return { ok: false, error: 'Enter an amount like 4.50.' };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d.date)) return { ok: false, error: 'Enter a date.' };
+  const location = (d.location ?? '').replace(/\s+/g, ' ').trim();
+  if (location.length > MAX_LOCATION) return { ok: false, error: `Keep the location to ${MAX_LOCATION} characters or fewer, for example Lisbon, Portugal.` };
   const amountCents = d.moneyIn ? Math.abs(cents) : -Math.abs(cents);
   const draft = { date: d.date, time: d.time || undefined, description: desc, amountCents, category: '' };
   const key = transactionKey(draft);
@@ -196,7 +203,26 @@ export function buildManual(s: GameState, d: ManualDraft): DraftResult {
   const ids = new Set(s.transactions.map((t) => t.id));
   while (ids.has(`${key}#${n}`)) n++;
   const category = d.category && d.category !== 'auto' ? d.category : categorize(desc, s.config, amountCents);
-  return { ok: true, tx: { ...draft, id: `${key}#${n}`, category } };
+  return { ok: true, tx: { ...draft, id: `${key}#${n}`, category, ...(location ? { location } : {}) } };
+}
+
+/**
+ * Set or clear the location of one transaction, replacing that transaction object by id. No other field changes.
+ * Blank text clears it. Returns null when the text is too long.
+ */
+export function setTransactionLocation(s: GameState, id: string, text: string | undefined): GameState | null {
+  const location = (text ?? '').replace(/\s+/g, ' ').trim();
+  if (location.length > MAX_LOCATION) return null;
+  return {
+    ...s,
+    transactions: s.transactions.map((t) => {
+      if (t.id !== id) return t;
+      const next: Transaction = { ...t };
+      if (location) next.location = location;
+      else delete next.location;
+      return next;
+    }),
+  };
 }
 
 export interface AddResult {

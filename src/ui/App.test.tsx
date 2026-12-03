@@ -75,6 +75,27 @@ describe('Debt Goblin app', () => {
     expect(screen.getByText(/SUMMONING RITUAL/)).toBeTruthy();
   }, 30000);
 
+  it('adds the Haunted Atlas tab before Settings, opens it lazily, and sets a location from the Ledger', async () => {
+    const store = createStore(memoryKv());
+    await summon(store);
+    expect([...document.querySelectorAll('nav.tabs .tab')].map((t) => t.textContent)).toEqual(['Status', 'Add expense', 'Ledger', 'Parallel Universe', 'Haunted Atlas', 'Settings']);
+    fireEvent.click(screen.getByText('Haunted Atlas', { selector: '.tab' }));
+    expect(document.querySelector('.layout.atlas-open')).not.toBeNull();
+    expect(await screen.findByText('Total spending', {}, { timeout: 9000 })).toBeTruthy();
+    expect(screen.getByText('The Haunted Atlas')).toBeTruthy();
+    fireEvent.click(screen.getByText('Ledger', { selector: '.tab' }));
+    expect(document.querySelector('.layout.atlas-open')).toBeNull();
+    const before = store.load().transactions;
+    const target = [...before].reverse().find((t) => !t.location)!;
+    fireEvent.click(screen.getAllByRole('button', { name: `Set location for ${target.description}` })[0]);
+    fireEvent.change(screen.getByLabelText(/^Location/, { selector: 'input' }), { target: { value: 'Rome, Italy' } });
+    fireEvent.click(screen.getByText('Save'));
+    await waitFor(() => expect(store.load().transactions.find((t) => t.id === target.id)?.location).toBe('Rome, Italy'));
+    const after = store.load().transactions;
+    expect(after.filter((t) => t.id !== target.id)).toEqual(before.filter((t) => t.id !== target.id));
+    expect({ ...after.find((t) => t.id === target.id), location: undefined }).toEqual({ ...target, location: undefined });
+  }, 30000);
+
   it('opens malformed saved data with a recovery notice instead of crashing, keeping valid parts', async () => {
     const kv = memoryKv();
     const blob = {

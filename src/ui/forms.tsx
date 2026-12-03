@@ -5,6 +5,7 @@ import type { CategoryConfig, ColumnMapping, Transaction } from '../finance';
 import { formatMoney } from '../util';
 import { Icon } from './Icons';
 import { buildManual, DEFAULT_BUDGET } from './state';
+import { PlaceDatalist, usePlaceSuggestions } from './placeNames';
 import type { GameState } from './state';
 
 /**
@@ -19,12 +20,15 @@ export function AddExpenseForm({ state, defaultDate, onAdd, submitLabel = 'Feed 
   const [time, setTime] = useState('');
   const [category, setCategory] = useState('auto');
   const [moneyIn, setMoneyIn] = useState(false);
+  const [location, setLocation] = useState('');
+  const [placesWanted, setPlacesWanted] = useState(false);
+  const places = usePlaceSuggestions(placesWanted);
   const [error, setError] = useState('');
   const id = useId();
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    const r = buildManual(state, { description, amount, moneyIn, date, time, category });
+    const r = buildManual(state, { description, amount, moneyIn, date, time, category, location });
     if (!r.ok) return setError(r.error);
     setError('');
     onAdd(r.tx);
@@ -78,6 +82,25 @@ export function AddExpenseForm({ state, defaultDate, onAdd, submitLabel = 'Feed 
       <input id={`${id}-time`} type="time" value={time} onChange={(e) => setTime(e.target.value)} />
     </div>
   );
+  const locF = (
+    <div className="field field-wide">
+      <label htmlFor={`${id}-loc`}>Location (optional)</label>
+      <input
+        id={`${id}-loc`}
+        value={location}
+        onChange={(e) => setLocation(e.target.value)}
+        onFocus={() => setPlacesWanted(true)}
+        list={`${id}-places`}
+        placeholder="Lisbon, Portugal"
+        autoComplete="off"
+        aria-describedby={`${id}-loc-h`}
+      />
+      <PlaceDatalist id={`${id}-places`} options={places} />
+      <p id={`${id}-loc-h`} className="help">
+        Where the merchant is, as text. Kept in this browser and used only by the Haunted Atlas. No GPS.
+      </p>
+    </div>
+  );
   const inToggle = (
     <label className="check toggle field-wide">
       <input type="checkbox" checked={moneyIn} onChange={(e) => setMoneyIn(e.target.checked)} /> <span>Money in (income or refund)</span>
@@ -122,10 +145,11 @@ export function AddExpenseForm({ state, defaultDate, onAdd, submitLabel = 'Feed 
             <span className="sec-n" aria-hidden>
               3
             </span>
-            When
+            When and where
           </legend>
           {dateF}
           {timeF}
+          {locF}
         </fieldset>
         <fieldset className="claim-sec sec-file">
           <legend>
@@ -168,6 +192,9 @@ const MAP_FIELDS: { key: keyof ColumnMapping; label: string; required?: boolean;
   { key: 'debit', label: 'Debit (money out)', hint: 'Only spending, for example 4.50. Use with Credit instead of Amount.' },
   { key: 'credit', label: 'Credit (money in)', hint: 'Only income and refunds, for example 1200.00.' },
   { key: 'time', label: 'Time', hint: 'Optional, for example 14:05.' },
+  { key: 'location', label: 'Location (optional)', hint: 'A place as text, for example Lisbon, Portugal. Used only by the Haunted Atlas.' },
+  { key: 'city', label: 'City (optional)', hint: 'For example Lisbon. Joined with Country as "Lisbon, Portugal".' },
+  { key: 'country', label: 'Country (optional)', hint: 'For example Portugal. Location wins when both are chosen.' },
 ];
 
 /** File types a bank CSV export arrives as. Anything else is refused before it is read. */
@@ -190,6 +217,8 @@ interface ImportSummary {
   demo?: boolean;
   rows: Transaction[];
   burst: number;
+  /** The file had a location, city or country column. */
+  located?: boolean;
 }
 
 /** CSV import with automatic column detection and a manual mapping fallback. Also loads the fictional demo. */
@@ -231,7 +260,8 @@ export function DataImporter({ existing, config, onImport, showDemo = true }: { 
     if (r.skipped.length > shown.length) shown.push(`...and ${r.skipped.length - shown.length} more rows with problems.`);
     setProblems([...r.warnings, ...shown]);
     say(note, merged.added > 0 ? 'ok' : r.skippedRows ? 'bad' : '');
-    setSummary({ added: merged.added, skipped: merged.skipped, problems: r.skippedRows, rows: r.transactions.slice(0, 5), burst: Date.now() });
+    const located = !!(r.mapping?.location || r.mapping?.city || r.mapping?.country);
+    setSummary({ added: merged.added, skipped: merged.skipped, problems: r.skippedRows, rows: r.transactions.slice(0, 5), burst: Date.now(), located });
     onImport(merged.merged, note);
     setText('');
   };
@@ -436,7 +466,12 @@ export function DataImporter({ existing, config, onImport, showDemo = true }: { 
               </li>
             )}
           </ul>
-          {summary.skipped > 0 && <p className="small">Duplicates are rows already in your ledger with the same date, time, description and amount. They were left out so nothing counts twice.</p>}
+          {summary.skipped > 0 && (
+            <p className="small">
+              Duplicates are rows already in your ledger with the same date, time, description and amount. They were left out so nothing counts twice.
+              {summary.located ? ' A location in the file is not added to rows already in your ledger. Set those in the Ledger with Set location.' : ''}
+            </p>
+          )}
           {summary.rows.length > 0 && (
             <details className="import-rows">
               <summary>First rows read from the file</summary>

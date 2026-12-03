@@ -72,12 +72,56 @@ describe('AddExpenseForm as the claim form', () => {
     const onAdd = vi.fn();
     const { container } = render(<AddExpenseForm state={defaultState(0)} defaultDate="2025-03-10" onAdd={onAdd} claim />);
     expect(container.querySelector('form[aria-label="Add transaction"]')).not.toBeNull();
-    expect([...container.querySelectorAll('fieldset legend')].map((l) => l.textContent)).toEqual(['1What was it', '2How much', '3When', '4Filed under']);
+    expect([...container.querySelectorAll('fieldset legend')].map((l) => l.textContent)).toEqual(['1What was it', '2How much', '3When and where', '4Filed under']);
     for (const l of ['Description', 'Amount', 'Date', 'Time (optional)', 'Category']) expect(screen.getByLabelText(l)).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Description'), { target: { value: 'Fictional Claim Cafe' } });
     fireEvent.change(screen.getByLabelText('Amount'), { target: { value: '4.20' } });
     fireEvent.click(screen.getByText('Feed it this transaction'));
     expect(onAdd).toHaveBeenCalledTimes(1);
     expect(onAdd.mock.calls[0][0]).toMatchObject({ description: 'Fictional Claim Cafe', amountCents: -420, date: '2025-03-10' });
+  });
+});
+
+describe('location on manual entry and CSV mapping (Haunted Atlas)', () => {
+  it('the claim form has an optional Location field with bundled suggestions, passed through to the transaction', async () => {
+    const onAdd = vi.fn();
+    const { container } = render(<AddExpenseForm state={defaultState(0)} defaultDate="2025-03-10" onAdd={onAdd} claim />);
+    const loc = screen.getByLabelText('Location (optional)') as HTMLInputElement;
+    const list = container.querySelector(`datalist#${CSS.escape(loc.getAttribute('list')!)}`)!;
+    expect(list.children).toHaveLength(0);
+    fireEvent.focus(loc);
+    await waitFor(() => expect(list.children.length).toBeGreaterThan(1000));
+    expect([...list.children].map((o) => (o as HTMLOptionElement).value)).toContain('Lisbon, Portugal');
+    fireEvent.change(screen.getByLabelText('Description'), { target: { value: 'Fictional Claim Cafe' } });
+    fireEvent.change(screen.getByLabelText('Amount'), { target: { value: '4.20' } });
+    fireEvent.change(loc, { target: { value: 'x'.repeat(121) } });
+    fireEvent.click(screen.getByText('Feed it this transaction'));
+    expect(onAdd).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert').textContent).toMatch(/120 characters or fewer/);
+    fireEvent.change(loc, { target: { value: ' Lisbon, Portugal ' } });
+    fireEvent.click(screen.getByText('Feed it this transaction'));
+    expect(onAdd.mock.calls[0][0]).toMatchObject({ description: 'Fictional Claim Cafe', amountCents: -420, location: 'Lisbon, Portugal' });
+  });
+
+  it('the onboarding (default) layout is unchanged and has no location field', () => {
+    render(<AddExpenseForm state={defaultState(0)} defaultDate="2025-03-10" onAdd={() => {}} />);
+    expect(screen.queryByLabelText('Location (optional)')).toBeNull();
+  });
+
+  it('the manual column mapping offers optional Location, City and Country and imports them as text', () => {
+    const onImport = vi.fn();
+    render(<DataImporter existing={[]} config={defaultCategoryConfig()} onImport={onImport} showDemo={false} />);
+    fireEvent.change(screen.getByLabelText('Or paste CSV text'), { target: { value: 'when,what,howmuch,town,land\n2025-01-02,Cafe Cobweb,-3.00,Lisbon,Portugal\n' } });
+    fireEvent.click(screen.getByText('Import pasted text'));
+    const rows = [...document.querySelectorAll('.mapping .map-row label')];
+    const pick = (label: string, value: string) => fireEvent.change(rows.find((l) => l.firstChild?.textContent === label)!.querySelector('select')!, { target: { value } });
+    expect(rows.map((l) => l.firstChild?.textContent)).toEqual(['Date', 'Description', 'Amount (signed)', 'Debit (money out)', 'Credit (money in)', 'Time', 'Location (optional)', 'City (optional)', 'Country (optional)']);
+    pick('Date', 'when');
+    pick('Description', 'what');
+    pick('Amount (signed)', 'howmuch');
+    pick('City (optional)', 'town');
+    pick('Country (optional)', 'land');
+    fireEvent.click(screen.getByText('Use these columns'));
+    expect(onImport.mock.calls[0][0][0]).toMatchObject({ description: 'Cafe Cobweb', amountCents: -300, location: 'Lisbon, Portugal' });
   });
 });

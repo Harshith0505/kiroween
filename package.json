@@ -20,9 +20,12 @@
   "dependencies": {
     "@fontsource/silkscreen": "^5.3.0",
     "@mediapipe/tasks-vision": "1.2.3",
+    "globe.gl": "2.46.2",
     "papaparse": "^5.7.1",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "topojson-client": "3.1.0",
+    "world-atlas": "2.0.2"
   },
   "devDependencies": {
     "@testing-library/react": "^16.3.3",

@@ -890,3 +890,17 @@ label.persona-card { position: relative; display: grid; grid-template-columns: a
 .cf-remark { margin: var(--sp-2) 0 0; padding: 6px 10px; font-style: italic; background: rgba(93, 138, 20, 0.12); border-left: 3px solid #5d8a14; }
 .cf-who { font-style: normal; font-weight: 750; }
 .possession .case-file .cf-foot { margin-top: var(--sp-2); padding-top: 6px; font-size: var(--fs-xs); color: var(--ink-2); border-top: 1px dashed rgba(43, 36, 24, 0.4); }
+
+/* ---------- Location on Ledger slips (Haunted Atlas) ---------- */
+.slip-place { display: inline-flex; align-items: center; gap: 4px; min-width: 0; max-width: 100%; padding: 1px 8px 1px 6px; font-weight: 650; line-height: 1.5; color: #2d2a4a; background: #dcd8ee; border: 1px solid #a49cc6; border-radius: var(--r-pill); overflow-wrap: anywhere; }
+.slip-place::before { content: ''; flex: none; width: 6px; height: 6px; border-radius: 50% 50% 50% 0; background: #5a3d9a; transform: rotate(-45deg); }
+.ledger-slips .slip-actions { flex-wrap: wrap; justify-content: flex-end; }
+.loc-edit { grid-column: 1 / -1; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 6px var(--sp-2); margin-top: 4px; padding: 8px 10px; background: rgba(255, 255, 255, 0.4); border: 1.5px dashed rgba(43, 36, 24, 0.45); border-radius: 4px; }
+.loc-edit label { font-size: var(--fs-xs); font-weight: 700; color: var(--ink); }
+.loc-edit input { min-width: 0; min-height: 30px; padding: 3px 8px; font: inherit; font-size: var(--fs-sm); color: var(--ink); background: #fbf6e6; border: 1px solid var(--line); border-bottom: 2px solid var(--ink-2); border-radius: 3px; color-scheme: light; }
+.loc-edit input:focus { border-color: #5d8a14; box-shadow: 0 0 0 3px rgba(93, 138, 20, 0.3); outline: none; }
+.loc-edit-btns { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.loc-edit-btns .btn { margin: 0; }
+.panel .loc-edit .loc-hint { grid-column: 1 / -1; margin: 0; color: var(--ink-2); }
+.panel .loc-edit .loc-hint.error { color: #6e0a1a; }
+@media (max-width: 520px) { .loc-edit { grid-template-columns: minmax(0, 1fr); } }

@@ -50,16 +50,56 @@ function build(): Row[] {
   return rows;
 }
 
+/**
+ * Fictional-but-plausible merchant locations for the Haunted Atlas demo. Real city and country names only; no
+ * coordinates. Online services, income and transfers have no location. "Porto, Portugal" maps to Portugal (Porto is not
+ * in the bundled gazetteer), "Valencia" is ambiguous, "Spain" is country level and "Arcade Row, Old Town" is unrecognized.
+ */
+function demoLocation(date: string, description: string): string | undefined {
+  const month = Number(date.slice(5, 7)) - 1;
+  if (date === '2025-03-30' && description === 'Cafe Cobweb latte') return 'Spain';
+  if (date === '2025-03-18' && description === 'Greenleaf Grocers') return 'Valencia';
+  switch (description) {
+    case 'Raven Court rent':
+    case 'Hollow Electric utility':
+    case 'Greenleaf Grocers':
+    case 'Snackdash delivery':
+    case 'Snackdash delivery refund':
+    case 'Grubway delivery late':
+      return 'Lisbon, Portugal';
+    case 'Metro transit pass':
+      return 'Lisbon, PT';
+    case 'Gymzone subscription':
+      return 'Lisbon';
+    case 'Pale Pharmacy':
+      return 'Porto, Portugal';
+    case 'Cafe Cobweb latte':
+      return ['Lisbon, Portugal', 'Seville, Spain', 'Barcelona, Spain'][month];
+    case 'Phantom Cinema ticket':
+      return ['Paris, France', 'London, United Kingdom', 'Lyon, France'][month];
+    case 'Bistro Bat restaurant':
+      return ['Paris, France', 'Edinburgh, UK', 'Madrid, Spain'][month];
+    case 'Pixel Arcade game':
+      return 'Arcade Row, Old Town';
+    default:
+      return undefined;
+  }
+}
+
 export function demoTransactions(): Transaction[] {
   const config = defaultCategoryConfig();
   const rows = build()
-    .map(([date, time, description, amountCents]) => ({
-      date,
-      time,
-      description,
-      amountCents,
-      category: categorize(description, config, amountCents),
-    }))
+    .map(([date, time, description, amountCents]) => {
+      const location = demoLocation(date, description);
+      return {
+        date,
+        time,
+        description,
+        amountCents,
+        category: categorize(description, config, amountCents),
+        ...(location ? { location } : {}),
+      };
+    })
     .sort((a, b) => a.date.localeCompare(b.date) || (a.time ?? '').localeCompare(b.time ?? '') || a.description.localeCompare(b.description));
   return assignIds(rows);
 }

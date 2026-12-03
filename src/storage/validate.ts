@@ -250,8 +250,25 @@ export function sanitizeExtras(v: unknown, issues: Issues): Record<string, unkno
   return out;
 }
 
+const MAX_LOCATION_LENGTH = 120;
+
+/** A present `location` that is not a string of at most 120 characters is removed. The row itself is always kept. */
+function stripBadLocations(rows: Transaction[], issues: Issues): Transaction[] {
+  let bad = 0;
+  const out = rows.map((t) => {
+    const loc = (t as unknown as Rec).location;
+    if (loc === undefined || (isStr(loc) && loc.length <= MAX_LOCATION_LENGTH)) return t;
+    bad++;
+    const rest: Rec = { ...t };
+    delete rest.location;
+    return rest as unknown as Transaction;
+  });
+  if (bad) issues.add(`${bad} invalid transaction location${bad === 1 ? '' : 's'} removed (the transaction${bad === 1 ? ' was' : 's were'} kept)`);
+  return out;
+}
+
 export function sanitizeTransactions(v: unknown, issues: Issues): Transaction[] {
-  const rows = filterArray(v, isTransaction, 'transactions', issues) ?? [];
+  const rows = stripBadLocations(filterArray(v, isTransaction, 'transactions', issues) ?? [], issues);
   const seen = new Set<string>();
   const unique = rows.filter((t) => (seen.has(t.id) ? false : (seen.add(t.id), true)));
   if (unique.length !== rows.length) issues.add(`${rows.length - unique.length} duplicate transaction id${rows.length - unique.length === 1 ? '' : 's'} dropped`);

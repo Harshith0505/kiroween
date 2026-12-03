@@ -46,6 +46,7 @@ await visit('settings', page.locator('.tab', { hasText: 'Settings' }));
 await visit('interact', page.getByRole('button', { name: 'Interact', exact: true }));
 await visit('add-expense', page.locator('.tab', { hasText: 'Add expense' }));
 await visit('ledger', page.locator('.tab', { hasText: 'Ledger' }));
+await visit('atlas', page.locator('.tab', { hasText: 'Haunted Atlas' }));
 
 await browser.close();
 await server?.close();

@@ -43,12 +43,16 @@ export interface SlipProps {
   /** Replaces the category chip, e.g. the Ledger's category select. */
   categoryControl?: React.ReactNode;
   actions?: React.ReactNode;
+  /** Location text to show on the slip (Ledger and Atlas only). */
+  place?: string;
+  /** Extra content under the slip, e.g. the Ledger's inline location editor. */
+  below?: React.ReactNode;
   as?: 'li' | 'div';
   className?: string;
   id?: string;
 }
 
-export function ReceiptSlip({ t, category, evidence, overLimit, categoryControl, actions, as = 'li', className, id }: SlipProps) {
+export function ReceiptSlip({ t, category, evidence, overLimit, categoryControl, actions, place, below, as = 'li', className, id }: SlipProps) {
   const kind = slipKind(t);
   const Tag = as;
   return (
@@ -60,6 +64,11 @@ export function ReceiptSlip({ t, category, evidence, overLimit, categoryControl,
       <div className="slip-meta">
         <span className="slip-date num">{t.date}</span>
         {categoryControl ?? <span className="slip-cat">{category}</span>}
+        {place && (
+          <span className="slip-place" title="Location (text kept in this browser)">
+            {place}
+          </span>
+        )}
         {kind !== 'purchase' && !category.toLowerCase().includes(KIND_LABEL[kind].toLowerCase()) && <span className={`slip-kind kind-${kind}`}>{KIND_LABEL[kind]}</span>}
         {evidence ? (
           <span className="stamp" title={`Cited as evidence for ${titleOf(evidence)}`}>
@@ -70,6 +79,7 @@ export function ReceiptSlip({ t, category, evidence, overLimit, categoryControl,
         )}
       </div>
       {actions && <span className="slip-actions">{actions}</span>}
+      {below}
     </Tag>
   );
 }
