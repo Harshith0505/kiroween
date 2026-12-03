@@ -195,6 +195,9 @@ function WrappedPage({ page, w, state, catName }: { page: number; w: WrappedYear
               </li>
             ))}
         </ul>
+        <p className="help wmonths-note">
+          Refunds are counted in the month they are received. A month can show less than that month's purchases, or even zero, if it holds a refund for an earlier purchase. The year total nets everything, so the monthly bars can add up to more than the year total.
+        </p>
       </>
     );
   }
