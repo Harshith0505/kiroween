@@ -9,7 +9,9 @@ vi.mock('@mediapipe/tasks-vision', () => ({
   HandLandmarker: { createFromOptions: () => new Promise((resolve) => (model.release = () => resolve({ detectForVideo: () => ({ landmarks: [] }), close: () => {} }))) },
 }));
 
-import { Gesture, Incantation } from './RitualView';
+import { demoTransactions } from '../finance';
+import { Gesture, Incantation, RitualView } from './RitualView';
+import { defaultState, derive } from './state';
 
 afterEach(() => {
   cleanup();
@@ -84,5 +86,46 @@ describe('incantation microphone errors', () => {
     });
     expect(screen.getByText('Microphone blocked. Type the words instead.')).toBeTruthy();
     delete (window as unknown as { SpeechRecognition?: unknown }).SpeechRecognition;
+  });
+});
+
+describe('ritual step focus and announcements', () => {
+  const state = { ...defaultState(0), transactions: demoTransactions() };
+  const d = derive(state, '2026-12-01');
+  const props = { mutations: d.mutations, pet: state.pet, today: '2026-12-01', reduced: true, onComplete: () => {}, onCancel: () => {} };
+  const heading = () => document.querySelector<HTMLElement>('h3.ritual-now')!;
+  const live = () => document.querySelector('.ritual [aria-live="polite"]')!;
+
+  it('does not steal focus on first mount, even when opened on a chosen mutation', () => {
+    const bad = d.mutations.find((m) => !m.benign)!;
+    expect(bad).toBeTruthy();
+    const before = document.createElement('button');
+    document.body.appendChild(before);
+    before.focus();
+    render(<RitualView {...props} initialMutation={bad.id} />);
+    expect(heading().textContent).toBe('Step 2 of 7: Evidence');
+    expect(document.activeElement).toBe(before);
+    expect(live().textContent).toBe('');
+    before.remove();
+  });
+
+  it('moves focus to the new step heading without scrolling and announces each user-driven step', () => {
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+    render(<RitualView {...props} initialMutation={null} />);
+    expect(heading().getAttribute('tabindex')).toBe('-1');
+    expect(heading().textContent).toBe('Step 1 of 7: Choose');
+    fireEvent.click(document.querySelector('.altar .chip')!);
+    expect(heading().textContent).toBe('Step 2 of 7: Evidence');
+    expect(document.activeElement).toBe(heading());
+    expect(focus).toHaveBeenLastCalledWith({ preventScroll: true });
+    expect(live().textContent).toBe('Step 2 of 7: Evidence');
+    fireEvent.click(screen.getByText('I have seen the evidence'));
+    expect(document.activeElement).toBe(heading());
+    expect(live().textContent).toBe('Step 3 of 7: Pledge');
+    fireEvent.click(screen.getByText('Start over'));
+    expect(heading().textContent).toBe('Step 1 of 7: Choose');
+    expect(document.activeElement).toBe(heading());
+    expect(live().textContent).toBe('Step 1 of 7: Choose');
+    focus.mockRestore();
   });
 });

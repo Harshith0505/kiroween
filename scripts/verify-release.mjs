@@ -257,6 +257,68 @@ async function inspectScenario() {
   await ctx.close();
 }
 
+/** Exactly one main landmark per screen, the first heading is the h1, and heading levels never skip going down. */
+const structureOf = (page) =>
+  page.evaluate(() => {
+    const levels = [...document.querySelectorAll('h1, h2, h3, h4, h5, h6')].map((h) => Number(h.tagName[1]));
+    const skips = levels.flatMap((l, i) => (l > (i ? levels[i - 1] : 0) + 1 ? [`h${i ? levels[i - 1] : 0}->h${l}`] : []));
+    return { mains: document.querySelectorAll('main, [role="main"]').length, first: levels[0], skips };
+  });
+async function landmarkScenario() {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const page = await ctx.newPage();
+  watch(page, 'landmarks');
+  const bad = [];
+  const screens = [];
+  const record = async (name) => {
+    const s = await structureOf(page);
+    screens.push(name);
+    if (s.mains !== 1 || s.first !== 1 || s.skips.length) bad.push(`${name}: ${s.mains} main, first h${s.first}, ${s.skips.join(' ')}`);
+  };
+  await page.goto(url);
+  await page.getByLabel('Creature name').waitFor();
+  await record('onboarding');
+  await page.getByText(/Quick demo: fictional data/).click();
+  await page.getByText('Begin the hatching').waitFor();
+  await record('onboarding hatch');
+  await page.getByText('Begin the hatching').click();
+  await page.getByText(/^Meet /).click({ timeout: 15000 });
+  await page.getByText('Ledger status').waitFor();
+  await record('console status');
+  for (const b of ['Interact', 'Inspect', 'Grimoire', 'Ritual']) {
+    await page.getByRole('button', { name: b, exact: true }).click();
+    await record(`console ${b}`);
+  }
+  for (const t of ['Add expense', 'Ledger', 'Parallel Universe', 'Settings']) {
+    await page.locator('.tab', { hasText: t }).click();
+    await page.waitForTimeout(100);
+    await record(t);
+  }
+  await openAtlas(page);
+  await record('Haunted Atlas');
+  await page.getByRole('button', { name: 'Goblin Wrapped' }).click();
+  await page.getByText(/^Card 1 of/).waitFor();
+  for (let i = 0; (await page.getByRole('button', { name: 'Next', exact: true }).isEnabled()) && i < 12; i++) {
+    await record(`Goblin Wrapped card ${i + 1}`);
+    await page.getByRole('button', { name: 'Next', exact: true }).click();
+  }
+  await record('Goblin Wrapped last card');
+  check(`a11y: exactly one main landmark and no skipped heading level on ${screens.length} screens (onboarding, console views, Atlas, every Wrapped card)`, bad.length === 0 && screens.length >= 15, bad.slice(0, 4).join(' | '));
+  const skip = await page.evaluate(() => {
+    const a = document.querySelector('a.skip-link');
+    return a ? { href: a.getAttribute('href'), hidden: a.getBoundingClientRect().bottom <= 0 } : null;
+  });
+  await page.reload();
+  await page.getByText('Ledger status').waitFor();
+  await page.keyboard.press('Tab');
+  const focused = await page.evaluate(() => {
+    const a = document.activeElement;
+    return a?.classList.contains('skip-link') ? a.getBoundingClientRect().top >= 0 : null;
+  });
+  check('a11y: the "Skip to main content" link targets #main, is off screen until focused and visible when focused', skip?.href === '#main' && skip.hidden && focused === true, JSON.stringify({ skip, focused }));
+  await ctx.close();
+}
+
 /** Fake camera (Chromium flags). The hand model request is held open, so the tracker is still loading when the user leaves. */
 async function cameraScenario() {
   const camBrowser = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
@@ -1222,6 +1284,7 @@ async function runAll() {
   await simultaneousScenario('sequential unsynced edits (A adds, then B adds, events on)', false);
   for (const vp of VIEWPORTS) await layoutScenario(vp);
   await inspectScenario();
+  await landmarkScenario();
   await cameraScenario();
   await cameraDetectorFailureScenario();
   await deleteAllScenarios();

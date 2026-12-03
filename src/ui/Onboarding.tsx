@@ -105,7 +105,7 @@ export function Onboarding({ state, setState, onFinish, today }: { state: GameSt
   const done = hatching && hatchLine >= HATCH_LINES.length - 1;
 
   return (
-    <main className={`onboarding ${reduced ? 'still' : ''}`} aria-labelledby="ob-title">
+    <main id="main" className={`onboarding ${reduced ? 'still' : ''}`} aria-labelledby="ob-title">
       <div className="ob-card">
         <header className="ob-head">
           <h1 className="logo">DEBT GOBLIN</h1>

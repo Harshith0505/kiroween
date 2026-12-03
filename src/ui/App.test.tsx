@@ -56,9 +56,9 @@ describe('Debt Goblin app', () => {
     fireEvent.click(screen.getByText('Interact', { selector: '.cbtn' }));
     expect(screen.getByText(/Interact with Mortimer/)).toBeTruthy();
     fireEvent.click(screen.getByText('Inspect', { selector: '.cbtn' }));
-    expect(screen.getByText('Inspect', { selector: 'h3' })).toBeTruthy();
+    expect(screen.getByText('Inspect', { selector: 'h2' })).toBeTruthy();
     fireEvent.click(screen.getByText('Grimoire', { selector: '.cbtn' }));
-    expect(screen.getByText('Grimoire', { selector: 'h3' })).toBeTruthy();
+    expect(screen.getByText('Grimoire', { selector: 'h2' })).toBeTruthy();
     fireEvent.click(screen.getByText('Ritual', { selector: '.cbtn' }));
     expect(screen.getByText('Exorcism ritual')).toBeTruthy();
     fireEvent.click(screen.getByText('Sleep', { selector: '.cbtn' }));

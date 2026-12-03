@@ -85,7 +85,7 @@ function WrappedPage({ page, w, state, catName }: { page: number; w: WrappedYear
     return (
       <>
         <p className="wk">Goblin Wrapped {w.year}</p>
-        <h4 className="wh">Your {w.year} in recorded spending</h4>
+        <h3 className="wh">Your {w.year} in recorded spending</h3>
         <p className="wbig num" data-cents={w.totalCents}>
           {formatMoney(w.totalCents)}
         </p>
@@ -98,9 +98,9 @@ function WrappedPage({ page, w, state, catName }: { page: number; w: WrappedYear
     return (
       <>
         <p className="wk">Places</p>
-        <h4 className="wh">
+        <h3 className="wh">
           {w.cities.length} cit{w.cities.length === 1 ? 'y' : 'ies'} and {w.countries.length} countr{w.countries.length === 1 ? 'y' : 'ies'} appear in your recorded spending
-        </h4>
+        </h3>
         {w.countries.length === 0 ? (
           <p className="wsub">No receipt this year has a location the bundled map knows. Add places in the Ledger.</p>
         ) : (
@@ -124,7 +124,7 @@ function WrappedPage({ page, w, state, catName }: { page: number; w: WrappedYear
     return (
       <>
         <p className="wk">Hotspots</p>
-        <h4 className="wh">The biggest hotspots of {w.year}</h4>
+        <h3 className="wh">The biggest hotspots of {w.year}</h3>
         {w.top.length === 0 ? (
           <p className="wsub">Nothing mapped yet this year.</p>
         ) : (
@@ -149,7 +149,7 @@ function WrappedPage({ page, w, state, catName }: { page: number; w: WrappedYear
     return (
       <>
         <p className="wk">Categories</p>
-        <h4 className="wh">Most expensive categories</h4>
+        <h3 className="wh">Most expensive categories</h3>
         <ol className="wrank">
           {w.categories.map(([c, v], i) => (
             <li key={c}>
@@ -170,7 +170,7 @@ function WrappedPage({ page, w, state, catName }: { page: number; w: WrappedYear
     return (
       <>
         <p className="wk">Month by month</p>
-        <h4 className="wh">{w.busiestMonth !== null ? `${MONTH_SHORT[w.busiestMonth]} had the most recorded spending` : 'No spending recorded this year'}</h4>
+        <h3 className="wh">{w.busiestMonth !== null ? `${MONTH_SHORT[w.busiestMonth]} had the most recorded spending` : 'No spending recorded this year'}</h3>
         <svg className="wchart" viewBox="0 0 360 150" role="img" aria-label={`Monthly recorded spending in ${w.year}: ${w.months.map((m) => `${MONTH_SHORT[m.month]} ${formatMoney(m.cents)}`).join(', ')}`}>
           {w.months.map((m, i) => {
             const h = Math.round((m.cents / max) * 110);
@@ -204,7 +204,7 @@ function WrappedPage({ page, w, state, catName }: { page: number; w: WrappedYear
   return (
     <>
       <p className="wk">The verdict</p>
-      <h4 className="wh">{state.pet.name} reviews {w.year}</h4>
+      <h3 className="wh">{state.pet.name} reviews {w.year}</h3>
       <p className="wquote">
         <span aria-hidden>“</span>
         {wrappedLine(state.pet.personality, w, catName, state.pet.name)}

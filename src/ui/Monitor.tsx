@@ -120,7 +120,7 @@ export function VitalsMonitor({ health, corruption, pace, utilization, stage, mo
   return (
     <section ref={ref} className={`monitor st-${st}`} aria-labelledby="mon-k">
       <header className="mon-head">
-        <h4 id="mon-k">Creature monitor</h4>
+        <h3 id="mon-k">Creature monitor</h3>
         <p className="mon-state">
           <span className={`stage-word-${stage}`}>{STAGE_LABEL[stage]}</span>
           <span aria-hidden> · </span>

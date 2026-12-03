@@ -35,7 +35,7 @@ export function ParallelView({ state, d }: ViewProps) {
 
   return (
     <div className="parallel-view">
-      <h3>Parallel Universe</h3>
+      <h2>Parallel Universe</h2>
       <p className="hypo" role="note">
         {HYPOTHETICAL_LABEL}
       </p>
@@ -103,7 +103,7 @@ export function ParallelView({ state, d }: ViewProps) {
         </div>
       </dl>
       <div className="parallel-controls">
-        <h4>Timeline levers</h4>
+        <h3>Timeline levers</h3>
         {scenarios.length === 0 && <p className="small">No levers yet. They appear once there is discretionary spending to cut.</p>}
         {scenarios.map((sc) => {
           const v = Math.round((fractions[sc.id] ?? 0) * 100);

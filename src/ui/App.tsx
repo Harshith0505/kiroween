@@ -659,7 +659,7 @@ export function App({ store: injected }: { store?: DataStore }) {
           ))}
         </nav>
       </header>
-      <div className={`layout ${view === 'atlas' ? 'atlas-open' : ''}`}>
+      <main id="main" className={`layout ${view === 'atlas' ? 'atlas-open' : ''}`}>
         <NoticeDock
           notices={notices}
           toastId={toastId}
@@ -823,7 +823,7 @@ export function App({ store: injected }: { store?: DataStore }) {
             {view === 'ritual' && <RitualView key={ritualFor ?? 'any'} mutations={d.mutations} pet={pet} today={today} reduced={reduced} initialMutation={ritualFor} onComplete={completeRitualUi} onCancel={() => setView('status')} />}
             {view === 'add' && (
               <div className="add-view">
-                <h3>Add expense</h3>
+                <h2>Add expense</h2>
                 <p className="small">File a claim by hand. {pet.name} will react and may evolve.</p>
                 <div className="claim-sheet">
                   <div className="claim-head" aria-hidden>
@@ -901,7 +901,7 @@ export function App({ store: injected }: { store?: DataStore }) {
             </div>
           </div>
         </section>
-      </div>
+      </main>
       <footer className="foot">Debt Goblin is a game. Not financial advice. Your ledger stays in this browser. Optional camera and voice features have their own disclosures in Settings.</footer>
       {lunge && (
         <PossessionLunge name={pet.name} stage={pet.stage} vessel={game.vessel} layers={layers} line={lunge.line} mode={lunge.mode} origin={lunge.origin} onDone={() => setLunge(null)} />
@@ -934,6 +934,9 @@ function Shell({ game, reduced, onPoke, children }: { game: GameState; reduced: 
   const cls = ['app', `stage-${game.pet.stage}`, `horror-${st.horror}`, reduced ? 'reduced' : '', st.effects === 'calm' ? 'fx-calm' : '', st.largeText ? 'text-large' : ''].filter(Boolean).join(' ');
   return (
     <div className={cls} style={{ ['--dark' as string]: dark }}>
+      <a className="skip-link" href="#main">
+        Skip to main content
+      </a>
       <Backdrop stage={game.pet.stage} horror={st.horror} still={reduced || st.effects === 'calm'} onPoke={onPoke} />
       {children}
     </div>

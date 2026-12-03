@@ -101,12 +101,12 @@ export function HauntingCard({ report }: { report: HauntingReport }) {
     <div className="haunting">
       <div className="haunting-grid">
       <div className="haunting-preview">
-      <h4>Preview of your share card</h4>
+      <h3>Preview of your share card</h3>
       <p className="small">The image below is exactly what Download PNG saves. It is made on this device. Nothing is uploaded, and sharing it is up to you.</p>
       <canvas ref={ref} width={CARD_W} height={CARD_H} className="haunting-card" role="img" aria-label={summary} />
       </div>
       <div className="haunting-info">
-      <h5>What the card contains</h5>
+      <h4>What the card contains</h4>
       <ul className="preview-list" aria-label="Values included in the share card">
         <li>
           Creature name: <span className="user-named">{report.creature}</span> (a name you chose)
