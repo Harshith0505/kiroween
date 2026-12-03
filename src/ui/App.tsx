@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { generateLine, buildIncidentReport, PERSONALITIES } from '../dialogue';
 import { rollEvents } from '../events';
 import type { GameEvent } from '../events';
@@ -38,13 +38,17 @@ import './console.css';
 import './screens.css';
 import './haunt.css';
 
-type View = 'status' | 'interact' | 'inspect' | 'grimoire' | 'ritual' | 'add' | 'ledger' | 'parallel' | 'settings';
+type View = 'status' | 'interact' | 'inspect' | 'grimoire' | 'ritual' | 'add' | 'ledger' | 'parallel' | 'atlas' | 'settings';
+
+/** The Haunted Atlas and its globe are a separate chunk, loaded only when the tab is opened. */
+const AtlasView = lazy(() => import('../atlas/AtlasView'));
 
 const TABS: { id: View; label: string; icon: IconName; tip: string }[] = [
   { id: 'status', label: 'Status', icon: 'status', tip: 'Status: this month in numbers and what the creature is reacting to' },
   { id: 'add', label: 'Add expense', icon: 'add', tip: 'Add expense: type in one purchase or refund by hand' },
   { id: 'ledger', label: 'Ledger', icon: 'ledger', tip: 'Ledger: every transaction, categories and CSV import' },
   { id: 'parallel', label: 'Parallel Universe', icon: 'parallel', tip: 'Parallel Universe: a hypothetical creature if you spent less' },
+  { id: 'atlas', label: 'Haunted Atlas', icon: 'atlas', tip: 'Haunted Atlas: a globe of the places named in your recorded spending, and Goblin Wrapped, your year in review' },
   { id: 'settings', label: 'Settings', icon: 'settings', tip: 'Settings: creature, audio, accessibility, budget and your data' },
 ];
 
@@ -55,7 +59,7 @@ const SCENERY_LINES = {
   cabinet: ['INSERT DEBT TO CONTINUE. Kidding. Mostly.', 'That cabinet ate my last coin in 1994.', 'HIGH SCORE: whoever spent the least. Not you.', 'Player 2 has been waiting since the last payday.'],
 };
 
-const VIEW_TITLE: Record<View, string> = { status: 'Status', interact: 'Interact', inspect: 'Inspect', grimoire: 'Grimoire', ritual: 'Ritual', add: 'Add expense', ledger: 'Ledger', parallel: 'Parallel Universe', settings: 'Settings' };
+const VIEW_TITLE: Record<View, string> = { status: 'Status', interact: 'Interact', inspect: 'Inspect', grimoire: 'Grimoire', ritual: 'Ritual', add: 'Add expense', ledger: 'Ledger', parallel: 'Parallel Universe', atlas: 'Haunted Atlas', settings: 'Settings' };
 
 /** Each personality speaks in its own bubble style and label. */
 const BUBBLE_LABEL: Record<string, string> = {
@@ -655,7 +659,7 @@ export function App({ store: injected }: { store?: DataStore }) {
           ))}
         </nav>
       </header>
-      <div className="layout">
+      <div className={`layout ${view === 'atlas' ? 'atlas-open' : ''}`}>
         <NoticeDock
           notices={notices}
           toastId={toastId}
@@ -868,6 +872,11 @@ export function App({ store: injected }: { store?: DataStore }) {
               />
             )}
             {view === 'parallel' && <ParallelView state={game} d={d} today={today} />}
+            {view === 'atlas' && (
+              <Suspense fallback={<p className="small atlas-loading-note">Unrolling the haunted map…</p>}>
+                <AtlasView state={game} d={d} onNav={(v) => (v === 'csv' ? (go('ledger'), setCsvOpen(true)) : go(v as View))} />
+              </Suspense>
+            )}
             {view === 'settings' && (
               <SettingsView
                 state={game}
