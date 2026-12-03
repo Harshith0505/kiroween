@@ -25,9 +25,13 @@ aws s3 sync dist/ "s3://$BUCKET" --delete
 
 The bucket is private (public access blocked) and readable only by the CloudFront distribution through Origin Access Control. The IAM-style bucket policy grants one action (`s3:GetObject`) to the CloudFront service principal, scoped to this distribution. No wildcard actions or principals.
 
+## Vercel
+
+`vercel.json` adds a `headers` entry for every path (`/(.*)`) with the CSP and these companion headers: `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: DENY`, and `Permissions-Policy: camera=(self), microphone=(self), geolocation=()`. There are no rewrites, so Vercel's default static behaviour is unchanged. Vercel serves `.wasm` files as `application/wasm`, so `nosniff` does not break the self-hosted MediaPipe WASM under `/mediapipe/`. `npm run verify:release` applies the CSP read from `vercel.json` to the page.
+
 ## Content Security Policy
 
-The policy lives in one file, `deploy/csp.txt`. Edit it, then run `npm run sync-csp` to copy it into `amplify.yml` and `deploy/aws/template.yaml`. A unit test fails if either copy drifts.
+The policy lives in one file, `deploy/csp.txt`. Edit it, then run `npm run sync-csp` to copy it into `amplify.yml`, `deploy/aws/template.yaml` and the `Content-Security-Policy` header in `vercel.json`. A unit test fails if any copy drifts.
 
 | Directive | Value | Why |
 | --- | --- | --- |
