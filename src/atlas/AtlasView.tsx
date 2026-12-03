@@ -27,6 +27,7 @@ export interface AtlasViewProps {
 type Selection = { kind: 'place' | 'country'; key: string; label: string; bucket: Bucket | null; lat: number; lng: number; level: string };
 
 const SHOWN_RECEIPTS = 6;
+const receiptsWord = (n: number) => `${n} receipt${n === 1 ? '' : 's'}`;
 
 /**
  * The Haunted Atlas: an optional geographic view of recorded spending. The globe is drawn from bundled Natural
@@ -114,7 +115,7 @@ export default function AtlasView({ state, d, onNav }: AtlasViewProps) {
   useEffect(() => {
     if (!selection) return;
     const b = selection.bucket;
-    setAnnounce(b ? `${selection.label}: ${formatMoney(b.netCents)} recorded spending, ${b.count} receipts, ${period.label}.` : `${selection.label}: no recorded spending in ${period.label}.`);
+    setAnnounce(b ? `${selection.label}: ${formatMoney(b.netCents)} recorded spending, ${receiptsWord(b.count)}, ${period.label}.` : `${selection.label}: no recorded spending in ${period.label}.`);
   }, [selection, period.label]);
 
   // The dramatic reveal: once per period, turn to the place with the most recorded spending and select it.
@@ -292,21 +293,21 @@ export default function AtlasView({ state, d, onNav }: AtlasViewProps) {
                     <dd className="num" data-cents={agg.totalCents}>
                       {formatMoney(agg.totalCents)}
                     </dd>
-                    <span className="tot-n">{agg.spendingCount} receipts</span>
+                    <span className="tot-n">{receiptsWord(agg.spendingCount)}</span>
                   </div>
                   <div className="tot tot-mapped">
                     <dt>On the map</dt>
                     <dd className="num" data-cents={agg.mappedCents}>
                       {formatMoney(agg.mappedCents)}
                     </dd>
-                    <span className="tot-n">{agg.mappedCount} receipts</span>
+                    <span className="tot-n">{receiptsWord(agg.mappedCount)}</span>
                   </div>
                   <div className="tot tot-unmapped">
                     <dt>Without a location</dt>
                     <dd className="num" data-cents={agg.unmappedCents}>
                       {formatMoney(agg.unmappedCents)}
                     </dd>
-                    <span className="tot-n">{agg.unmapped.count} receipts</span>
+                    <span className="tot-n">{receiptsWord(agg.unmapped.count)}</span>
                   </div>
                 </dl>
                 <p className="atlas-tops small">
@@ -343,7 +344,7 @@ export default function AtlasView({ state, d, onNav }: AtlasViewProps) {
                 {agg.unmapped.count > 0 && (
                   <details className="atlas-unmapped">
                     <summary>
-                      Not on the map: {agg.unmapped.count} receipts, {formatMoney(agg.unmappedCents)}
+                      Not on the map: {receiptsWord(agg.unmapped.count)}, {formatMoney(agg.unmappedCents)}
                     </summary>
                     <ul className="small">
                       {agg.unmapped.noLocation > 0 && <li>{agg.unmapped.noLocation} with no location (online services and the like).</li>}
@@ -386,7 +387,7 @@ function PlaceList({ title, items, selected, onPick }: { title: string; items: P
             <button type="button" className="place-btn" aria-pressed={selected === h.key} onClick={() => onPick(h.key)}>
               <span className="pb-name">{h.label}</span>
               <span className="pb-amt num">{formatMoney(h.netCents)}</span>
-              <span className="pb-n">{h.count} receipts</span>
+              <span className="pb-n">{receiptsWord(h.count)}</span>
             </button>
           </li>
         ))}
