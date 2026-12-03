@@ -25,7 +25,7 @@ import { ReceiptSlip, evidenceIndex, overLimitIds, slipKind } from './Receipts';
 import { pactsKept } from './state';
 import { PRIVACY_FILES, PRIVACY_LEDGER, PRIVACY_LOCATION, PRIVACY_MODEL, PRIVACY_PERMISSIONS, PRIVACY_SPEECH } from './privacy';
 import { LocationEditor } from './LocationEditor';
-import { useGazetteer } from './placeNames';
+import { usePlaceBook } from './placeNames';
 import type { Derived, GameState } from './state';
 
 export interface ViewProps {
@@ -794,7 +794,7 @@ export function LedgerView({ state, d, onSetCategory, onSetLocation, onDelete, o
   const [limit, setLimit] = useState(40);
   /** The one slip whose location editor is open. */
   const [placing, setPlacing] = useState<string | null>(null);
-  const gazetteer = useGazetteer(placing !== null);
+  const book = usePlaceBook(placing !== null);
   const placeBtn = useRef<Map<string, HTMLButtonElement>>(new Map());
   const closePlacing = (id: string) => {
     setPlacing(null);
@@ -924,7 +924,7 @@ export function LedgerView({ state, d, onSetCategory, onSetLocation, onDelete, o
                     <LocationEditor
                       description={t.description}
                       value={t.location ?? ''}
-                      gazetteer={gazetteer}
+                      book={book}
                       onCancel={() => closePlacing(t.id)}
                       onSave={(text) => {
                         onSetLocation(t.id, text);

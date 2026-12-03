@@ -1,29 +1,35 @@
 import { useEffect, useState } from 'react';
-import { loadAtlasData } from '../atlas/gazetteer';
-import type { Gazetteer } from '../atlas/gazetteer';
+import type { Gazetteer, Resolved } from '../atlas/gazetteer';
+
+export interface PlaceBook {
+  gazetteer: Gazetteer;
+  lookup: (text: string) => Resolved | null;
+}
 
 /**
- * The bundled gazetteer for location fields. Its data (places and country shapes) is a lazy chunk of this app, loaded
- * only once a location field is used, so the first load of the app does not fetch it. Nothing is fetched from any other origin.
+ * The bundled gazetteer for location fields. The lookup code and its data (places and country shapes) are lazy chunks
+ * of this app, loaded only once a location field is used, so the first load of the app does not include them.
+ * Nothing is fetched from any other origin.
  */
-export function useGazetteer(enabled: boolean): Gazetteer | null {
-  const [g, setG] = useState<Gazetteer | null>(null);
+export function usePlaceBook(enabled: boolean): PlaceBook | null {
+  const [book, setBook] = useState<PlaceBook | null>(null);
   useEffect(() => {
-    if (!enabled || g) return;
+    if (!enabled || book) return;
     let live = true;
-    loadAtlasData()
-      .then((d) => live && setG(d.gazetteer))
+    import('../atlas/gazetteer')
+      .then((m) => m.loadAtlasData().then((d) => ({ gazetteer: d.gazetteer, lookup: (t: string) => m.lookupPlace(d.gazetteer, t) })))
+      .then((b) => live && setBook(b))
       .catch(() => undefined);
     return () => {
       live = false;
     };
-  }, [enabled, g]);
-  return g;
+  }, [enabled, book]);
+  return book;
 }
 
 /** "City, Country" suggestions for a datalist (empty until the data has loaded). */
 export function usePlaceSuggestions(enabled: boolean): string[] {
-  return useGazetteer(enabled)?.suggestions ?? [];
+  return usePlaceBook(enabled)?.gazetteer.suggestions ?? [];
 }
 
 export function PlaceDatalist({ id, options }: { id: string; options: string[] }) {
