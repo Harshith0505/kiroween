@@ -42,13 +42,13 @@
 .atlas-legend .lg-note { flex-basis: 100%; color: var(--a-dim); font-size: 11px; line-height: 1.35; }
 
 /* The reveal of the largest hotspot. */
-.atlas-reveal { position: absolute; z-index: 4; left: 50%; top: 14px; display: grid; justify-items: center; gap: 1px; min-width: 200px; max-width: calc(100% - 140px); padding: 8px 34px 9px; text-align: center; color: var(--a-ink); background: linear-gradient(180deg, rgba(40, 8, 18, 0.92), rgba(16, 6, 14, 0.92)); border: 1px solid rgba(255, 59, 85, 0.65); border-radius: 12px; box-shadow: 0 0 26px rgba(255, 59, 85, 0.32); transform: translateX(-50%); animation: atlas-reveal 1.9s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.atlas-reveal { position: absolute; z-index: 4; left: 12px; top: 12px; display: grid; justify-items: start; gap: 1px; min-width: 200px; max-width: min(330px, calc(100% - 130px)); padding: 8px 34px 9px 14px; text-align: left; color: var(--a-ink); background: linear-gradient(180deg, rgba(40, 8, 18, 0.92), rgba(16, 6, 14, 0.92)); border: 1px solid rgba(255, 59, 85, 0.65); border-radius: 12px; box-shadow: 0 0 26px rgba(255, 59, 85, 0.32); animation: atlas-reveal 1.9s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 .reveal-k { font-family: var(--font-pixel); font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: #ffb3bf; }
 .reveal-place { font-size: 17px; font-weight: 800; line-height: 1.2; }
 .reveal-amt { font-size: 22px; font-weight: 800; color: #fff; font-variant-numeric: tabular-nums; text-shadow: 0 0 12px rgba(255, 59, 85, 0.6); }
 .reveal-note { font-size: 11px; color: var(--a-dim); }
 .atlas .reveal-x { position: absolute; top: 4px; right: 4px; width: 26px; height: 26px; padding: 0; font-size: 18px; line-height: 1; color: var(--a-dim); background: transparent; border: 0; border-radius: 6px; cursor: pointer; }
-@keyframes atlas-reveal { 0% { opacity: 0; transform: translate(-50%, -14px) scale(0.92); filter: blur(4px); } 45% { opacity: 0; } 70% { opacity: 1; transform: translate(-50%, 0) scale(1.03); filter: none; } 100% { opacity: 1; transform: translate(-50%, 0) scale(1); } }
+@keyframes atlas-reveal { 0% { opacity: 0; transform: translateY(-14px) scale(0.92); filter: blur(4px); } 45% { opacity: 0; } 70% { opacity: 1; transform: none; filter: none; } 100% { opacity: 1; transform: none; } }
 
 /* Haunted fog: two slow layers over the globe. Horror 0 has none; denser with horror. */
 .atlas-fog { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
@@ -181,11 +181,10 @@
   .atlas-legend .lg-note { display: none; }
   .atlas-lite-note { position: static; max-width: none; margin-top: 6px; text-align: center; }
   .atlas-tools { position: static; display: flex; flex-wrap: wrap; justify-content: center; margin-top: 8px; }
-  .atlas-reveal { left: 10px; right: 10px; top: 10px; max-width: none; min-width: 0; padding: 5px 30px 6px; transform: none; animation-name: atlas-reveal-m; }
+  .atlas-reveal { left: 10px; right: 10px; top: 10px; max-width: none; min-width: 0; padding: 5px 30px 6px 10px; }
   .reveal-k { font-size: 9px; }
   .reveal-place { font-size: 15px; }
   .reveal-amt { font-size: 18px; }
-  @keyframes atlas-reveal-m { from { opacity: 0; } to { opacity: 1; } }
   .atlas-totals dd { font-size: 15px; }
   .wrapped-card { min-height: 300px; padding: 20px 16px; }
   .panel .wrapped-card .wh { font-size: 18px; }

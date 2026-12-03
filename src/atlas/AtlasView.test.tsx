@@ -91,6 +91,14 @@ describe('Haunted Atlas view', () => {
     }
     expect([...select.options].map((o) => o.textContent)).toEqual(['This month (March 2025)', 'This year (2025)', 'All time']);
     expect(seen.size).toBe(2); // this year equals all time for the single-year demo
+    // A country-level place and the country itself are different selections.
+    fireEvent.change(select, { target: { value: 'month' } });
+    fireEvent.click(within(screen.getByRole('region', { name: 'Places' })).getByRole('button', { name: /^Portugal \(country level\)/ }));
+    const regionNet = cents(screen.getByRole('region', { name: 'Selected place' }).querySelector('.ad-amt .num'));
+    fireEvent.click(within(screen.getByRole('region', { name: 'Countries' })).getByRole('button', { name: /^Portugal/ }));
+    const countryNet = cents(screen.getByRole('region', { name: 'Selected place' }).querySelector('.ad-amt .num'));
+    expect(regionNet).toBe(1840);
+    expect(countryNet).toBeGreaterThan(regionNet);
     // Not on the map lists the unrecognized texts.
     expect(container.querySelector('.atlas-unmapped')?.textContent).toContain('Valencia');
   });

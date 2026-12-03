@@ -19,7 +19,7 @@ export function hasWebGL(): boolean {
   }
 }
 
-const HOME = { lat: 30, lng: 0, altitude: 2.1 };
+const HOME = { lat: 30, lng: 0, altitude: 1.8 };
 
 /**
  * The WebGL globe, drawn with globe.gl (three.js) from bundled data only: no globe image, bump map, tiles or fonts
@@ -54,7 +54,7 @@ export const GlobeGL = forwardRef<GlobeHandle, GlobeProps>(function GlobeGL(prop
     flyTo(lat, lng, ms) {
       const g = globe.current;
       if (!g) return;
-      g.pointOfView({ lat, lng, altitude: Math.min(g.pointOfView().altitude, 1.45) }, ms);
+      g.pointOfView({ lat, lng, altitude: Math.min(g.pointOfView().altitude, 1.3) }, ms);
     },
     center() {
       const p = globe.current?.pointOfView();

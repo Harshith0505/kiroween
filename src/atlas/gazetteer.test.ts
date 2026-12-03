@@ -35,7 +35,7 @@ describe('place lookup (bundled data only)', () => {
   });
 
   it('an unknown city in a known country maps to the country, never to invented coordinates', () => {
-    expect(lookupPlace(small, 'Porto, Portugal')).toMatchObject({ level: 'country', key: 'country:portugal', lat: 39.6, lon: -8.0 });
+    expect(lookupPlace(small, 'Porto, Portugal')).toMatchObject({ level: 'country', key: 'region:portugal', lat: 39.6, lon: -8.0 });
   });
 
   it('leaves ambiguous, contradictory and unknown text unmapped', () => {

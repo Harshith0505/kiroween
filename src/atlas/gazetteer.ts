@@ -164,7 +164,7 @@ const cityHit = (g: Gazetteer, p: Place): Resolved | null => {
   if (!country) return null;
   return { level: 'city', key: `city:${country.key}|${normalizePlace(p.name)}`, city: p.name, country, lat: p.lat, lon: p.lon };
 };
-const countryHit = (c: Country): Resolved => ({ level: 'country', key: `country:${c.key}`, country: c, lat: c.lat, lon: c.lon });
+const countryHit = (c: Country): Resolved => ({ level: 'country', key: `region:${c.key}`, country: c, lat: c.lat, lon: c.lon });
 
 /** Resolve free text to a bundled place, or null (unmapped). Never invents a coordinate. */
 export function lookupPlace(g: Gazetteer, text: string | undefined): Resolved | null {
