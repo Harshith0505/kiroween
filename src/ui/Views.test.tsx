@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { demoTransactions } from '../finance';
 import { formatMoney } from '../util';
-import { LedgerView, StatusView } from './Views';
+import { LedgerView, SettingsView, StatusView } from './Views';
 import { evidenceIndex, slipKind } from './Receipts';
 import { titleOf } from './lines';
 import { topCause } from './Vitals';
@@ -201,5 +201,101 @@ describe('Ledger location control (Haunted Atlas)', () => {
     render(<LedgerView state={state} d={d} today="2025-03-30" onSetCategory={() => {}} onDelete={() => {}} onConfig={() => {}} onImport={() => {}} />);
     expect(screen.queryAllByRole('button', { name: /location for/ })).toHaveLength(0);
     expect(screen.getAllByLabelText(`Delete ${newest[0].description}`).length).toBeGreaterThan(0);
+  });
+});
+
+describe('Settings confirmation dialogs', () => {
+  const setup = (over: Partial<Parameters<typeof SettingsView>[0]> = {}) => {
+    const state = defaultState(0);
+    const props = {
+      state,
+      d: derive(state, '2025-03-30'),
+      today: '2025-03-30',
+      onSettings: vi.fn(),
+      onPersonality: vi.fn(),
+      onTestVoice: vi.fn(),
+      onNav: vi.fn(),
+      saveFailed: false,
+      onBudget: vi.fn(),
+      onReset: vi.fn(),
+      onDeleteAll: vi.fn(() => Promise.resolve(null)),
+      onExport: vi.fn(),
+      onReport: vi.fn(),
+      hasReport: false,
+      ...over,
+    } as unknown as Parameters<typeof SettingsView>[0];
+    render(<SettingsView {...props} />);
+    return props;
+  };
+  const tab = (shift = false) => fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Tab', shiftKey: shift });
+
+  it('labels the dialog, focuses Cancel and makes the background inert', () => {
+    setup();
+    const opener = screen.getByRole('button', { name: 'Delete all data' });
+    opener.focus();
+    fireEvent.click(opener);
+    const dlg = screen.getByRole('alertdialog');
+    expect(dlg.getAttribute('aria-modal')).toBe('true');
+    expect(document.getElementById(dlg.getAttribute('aria-labelledby') ?? '')?.textContent).toBe('Delete everything?');
+    expect(dlg.getAttribute('aria-describedby')).toBe('confirm-text');
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Cancel' }));
+    expect(document.querySelector('.modal-backdrop')?.previousElementSibling?.hasAttribute('inert')).toBe(true);
+  });
+
+  it('Tab and Shift+Tab cycle inside the dialog', () => {
+    setup();
+    fireEvent.click(screen.getByRole('button', { name: 'Reset creature' }));
+    const yes = screen.getByRole('button', { name: 'Yes, reset' });
+    const cancel = screen.getByRole('button', { name: 'Cancel' });
+    expect(document.activeElement).toBe(cancel);
+    tab(); // last -> first
+    expect(document.activeElement).toBe(yes);
+    tab(true); // first -> last
+    expect(document.activeElement).toBe(cancel);
+    (document.activeElement as HTMLElement).blur();
+    tab();
+    expect(screen.getByRole('alertdialog').contains(document.activeElement)).toBe(true);
+  });
+
+  it('Escape closes from any focus and focus returns to the opener without side effects', () => {
+    const p = setup();
+    const opener = screen.getByRole('button', { name: 'Delete all data' });
+    fireEvent.click(opener);
+    screen.getByRole('button', { name: 'Yes, delete' }).focus();
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(document.activeElement).toBe(opener);
+    expect(document.querySelector('[inert]')).toBeNull();
+    expect(p.onDeleteAll).not.toHaveBeenCalled();
+    expect(p.onReset).not.toHaveBeenCalled();
+  });
+
+  it('Cancel does nothing and restores focus; confirm calls once', async () => {
+    const p = setup();
+    const opener = screen.getByRole('button', { name: 'Reset creature' });
+    fireEvent.click(opener);
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(p.onReset).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(opener);
+    fireEvent.click(opener);
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, reset' }));
+    expect(p.onReset).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+
+  it('keeps the trap and ignores Escape while a delete is running', async () => {
+    let done: (m: string | null) => void = () => {};
+    const p = setup({ onDeleteAll: vi.fn(() => new Promise<string | null>((r) => (done = r))) });
+    fireEvent.click(screen.getByRole('button', { name: 'Delete all data' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, delete' }));
+    expect((screen.getByRole('button', { name: 'Yes, delete' }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(screen.getByRole('alertdialog')).toBeTruthy();
+    (document.activeElement as HTMLElement).blur();
+    tab();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Cancel' }));
+    expect(p.onDeleteAll).toHaveBeenCalledTimes(1);
+    done(null);
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
   });
 });

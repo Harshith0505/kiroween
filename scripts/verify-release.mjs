@@ -324,6 +324,20 @@ async function deleteAllScenarios() {
     check('delete all: opening the confirmation deletes nothing', (await gen(page)) === null && (await readJson(page)).transactions.length === rows);
     await dlg.getByRole('button', { name: 'Cancel' }).click();
     check('delete all: Cancel leaves every row and the generation untouched', (await page.getByRole('alertdialog').count()) === 0 && (await gen(page)) === null && (await readJson(page)).transactions.length === rows);
+    // Focus trap: Tab stays inside, Escape closes from any focus, focus returns to the opener.
+    const dlg2 = await openDialog(page);
+    check('dialog: aria-modal and a labelled title', (await dlg2.getAttribute('aria-modal')) === 'true' && (await dlg2.getAttribute('aria-labelledby')) !== null);
+    check('dialog: Cancel has initial focus', await page.evaluate(() => document.activeElement?.textContent === 'Cancel'));
+    let escaped = false;
+    for (let i = 0; i < 8; i++) {
+      await page.keyboard.press(i % 2 ? 'Shift+Tab' : 'Tab');
+      if (!(await page.evaluate(() => !!document.activeElement?.closest('[role="alertdialog"]')))) escaped = true;
+    }
+    check('dialog: Tab and Shift+Tab stay inside the dialog', !escaped);
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Escape');
+    check('dialog: Escape closes from any focus', (await page.getByRole('alertdialog').count()) === 0);
+    check('dialog: focus returns to the Delete all data button and nothing was deleted', (await page.evaluate(() => document.activeElement?.textContent === 'Delete all data')) && (await gen(page)) === null && (await readJson(page)).transactions.length === rows);
     await ctx.close();
   }
   // 2. Stale tab A (never told, events blocked): cancelling leaves the newer generation B created, confirming deletes it, as the warning says.

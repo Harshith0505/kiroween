@@ -24,6 +24,7 @@ import { VitalsMonitor } from './Monitor';
 import { ReceiptSlip, evidenceIndex, overLimitIds, slipKind } from './Receipts';
 import { pactsKept } from './state';
 import { PRIVACY_FILES, PRIVACY_LEDGER, PRIVACY_LOCATION, PRIVACY_MODEL, PRIVACY_PERMISSIONS, PRIVACY_SPEECH } from './privacy';
+import { useFocusTrap } from './useFocusTrap';
 import { LocationEditor } from './LocationEditor';
 import { usePlaceBook } from './placeNames';
 import type { Derived, GameState } from './state';
@@ -1031,6 +1032,9 @@ export function SettingsView({ state, onSettings, onPersonality, onTestVoice, on
   const speechOk = canSpeak();
   const opener = useRef<HTMLElement | null>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const deletingRef = useRef(false);
+  deletingRef.current = deleting;
 
   useEffect(() => onVoicesChanged(setVoices), []);
   useEffect(() => {
@@ -1038,15 +1042,10 @@ export function SettingsView({ state, onSettings, onPersonality, onTestVoice, on
     const t = setTimeout(() => setSavedAt(0), 2500);
     return () => clearTimeout(t);
   }, [savedAt]);
-  // The confirm dialog takes focus on Cancel (the safe choice) and gives it back to the button that opened it.
-  useEffect(() => {
-    if (!confirm) return;
-    cancelRef.current?.focus({ preventScroll: true });
-    return () => {
-      const o = opener.current;
-      if (o && o.isConnected) o.focus({ preventScroll: true });
-    };
-  }, [confirm]);
+  // The confirm dialog takes focus on Cancel (the safe choice), traps Tab, closes on Escape and gives focus back to its opener.
+  useFocusTrap(!!confirm, dialogRef, cancelRef, () => opener.current, () => {
+    if (!deletingRef.current) setConfirm('');
+  });
 
   const change = (p: Partial<GameState['settings']>) => {
     onSettings(p);
@@ -1218,15 +1217,14 @@ export function SettingsView({ state, onSettings, onPersonality, onTestVoice, on
         <div className="modal-backdrop" onClick={() => !deleting && setConfirm('')}>
           <div
             className="card modal"
+            ref={dialogRef}
             role="alertdialog"
-            aria-label="Confirm"
+            aria-modal="true"
+            aria-labelledby="confirm-title"
             aria-describedby="confirm-text"
             onClick={(e) => e.stopPropagation()}
-            onKeyDown={(e) => {
-              if (e.key === 'Escape' && !deleting) setConfirm('');
-            }}
           >
-            <h4 className="modal-title">{confirm === 'reset' ? 'Reset the creature?' : 'Delete everything?'}</h4>
+            <h4 id="confirm-title" className="modal-title">{confirm === 'reset' ? 'Reset the creature?' : 'Delete everything?'}</h4>
             <p id="confirm-text">{confirm === 'reset' ? 'Reset the creature, grimoire and pacts? Your transactions are kept.' : DELETE_ALL_WARNING}</p>
             <div className="row">
               <button
