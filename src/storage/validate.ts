@@ -250,7 +250,7 @@ export function sanitizeExtras(v: unknown, issues: Issues): Record<string, unkno
   return out;
 }
 
-export const MAX_LOCATION_LENGTH = 120;
+const MAX_LOCATION_LENGTH = 120;
 
 /** A present `location` that is not a string of at most 120 characters is removed. The row itself is always kept. */
 function stripBadLocations(rows: Transaction[], issues: Issues): Transaction[] {
