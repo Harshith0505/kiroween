@@ -20,7 +20,7 @@ nav.tabs::before {
   transition: color var(--t-fast), background var(--t-fast), border-color var(--t-fast), transform var(--t-med) var(--ease-snap), box-shadow var(--t-med);
 }
 nav.tabs .tab {
-  z-index: 1; min-height: 46px; padding: 13px 15px 9px; color: #d6cee2; font-weight: 650; line-height: 1.15; transform-origin: 50% 100%;
+  z-index: 1; min-height: 46px; padding: 13px 15px 9px; color: #e6dff0; font-weight: 650; line-height: 1.15; transform-origin: 50% 100%;
   background:
     linear-gradient(118deg, transparent 46%, rgba(10, 6, 14, 0.55) 47%, transparent 52%) right 9px top 7px / 9px 13px no-repeat,
     radial-gradient(ellipse 60% 45% at 32% 18%, rgba(255, 255, 255, 0.1), transparent 70%),

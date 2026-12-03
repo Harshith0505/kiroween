@@ -47,7 +47,7 @@ export function MiniGame({ game, today, reduced, creature, onClaim }: MiniGamePr
     const n = claimed ?? game.best;
     return (
       <section className="minigame done" aria-label="Feed the Goblin">
-        <h4>Feed the Goblin</h4>
+        <h3>Feed the Goblin</h3>
         <div className="minigame-body">
           <Shredder fill={claimed !== null ? claimed / SHRED_TARGET : 1} chewing={false} />
           <div>
@@ -69,7 +69,7 @@ export function MiniGame({ game, today, reduced, creature, onClaim }: MiniGamePr
 
   return (
     <section className="minigame" aria-label="Feed the Goblin">
-      <h4>Feed the Goblin</h4>
+      <h3>Feed the Goblin</h3>
       <p className="small">Once a day, feed {creature} some made-up receipts for a small mood boost. These are not your transactions.</p>
       {reduced ? (
         <div className="minigame-body">

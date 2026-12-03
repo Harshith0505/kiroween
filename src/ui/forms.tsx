@@ -524,7 +524,8 @@ function TxPreview({ rows, catName }: { rows: Transaction[]; catName: (id: strin
 }
 
 /** Monthly discretionary budget and optional per-category limits, in dollars. */
-export function BudgetEditor({ state, onChange }: { state: GameState; onChange: (b: GameState['budget']) => void }) {
+export function BudgetEditor({ state, onChange, headingLevel = 3 }: { state: GameState; onChange: (b: GameState['budget']) => void; headingLevel?: 3 | 4 }) {
+  const H = headingLevel === 4 ? 'h4' : 'h3';
   const dollars = (c: number | undefined) => (c === undefined ? '' : String(c / 100));
   const toCents = (v: string) => {
     const n = Number(v);
@@ -568,7 +569,7 @@ export function BudgetEditor({ state, onChange }: { state: GameState; onChange: 
         )}
       </div>
       <p className="small">Rent, groceries, utilities and other essentials are never counted against this budget.</p>
-      <h4>Category limits (optional)</h4>
+      <H className="be-title">Category limits (optional)</H>
       <p className="small">A limit makes the creature react when one category runs over, even if the whole budget is fine. Leave a box empty for no limit.</p>
       <div className="limit-grid">
         {cats.map((c) => (

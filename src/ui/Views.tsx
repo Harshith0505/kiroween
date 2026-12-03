@@ -8,7 +8,7 @@ import { buildIncidentReport, PERSONALITIES } from '../dialogue';
 import type { EventKind, HorrorIntensity } from '../events';
 import { PERSONALITY_IDS, TRINKETS } from '../pet';
 import type { CareAction, PersonalityId } from '../pet';
-import { canSpeak, onVoicesChanged, pickVoice } from '../interaction';
+import { canSpeak, listVoices, onVoicesChanged, pickVoice } from '../interaction';
 import type { VoiceInfo } from '../interaction';
 import { Icon } from './Icons';
 import type { IconName } from './Icons';
@@ -24,7 +24,9 @@ import { VitalsMonitor } from './Monitor';
 import { ReceiptSlip, evidenceIndex, overLimitIds, slipKind } from './Receipts';
 import { pactsKept } from './state';
 import { PRIVACY_FILES, PRIVACY_LEDGER, PRIVACY_LOCATION, PRIVACY_MODEL, PRIVACY_PERMISSIONS, PRIVACY_SPEECH } from './privacy';
+import { useFocusTrap } from './useFocusTrap';
 import { LocationEditor } from './LocationEditor';
+import { CornerWeb } from './Haunt';
 import { usePlaceBook } from './placeNames';
 import type { Derived, GameState } from './state';
 
@@ -102,7 +104,7 @@ export function StatusView({ state, d, onInspect, onNav }: ViewProps & { onInspe
   return (
     <div className="status">
       <div className="status-head">
-        <h3>Ledger status</h3>
+        <h2>Ledger status</h2>
         <p className="small">
           {ctx.period.start} to {ctx.period.end} · as of {d.asOf}
         </p>
@@ -190,7 +192,7 @@ export function StatusView({ state, d, onInspect, onNav }: ViewProps & { onInspe
 
       <section aria-labelledby="st-recent">
         <div className="sec-head">
-          <h4 id="st-recent">Recent transactions</h4>
+          <h3 id="st-recent">Recent transactions</h3>
           <span className="sec-actions">
             <button type="button" className="btn tiny alt" onClick={() => onNav('csv')} title="Open the Ledger with the CSV upload drawer open">
               <Icon name="upload" size={14} />
@@ -229,19 +231,19 @@ export function StatusView({ state, d, onInspect, onNav }: ViewProps & { onInspe
         </summary>
         <div className="status-grid">
           <section className="stat-card pace-card" aria-labelledby="st-pace">
-            <h4 id="st-pace">Spend pace</h4>
+            <h3 id="st-pace">Spend pace</h3>
             <p className={`mid-money num ${pace > 100 ? 'bad' : 'good'}`}>{pace}%</p>
             <p className="small">{paceText}</p>
             <p className="help">100% means spending in step with the days passed.</p>
           </section>
           <section className="stat-card" aria-labelledby="st-health">
-            <h4 id="st-health">Creature vitals</h4>
+            <h3 id="st-health">Creature vitals</h3>
             <Bar label="Financial health" value={ctx.health.health} tone="green" hint="Higher is better. Falls when you overspend." />
             <Bar label="Corruption" value={ctx.health.corruption} tone="red" hint="Higher is worse. Drives the creature's stage." />
           </section>
         </div>
 
-        <h4>Totals</h4>
+        <h3>Totals</h3>
         <dl className="facts fact-tiles">
           <div>
             <dt>Discretionary spend</dt>
@@ -272,7 +274,7 @@ export function StatusView({ state, d, onInspect, onNav }: ViewProps & { onInspe
         </dl>
         {s.refundCents > 0 && <p className="help">Refunds come off the category they returned to.</p>}
 
-        <h4 id="st-cats">Where it went</h4>
+        <h3 id="st-cats">Where it went</h3>
         {cats.length === 0 ? (
           <Empty icon="ledger" title="No spending this period yet">
             Categories appear here once transactions arrive.
@@ -304,7 +306,7 @@ export function StatusView({ state, d, onInspect, onNav }: ViewProps & { onInspe
         )}
         <p className="help">Bars compare each category to the largest one, or to its limit.</p>
 
-        <h4 id="st-muts">Mutations</h4>
+        <h3 id="st-muts">Mutations</h3>
         {d.mutations.length === 0 ? (
           <p className="small">None yet. The creature is clean.</p>
         ) : (
@@ -333,7 +335,7 @@ export function InteractView({ state, today, onAct, onTalk, onShred }: ViewProps
   const p = state.pet;
   return (
     <div className="interact">
-      <h3>Interact with {p.name}</h3>
+      <h2>Interact with {p.name}</h2>
       <p className="small">
         {PERSONALITIES[p.personality].name} · {p.sleeping ? 'asleep. Wake it for livelier answers.' : `feeling ${moodWord(p).toLowerCase()}.`}
       </p>
@@ -369,9 +371,9 @@ export function InteractView({ state, today, onAct, onTalk, onShred }: ViewProps
       </details>
       <MiniGame game={state.minigame} today={today} reduced={state.settings.reducedMotion} creature={p.name} onClaim={onShred} />
       <p className="small">Pokes so far: {p.pokes}. Tapping the creature pokes it too.</p>
-      <h4>
+      <h3>
         Trinkets found ({p.trinkets.length}/{TRINKETS.length})
-      </h4>
+      </h3>
       <ul className="trinkets">
         {TRINKETS.map((t) => {
           const got = p.trinkets.includes(t);
@@ -392,7 +394,7 @@ export function InspectView({ state, d, selected, onSelect, onRitual, txById, on
   const current = d.mutations.find((m) => m.id === selected) ?? d.mutations[0];
   return (
     <div className="inspect">
-      <h3>Inspect</h3>
+      <h2>Inspect</h2>
       {d.mutations.length === 0 ? (
         <Empty
           icon="inspect"
@@ -443,7 +445,7 @@ function MutationCard({ m, txById, onRitual, state, allLayers }: { m: Mutation; 
         </div>
         <div className="mc-title">
           <p className="kicker">{m.benign ? 'Benign mutation' : 'Specimen record'}</p>
-          <h4>{titleOf(m)}</h4>
+          <h3>{titleOf(m)}</h3>
           <p className="mc-meta">
             {severityPips(m.severity)}
             <span className="tag part-tag">{m.bodyPart}</span>
@@ -458,7 +460,7 @@ function MutationCard({ m, txById, onRitual, state, allLayers }: { m: Mutation; 
       </p>
       {rows.length > 0 ? (
         <>
-          <h5>Transactions responsible ({ev.count > shown.length ? `showing ${shown.length} of ${ev.count}` : ev.count})</h5>
+          <h4>Transactions responsible ({ev.count > shown.length ? `showing ${shown.length} of ${ev.count}` : ev.count})</h4>
           <div className="table-wrap">
             <table className="tx evidence-tx">
               <caption className="sr-only">Real transactions behind {m.name}</caption>
@@ -556,11 +558,12 @@ export function GrimoireView({ state, d, today, onNav }: ViewProps & { onNav?: (
   );
   return (
     <div className="grimoire">
-      <h3>Grimoire</h3>
+      <h2>Grimoire</h2>
       <p className="small">
         The cursed encyclopedia of {state.pet.name}: {found} of {MUTATION_REGISTRY.length} mutations discovered, {g.artifacts.length} of {ARTIFACTS.length} artifacts and {g.badges.length} of {BADGES.length} badges collected.
       </p>
-      <div className="book">
+      <div className="book web-host">
+        <CornerWeb corner="br" size={56} />
         <div className="tabs bookmarks" role="tablist" aria-label="Grimoire chapters">
           {TABS.map((t, i) => (
             <button
@@ -746,7 +749,7 @@ export function GrimoireView({ state, d, today, onNav }: ViewProps & { onNav?: (
           {tab === 'Haunting Report' && <HauntingCard report={buildHauntingReport(d.ctx, d.mutations, state.pet.stage, state.pet.name, g.visits.streak)} />}
           {tab === 'Dialogue' && (
             <div className="diary">
-              <h4>What it said</h4>
+              <h3>What it said</h3>
               {state.dialogueLog.length === 0 ? (
                 <Empty icon="talk" title="Silence so far.">
                   Ask it to talk from Interact, or wait. It speaks up on its own.
@@ -758,7 +761,7 @@ export function GrimoireView({ state, d, today, onNav }: ViewProps & { onNav?: (
                   ))}
                 </ol>
               )}
-              <h4>Diary</h4>
+              <h3>Diary</h3>
               {g.diary.length === 0 ? (
                 <p className="small">Empty. It writes here when it finds trinkets or seals pacts.</p>
               ) : (
@@ -835,8 +838,11 @@ export function LedgerView({ state, d, onSetCategory, onSetLocation, onDelete, o
   const cited = rows.filter((t) => evidence.has(t.id)).length;
   return (
     <div className="ledger">
-      <h3>Ledger and categories</h3>
-      <p className="small">Every receipt the creature has seen. Change a category and it re-reads your spending.</p>
+      <div className="ledger-head web-host">
+        <CornerWeb corner="tr" size={52} />
+        <h2>Ledger and categories</h2>
+        <p className="small">Every receipt the creature has seen. Change a category and it re-reads your spending.</p>
+      </div>
       <details ref={drawerRef} className="csv-drawer" open={drawer} onToggle={(e) => setDrawer((e.currentTarget as HTMLDetailsElement).open)}>
         <summary>
           <span className="csv-drawer-icon" aria-hidden>
@@ -948,7 +954,7 @@ export function LedgerView({ state, d, onSetCategory, onSetLocation, onDelete, o
         </button>
       )}
       <section className="ledger-sec" aria-labelledby="lg-cats">
-        <h4 id="lg-cats">Categories</h4>
+        <h3 id="lg-cats">Categories</h3>
         <p className="help">Essential categories never count against your budget.</p>
         <ul className="cat-toggles">
           {state.config.categories.map((c) => (
@@ -980,6 +986,10 @@ export function LedgerView({ state, d, onSetCategory, onSetLocation, onDelete, o
 /** Shown before Delete all runs. Delete all is global, so the stale-tab consequence is stated outright. */
 export const DELETE_ALL_WARNING = 'This will delete all Debt Goblin data across every open tab, including transactions and changes saved since this tab last synced. This cannot be undone.';
 
+/** Settings copy when the browser has no speech synthesis at all, and when it has the API but no voices listed yet. */
+export const SPEECH_UNSUPPORTED = 'This browser does not support speech synthesis, so the goblin stays silent. Text bubbles still work.';
+export const SPEECH_LOADING = 'Your browser has not listed any voices yet. It may still be loading them, so its default voice is used until they appear.';
+
 export interface SettingsViewProps {
   onSettings: (p: Partial<GameState['settings']>) => void;
   onPersonality: (p: PersonalityId) => void;
@@ -994,11 +1004,11 @@ export interface SettingsViewProps {
   hasReport: boolean;
 }
 
-function Toggle({ id, checked, onChange, label, help, tip }: { id: string; checked: boolean; onChange: (v: boolean) => void; label: string; help: string; tip?: string }) {
+function Toggle({ id, checked, onChange, label, help, tip, disabled }: { id: string; checked: boolean; onChange: (v: boolean) => void; label: string; help: string; tip?: string; disabled?: boolean }) {
   return (
-    <div className="setting">
+    <div className={`setting ${disabled ? 'is-disabled' : ''}`}>
       <label className="check toggle" title={tip}>
-        <input type="checkbox" checked={checked} aria-describedby={`${id}-help`} onChange={(e) => onChange(e.target.checked)} />
+        <input type="checkbox" checked={checked} disabled={disabled} aria-describedby={`${id}-help`} onChange={(e) => onChange(e.target.checked)} />
         <span>{label}</span>
       </label>
       <p id={`${id}-help`} className="help">
@@ -1010,11 +1020,12 @@ function Toggle({ id, checked, onChange, label, help, tip }: { id: string; check
 
 function Group({ id, icon, title, intro, children, danger }: { id: string; icon: IconName; title: string; intro: string; children: React.ReactNode; danger?: boolean }) {
   return (
-    <section className={`sgroup ${danger ? 'danger-zone' : ''}`} aria-labelledby={`sg-${id}`}>
-      <h4 id={`sg-${id}`} className="sgroup-title">
+    <section className={`sgroup web-host ${danger ? 'danger-zone' : ''}`} aria-labelledby={`sg-${id}`}>
+      <CornerWeb corner="tr" size={44} />
+      <h3 id={`sg-${id}`} className="sgroup-title">
         <Icon name={icon} size={16} />
         {title}
-      </h4>
+      </h3>
       <p className="sgroup-intro">{intro}</p>
       {children}
     </section>
@@ -1027,10 +1038,14 @@ export function SettingsView({ state, onSettings, onPersonality, onTestVoice, on
   const [deleteMsg, setDeleteMsg] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [savedAt, setSavedAt] = useState(0);
-  const [voices, setVoices] = useState<VoiceInfo[]>([]);
+  // Read the voices on the first render too, so a saved voice is selected at once instead of after an effect.
+  const [voices, setVoices] = useState<VoiceInfo[]>(() => listVoices());
   const speechOk = canSpeak();
   const opener = useRef<HTMLElement | null>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const deletingRef = useRef(false);
+  deletingRef.current = deleting;
 
   useEffect(() => onVoicesChanged(setVoices), []);
   useEffect(() => {
@@ -1038,15 +1053,10 @@ export function SettingsView({ state, onSettings, onPersonality, onTestVoice, on
     const t = setTimeout(() => setSavedAt(0), 2500);
     return () => clearTimeout(t);
   }, [savedAt]);
-  // The confirm dialog takes focus on Cancel (the safe choice) and gives it back to the button that opened it.
-  useEffect(() => {
-    if (!confirm) return;
-    cancelRef.current?.focus({ preventScroll: true });
-    return () => {
-      const o = opener.current;
-      if (o && o.isConnected) o.focus({ preventScroll: true });
-    };
-  }, [confirm]);
+  // The confirm dialog takes focus on Cancel (the safe choice), traps Tab, closes on Escape and gives focus back to its opener.
+  useFocusTrap(!!confirm, dialogRef, cancelRef, () => opener.current, () => {
+    if (!deletingRef.current) setConfirm('');
+  });
 
   const change = (p: Partial<GameState['settings']>) => {
     onSettings(p);
@@ -1064,7 +1074,7 @@ export function SettingsView({ state, onSettings, onPersonality, onTestVoice, on
   return (
     <div className="settings">
       <div className="settings-head">
-        <h3>Settings</h3>
+        <h2>Settings</h2>
         <p className={`save-state ${saveFailed ? 'bad' : savedAt ? 'on' : ''}`} role="status">
           {saveFailed ? 'Not saved: browser storage is full or blocked. Export your data.' : savedAt ? 'Saved in this browser.' : 'Changes save automatically in this browser.'}
         </p>
@@ -1113,35 +1123,42 @@ export function SettingsView({ state, onSettings, onPersonality, onTestVoice, on
         <Toggle id="set-sfx" checked={st.sfx !== false} onChange={(v) => change({ sfx: v })} label="Sound effects and ambient hum" help="Beeps, chimes, creaks and the low drone." />
         <Toggle
           id="set-voice"
-          checked={st.voice}
+          checked={st.voice && speechOk}
+          disabled={!speechOk}
           onChange={(v) => change({ voice: v })}
           label="Creature speaks aloud (browser speech synthesis)"
-          help={speechOk ? 'A voice installed in your browser or system reads the lines. Not a custom or AI voice. This app sends no audio anywhere.' : 'This browser has no speech synthesis. Lines still appear in the speech bubble.'}
+          help={speechOk ? 'A voice installed in your browser or system reads the lines. Not a custom or AI voice. This app sends no audio anywhere.' : SPEECH_UNSUPPORTED}
         />
-        {speechOk && voices.length > 0 && (
-          <div className="setting">
-            <label>
-              Voice
-              <select value={chosen} aria-describedby="set-voicepick-help" onChange={(e) => change({ voiceURI: e.target.value || undefined })}>
-                <option value="">Automatic{auto ? `: ${auto.name}` : ''}</option>
-                {voices.map((v) => (
-                  <option key={v.uri} value={v.uri}>
-                    {v.name} ({v.lang || 'unknown language'}){v.local ? '' : ', online'}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <p id="set-voicepick-help" className="help">
-              Automatic picks an English voice, one per personality when it can. Online voices may be processed by your browser vendor.
-            </p>
-          </div>
-        )}
-        {speechOk && voices.length === 0 && <p className="help">Your browser has not listed any voices yet, so its default voice is used.</p>}
-        {speechOk && (
-          <button type="button" className="btn alt" disabled={!st.voice || st.muted} onClick={onTestVoice} title={!st.voice ? 'Turn on speech first' : st.muted ? 'Sound is muted' : 'Hear a short sample line'}>
-            Test voice
-          </button>
-        )}
+        <div className={`setting ${speechOk ? '' : 'is-disabled'}`}>
+          <label>
+            Voice
+            <select value={speechOk ? chosen : ''} disabled={!speechOk} aria-describedby="set-voicepick-help" onChange={(e) => change({ voiceURI: e.target.value || undefined })}>
+              <option value="">Automatic{auto ? `: ${auto.name}` : ''}</option>
+              {voices.map((v) => (
+                <option key={v.uri} value={v.uri}>
+                  {v.name} ({v.lang || 'unknown language'}){v.local ? '' : ', online'}
+                </option>
+              ))}
+            </select>
+          </label>
+          <p id="set-voicepick-help" className="help">
+            {!speechOk
+              ? 'No voices to choose from in this browser.'
+              : voices.length === 0
+                ? SPEECH_LOADING
+                : 'Automatic picks an English voice, one per personality when it can. Online voices may be processed by your browser vendor.'}
+          </p>
+        </div>
+        <button
+          type="button"
+          className="btn alt"
+          disabled={!speechOk || !st.voice || st.muted}
+          aria-describedby={speechOk ? undefined : 'set-voice-help'}
+          onClick={onTestVoice}
+          title={!speechOk ? 'Speech synthesis is not supported in this browser' : !st.voice ? 'Turn on speech first' : st.muted ? 'Sound is muted' : 'Hear a short sample line'}
+        >
+          Test voice
+        </button>
       </Group>
 
       <Group id="access" icon="inspect" title="Accessibility" intro="Motion, effects and readability.">
@@ -1163,7 +1180,7 @@ export function SettingsView({ state, onSettings, onPersonality, onTestVoice, on
       </Group>
 
       <Group id="finance" icon="ledger" title="Financial" intro="The numbers the creature reacts to.">
-        <BudgetEditor state={state} onChange={(b) => (onBudget(b), setSavedAt(Date.now()))} />
+        <BudgetEditor state={state} headingLevel={4} onChange={(b) => (onBudget(b), setSavedAt(Date.now()))} />
         <div className="setting">
           <button type="button" className="btn alt" onClick={() => onNav('ledger')}>
             Manage categories in the Ledger
@@ -1218,15 +1235,14 @@ export function SettingsView({ state, onSettings, onPersonality, onTestVoice, on
         <div className="modal-backdrop" onClick={() => !deleting && setConfirm('')}>
           <div
             className="card modal"
+            ref={dialogRef}
             role="alertdialog"
-            aria-label="Confirm"
+            aria-modal="true"
+            aria-labelledby="confirm-title"
             aria-describedby="confirm-text"
             onClick={(e) => e.stopPropagation()}
-            onKeyDown={(e) => {
-              if (e.key === 'Escape' && !deleting) setConfirm('');
-            }}
           >
-            <h4 className="modal-title">{confirm === 'reset' ? 'Reset the creature?' : 'Delete everything?'}</h4>
+            <h3 id="confirm-title" className="modal-title">{confirm === 'reset' ? 'Reset the creature?' : 'Delete everything?'}</h3>
             <p id="confirm-text">{confirm === 'reset' ? 'Reset the creature, grimoire and pacts? Your transactions are kept.' : DELETE_ALL_WARNING}</p>
             <div className="row">
               <button

@@ -23,7 +23,7 @@
   /* Text */
   --c-ink: #ede8f5;
   --c-ink-dim: #b9b0c9;
-  --c-ink-faint: #9a91ad;
+  --c-ink-faint: #a9a0bc;
   /* Accents */
   --c-lime: #b6ff3b;
   --c-lime-deep: #5d8a14;
@@ -116,11 +116,11 @@ html, body { margin: 0; background: var(--c-void); color: var(--c-ink); font-fam
 }
 
 /* Type */
-.logo, .brand, .ob-step, .hatch-lines, .possession h2, .panel h3, .px { font-family: var(--font-pixel); letter-spacing: 0.04em; text-rendering: optimizeSpeed; }
+.logo, .brand, .ob-step, .hatch-lines, .possession h2, .panel h2, .px { font-family: var(--font-pixel); letter-spacing: 0.04em; text-rendering: optimizeSpeed; }
 .logo { margin: 0; color: var(--c-lime); font-size: clamp(24px, 4.4vw, 40px); font-weight: 700; line-height: 1; text-shadow: 3px 3px 0 #233a0a, -1px 0 0 var(--c-lavender), var(--glow-lime); }
 .stage-possession .logo { color: var(--c-crimson); text-shadow: 3px 3px 0 #3a0610, var(--glow-crimson); }
 .tagline { margin: var(--sp-1) 0 0; color: var(--c-yellow); font-size: var(--fs-sm); }
-h3, h4, h5 { line-height: 1.25; }
+.panel h2, h3, h4, h5 { line-height: 1.25; }
 .money, .num { font-variant-numeric: tabular-nums; font-feature-settings: 'tnum' 1; }
 .small { font-size: var(--fs-sm); color: var(--c-ink-dim); }
 .help { margin: var(--sp-1) 0 0; font-size: var(--fs-sm); color: var(--c-ink-dim); }
@@ -130,6 +130,9 @@ h3, h4, h5 { line-height: 1.25; }
 .dim { opacity: 0.6; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .hidden { display: none; }
+/* Skip link: off screen until it receives keyboard focus. */
+.skip-link { position: absolute; z-index: 100; left: 8px; top: 8px; padding: 8px 14px; font-weight: 700; color: #0c1404; background: var(--c-lime); border-radius: var(--r-sm); transform: translateY(-200%); }
+.skip-link:focus, .skip-link:focus-visible { transform: none; }
 .icon { flex: none; display: inline-block; vertical-align: middle; }
 
 /* Focus: always visible, never color alone. */

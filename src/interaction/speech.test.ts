@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { chunkLine, isSpeaking, listVoices, onSpeakingChange, onVoicesChanged, pickVoice, speak, stopSpeaking, voiceParams } from './speech';
+import { chunkLine, isSpeaking, listen, listVoices, micFailMessage, onSpeakingChange, onVoicesChanged, pickVoice, speak, stopSpeaking, voiceParams } from './speech';
 import type { VoiceInfo } from './speech';
 import { PERSONALITY_IDS } from '../pet';
 
@@ -168,5 +168,85 @@ describe('speak with a mocked speechSynthesis', () => {
     expect(() => speak('Anything at all.', 'chaotic-goblin')).not.toThrow();
     expect(isSpeaking()).toBe(false);
     expect(() => stopSpeaking()).not.toThrow();
+  });
+});
+
+class FakeRecognition {
+  static last: FakeRecognition;
+  lang = '';
+  interimResults = false;
+  maxAlternatives = 1;
+  onresult: ((e: { results: { transcript: string }[][] }) => void) | null = null;
+  onerror: ((e: { error?: string }) => void) | null = null;
+  onend: (() => void) | null = null;
+  stopCalls = 0;
+  constructor() {
+    FakeRecognition.last = this;
+  }
+  start() {}
+  stop() {
+    this.stopCalls += 1;
+  }
+}
+
+describe('listen failure reporting', () => {
+  beforeEach(() => {
+    vi.stubGlobal('window', { SpeechRecognition: FakeRecognition });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it.each(['not-allowed', 'service-not-allowed', 'audio-capture', 'network', 'no-speech', 'aborted'])(
+    'keeps the %s error when onend follows',
+    (code) => {
+      const onText = vi.fn();
+      const onFail = vi.fn();
+      listen(onText, onFail);
+      FakeRecognition.last.onerror?.({ error: code });
+      FakeRecognition.last.onend?.();
+      expect(onFail).toHaveBeenCalledTimes(1);
+      expect(onFail).toHaveBeenCalledWith(code);
+      expect(onText).not.toHaveBeenCalled();
+    },
+  );
+
+  it('does not fail when onend follows a result', () => {
+    const onText = vi.fn();
+    const onFail = vi.fn();
+    listen(onText, onFail);
+    FakeRecognition.last.onresult?.({ results: [[{ transcript: 'hello goblin' }]] });
+    FakeRecognition.last.onend?.();
+    expect(onText).toHaveBeenCalledWith('hello goblin');
+    expect(onFail).not.toHaveBeenCalled();
+  });
+
+  it('reports no-speech once when onend fires alone', () => {
+    const onFail = vi.fn();
+    listen(vi.fn(), onFail);
+    FakeRecognition.last.onend?.();
+    FakeRecognition.last.onend?.();
+    expect(onFail).toHaveBeenCalledTimes(1);
+    expect(onFail).toHaveBeenCalledWith('no-speech');
+  });
+
+  it('allows repeated stop() calls, even if the engine throws', () => {
+    const l = listen(vi.fn(), vi.fn());
+    l?.stop();
+    l?.stop();
+    expect(FakeRecognition.last.stopCalls).toBe(2);
+    FakeRecognition.last.stop = () => {
+      throw new Error('already stopped');
+    };
+    expect(() => l?.stop()).not.toThrow();
+  });
+});
+
+describe('micFailMessage', () => {
+  it('maps each code to a distinct message', () => {
+    expect(micFailMessage('not-allowed')).toBe('Microphone blocked. Type the words instead.');
+    expect(micFailMessage('service-not-allowed')).toBe(micFailMessage('not-allowed'));
+    expect(micFailMessage('audio-capture')).toMatch(/no microphone found/i);
+    expect(micFailMessage('network')).toMatch(/unreachable.*type/i);
+    expect(micFailMessage('no-speech')).toMatch(/try again/i);
+    expect(micFailMessage('aborted')).toMatch(/try again/i);
   });
 });

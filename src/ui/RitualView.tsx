@@ -3,7 +3,7 @@ import type { Mutation } from '../mutation';
 import type { PetState } from '../pet';
 import { completeRitual, initialRitual, ritualStep, validIncantation } from '../ritual';
 import type { Pact, RitualState } from '../ritual';
-import { canRecognize, canUseCamera, holdProgress, listen, playSfx, startPalmWatch } from '../interaction';
+import { cameraFailKind, cameraFailMessage, canRecognize, canUseCamera, holdProgress, listen, micFailMessage, playSfx, startPalmWatch } from '../interaction';
 import type { GestureSession, Listener } from '../interaction';
 import { Icon } from './Icons';
 import type { IconName } from './Icons';
@@ -48,10 +48,26 @@ export function RitualView({ mutations, pet, today, reduced, initialMutation, on
   const step = (e: Parameters<typeof ritualStep>[1]) => setRs((s) => ritualStep(s, e, mutations));
   const bad = mutations.filter((m) => !m.benign);
   const m = mutations.find((x) => x.id === rs.mutationId);
+  const at = Math.max(0, PHASES.findIndex((p) => p.id === rs.phase));
+  const stepTitle = `Step ${at + 1} of ${PHASES.length}: ${PHASES[at].label}`;
+  const headRef = useRef<HTMLHeadingElement>(null);
+  const firstRender = useRef(true);
+  const [announce, setAnnounce] = useState('');
+
+  // Each step change moves focus to the new step heading (never on first mount, never scrolling) and is announced politely.
+  useEffect(() => {
+    if (firstRender.current) {
+      firstRender.current = false;
+      return;
+    }
+    headRef.current?.focus({ preventScroll: true });
+    setAnnounce(stepTitle);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rs.phase]);
 
   return (
     <div className={`ritual phase-${rs.phase}`}>
-      <h3>Exorcism ritual</h3>
+      <h2>Exorcism ritual</h2>
       <RitualSteps phase={rs.phase} />
       <p className="small">
         Changes only the creature's mood and trust. Your money is never touched.
@@ -61,6 +77,12 @@ export function RitualView({ mutations, pet, today, reduced, initialMutation, on
           <Icon name="eye" size={14} /> Exorcising <strong>{titleOf(m)}</strong> from the {m.bodyPart}
         </p>
       )}
+      <h3 className="ritual-now" tabIndex={-1} ref={headRef}>
+        {stepTitle}
+      </h3>
+      <p className="sr-only" aria-live="polite">
+        {announce}
+      </p>
       <div className="altar" key={rs.phase}>
       {rs.phase === 'inspect' && (
         <div>
@@ -86,7 +108,7 @@ export function RitualView({ mutations, pet, today, reduced, initialMutation, on
       )}
       {rs.phase === 'evidence' && m && (
         <div>
-          <h4>{titleOf(m)}</h4>
+          <h3>{titleOf(m)}</h3>
           <p className="evidence">{m.evidence.summary}</p>
           <p className="small">Why it grew: {m.reason}</p>
           <button type="button" className="btn" onClick={() => step({ type: 'next' })}>
@@ -111,7 +133,7 @@ export function RitualView({ mutations, pet, today, reduced, initialMutation, on
           <span className="pact-seal" aria-hidden>
             <Icon name="shield" size={34} />
           </span>
-          <h4>The pact</h4>
+          <h3>The pact</h3>
           <p>
             {pet.name} will watch while you try: <strong>{m.recovery.label}</strong>. {m.recovery.description}
           </p>
@@ -142,7 +164,7 @@ export function RitualView({ mutations, pet, today, reduced, initialMutation, on
   );
 }
 
-function Incantation({ onSpeak }: { onSpeak: (text: string, mode: 'typed' | 'voice') => void }) {
+export function Incantation({ onSpeak }: { onSpeak: (text: string, mode: 'typed' | 'voice') => void }) {
   const [text, setText] = useState('');
   const [consent, setConsent] = useState(false);
   const [listening, setListening] = useState(false);
@@ -162,7 +184,7 @@ function Incantation({ onSpeak }: { onSpeak: (text: string, mode: 'typed' | 'voi
       },
       (reason) => {
         setListening(false);
-        setMsg(reason === 'not-allowed' ? 'Microphone blocked. Type the words instead.' : 'I did not catch that. Try again or type the words.');
+        setMsg(micFailMessage(reason));
       },
     );
     if (!l.current) setListening(false);
@@ -269,9 +291,10 @@ export function Gesture({ onResult }: { onResult: (r: 'done' | 'skipped') => voi
       () => {
         if (!started.stopped) setStatus('Show an open palm to the camera and hold it still.');
       },
-      () => {
+      (e: unknown) => {
         if (session.current === started) setCamera(false);
-        setStatus('The camera or tracker could not start. Use the hold button below instead.');
+        // A specific message only when the cause is known (permission, no camera, busy, unsupported, model load).
+        setStatus(cameraFailMessage(cameraFailKind(e)));
       },
     );
   };

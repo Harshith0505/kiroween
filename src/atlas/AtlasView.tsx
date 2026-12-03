@@ -177,7 +177,7 @@ export default function AtlasView({ state, d, onNav }: AtlasViewProps) {
   return (
     <div className={`atlas mode-${mode} ${still ? 'still' : ''} horror-${horror}`}>
       <div className="atlas-bar">
-        <h3 className="atlas-title">{mode === 'atlas' ? 'The Haunted Atlas' : 'Goblin Wrapped'}</h3>
+        <h2 className="atlas-title">{mode === 'atlas' ? 'The Haunted Atlas' : 'Goblin Wrapped'}</h2>
         <div className="atlas-modes" role="group" aria-label="Atlas or Wrapped">
           <button type="button" className="seg" aria-pressed={mode === 'atlas'} onClick={() => setMode('atlas')}>
             Haunted Atlas
@@ -200,7 +200,7 @@ export default function AtlasView({ state, d, onNav }: AtlasViewProps) {
         )}
       </div>
 
-      {mode === 'wrapped' && data && resolve && <GoblinWrapped state={state} resolve={resolve} catName={catName} still={still} />}
+      {mode === 'wrapped' && data && resolve && <GoblinWrapped state={state} resolve={resolve} catName={catName} still={still} horror={horror} layers={d.mutations.flatMap((m) => m.layers)} />}
       {mode === 'wrapped' && !data && <p className="small">Unrolling the bundled map…</p>}
 
       <div className="atlas-main" hidden={mode !== 'atlas'}>
@@ -291,23 +291,23 @@ export default function AtlasView({ state, d, onNav }: AtlasViewProps) {
                   <div className="tot tot-all">
                     <dt>Total spending</dt>
                     <dd className="num" data-cents={agg.totalCents}>
-                      {formatMoney(agg.totalCents)}
+                      <span className="tot-amt">{formatMoney(agg.totalCents)}</span>
+                      <span className="tot-n">{receiptsWord(agg.spendingCount)}</span>
                     </dd>
-                    <span className="tot-n">{receiptsWord(agg.spendingCount)}</span>
                   </div>
                   <div className="tot tot-mapped">
                     <dt>On the map</dt>
                     <dd className="num" data-cents={agg.mappedCents}>
-                      {formatMoney(agg.mappedCents)}
+                      <span className="tot-amt">{formatMoney(agg.mappedCents)}</span>
+                      <span className="tot-n">{receiptsWord(agg.mappedCount)}</span>
                     </dd>
-                    <span className="tot-n">{receiptsWord(agg.mappedCount)}</span>
                   </div>
                   <div className="tot tot-unmapped">
                     <dt>Without a location</dt>
                     <dd className="num" data-cents={agg.unmappedCents}>
-                      {formatMoney(agg.unmappedCents)}
+                      <span className="tot-amt">{formatMoney(agg.unmappedCents)}</span>
+                      <span className="tot-n">{receiptsWord(agg.unmapped.count)}</span>
                     </dd>
-                    <span className="tot-n">{receiptsWord(agg.unmapped.count)}</span>
                   </div>
                 </dl>
                 <p className="atlas-tops small">
@@ -378,9 +378,9 @@ function PlaceList({ title, items, selected, onPick }: { title: string; items: P
   if (items.length === 0) return null;
   return (
     <section className="atlas-list" aria-label={title}>
-      <h4>
+      <h3>
         {title} <span className="num">({items.length})</span>
-      </h4>
+      </h3>
       <ul>
         {items.map((h) => (
           <li key={h.key}>
@@ -403,7 +403,7 @@ function PlaceDetail({ selection, periodLabel, catName, state, receipts, total, 
   return (
     <section className="atlas-detail" aria-label="Selected place">
       <p className="ad-k">{selection.level}</p>
-      <h4 className="ad-name">{selection.label}</h4>
+      <h3 className="ad-name">{selection.label}</h3>
       {!b || b.count === 0 ? (
         <p className="small">No recorded spending here in {periodLabel}.</p>
       ) : (
@@ -441,9 +441,9 @@ function PlaceDetail({ selection, periodLabel, catName, state, receipts, total, 
             {placeLine(state.pet.personality, { ...b, label: selection.label }, catName, Math.max(0, rank))}
             <span aria-hidden>”</span> <span className="ad-who">— {state.pet.name}</span>
           </p>
-          <h5>
+          <h4>
             Receipts <span className="num">({total})</span>
-          </h5>
+          </h4>
           <ol className="slips atlas-slips" aria-label={`Receipts for ${selection.label}, newest first`}>
             {receipts.map((t) => (
               <ReceiptSlip key={t.id} t={t} category={catName(t.category)} place={selection.kind === 'country' ? t.location : undefined} />

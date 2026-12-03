@@ -51,6 +51,28 @@ export function buildWrapped(all: readonly Transaction[], config: CategoryConfig
   };
 }
 
+/** Display-only facts for the story cards, derived from buildWrapped's outputs. Nothing is recomputed from transactions. */
+export interface WrappedStory {
+  /** Places named in the year's receipts that the bundled map knows. */
+  placesCounted: number;
+  topPlace: { label: string; cents: Cents } | null;
+  topCategory: { id: string; cents: Cents } | null;
+  peakMonth: { month: number; label: string; cents: Cents } | null;
+  /** Largest month bar, at least 1, for scaling the chart. */
+  monthMax: Cents;
+}
+
+export function wrappedStory(w: WrappedYear): WrappedStory {
+  const peak = w.busiestMonth !== null ? w.months[w.busiestMonth] : null;
+  return {
+    placesCounted: w.agg.places.length,
+    topPlace: w.top[0] ? { label: w.top[0].label, cents: w.top[0].netCents } : null,
+    topCategory: w.categories[0] ? { id: w.categories[0][0], cents: w.categories[0][1] } : null,
+    peakMonth: peak ? { month: peak.month, label: MONTH_SHORT[peak.month], cents: peak.cents } : null,
+    monthMax: Math.max(1, ...w.months.map((m) => m.cents)),
+  };
+}
+
 const pick = <T,>(list: readonly T[], seed: string): T => {
   let h = 2166136261;
   for (let i = 0; i < seed.length; i++) h = Math.imul(h ^ seed.charCodeAt(i), 16777619);

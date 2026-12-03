@@ -257,6 +257,111 @@ async function inspectScenario() {
   await ctx.close();
 }
 
+/** Exactly one main landmark per screen, the first heading is the h1, and heading levels never skip going down. */
+const structureOf = (page) =>
+  page.evaluate(() => {
+    const levels = [...document.querySelectorAll('h1, h2, h3, h4, h5, h6')].map((h) => Number(h.tagName[1]));
+    const skips = levels.flatMap((l, i) => (l > (i ? levels[i - 1] : 0) + 1 ? [`h${i ? levels[i - 1] : 0}->h${l}`] : []));
+    return { mains: document.querySelectorAll('main, [role="main"]').length, first: levels[0], skips };
+  });
+async function landmarkScenario() {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const page = await ctx.newPage();
+  watch(page, 'landmarks');
+  const bad = [];
+  const screens = [];
+  const record = async (name) => {
+    const s = await structureOf(page);
+    screens.push(name);
+    if (s.mains !== 1 || s.first !== 1 || s.skips.length) bad.push(`${name}: ${s.mains} main, first h${s.first}, ${s.skips.join(' ')}`);
+  };
+  await page.goto(url);
+  await page.getByLabel('Creature name').waitFor();
+  await record('onboarding');
+  await page.getByText(/Quick demo: fictional data/).click();
+  await page.getByText('Begin the hatching').waitFor();
+  await record('onboarding hatch');
+  await page.getByText('Begin the hatching').click();
+  await page.getByText(/^Meet /).click({ timeout: 15000 });
+  await page.getByText('Ledger status').waitFor();
+  await record('console status');
+  for (const b of ['Interact', 'Inspect', 'Grimoire', 'Ritual']) {
+    await page.getByRole('button', { name: b, exact: true }).click();
+    await record(`console ${b}`);
+  }
+  for (const t of ['Add expense', 'Ledger', 'Parallel Universe', 'Settings']) {
+    await page.locator('.tab', { hasText: t }).click();
+    await page.waitForTimeout(100);
+    await record(t);
+  }
+  await openAtlas(page);
+  await record('Haunted Atlas');
+  await page.getByRole('button', { name: 'Goblin Wrapped' }).click();
+  await page.getByText(/^Card 1 of/).waitFor();
+  for (let i = 0; (await page.getByRole('button', { name: 'Next', exact: true }).isEnabled()) && i < 12; i++) {
+    await record(`Goblin Wrapped card ${i + 1}`);
+    await page.getByRole('button', { name: 'Next', exact: true }).click();
+  }
+  await record('Goblin Wrapped last card');
+  check(`a11y: exactly one main landmark and no skipped heading level on ${screens.length} screens (onboarding, console views, Atlas, every Wrapped card)`, bad.length === 0 && screens.length >= 15, bad.slice(0, 4).join(' | '));
+  const skip = await page.evaluate(() => {
+    const a = document.querySelector('a.skip-link');
+    return a ? { href: a.getAttribute('href'), hidden: a.getBoundingClientRect().bottom <= 0 } : null;
+  });
+  await page.reload();
+  await page.getByText('Ledger status').waitFor();
+  await page.keyboard.press('Tab');
+  const focused = await page.evaluate(() => {
+    const a = document.activeElement;
+    return a?.classList.contains('skip-link') ? a.getBoundingClientRect().top >= 0 : null;
+  });
+  check('a11y: the "Skip to main content" link targets #main, is off screen until focused and visible when focused', skip?.href === '#main' && skip.hidden && focused === true, JSON.stringify({ skip, focused }));
+  // Corner webs and the dropping spider never cover a control: webs sit behind content with no pointer events, and the
+  // spider at the bottom of its drop overlaps no button. Checked on Status (spider), Settings and Ledger (webs).
+  const webs = [];
+  for (const t of ['Status', 'Settings', 'Ledger']) {
+    await page.locator('.tab', { hasText: t }).click();
+    await page.waitForTimeout(150);
+    webs.push(
+      await page.evaluate((tab) => {
+        const out = { tab, webs: 0, bad: [] };
+        const controls = [...document.querySelectorAll('.panel button, .panel select, .panel input, .panel a, .panel summary')].filter((c) => c.getBoundingClientRect().width > 0);
+        const hit = (r, c) => {
+          const b = c.getBoundingClientRect();
+          return r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top;
+        };
+        for (const w of document.querySelectorAll('.corner-web')) {
+          out.webs++;
+          const cs = getComputedStyle(w);
+          if (cs.pointerEvents !== 'none' || cs.zIndex !== '-1') out.bad.push(`web ${cs.pointerEvents} z${cs.zIndex}`);
+          const r = w.getBoundingClientRect();
+          for (const c of controls) {
+            if (!hit(r, c)) continue;
+            const b = c.getBoundingClientRect();
+            const el = document.elementFromPoint(Math.min(Math.max(b.left + 2, r.left + 2), b.right - 2), Math.min(Math.max(b.top + 2, r.top + 2), b.bottom - 2));
+            if (el && el.closest('.corner-web')) out.bad.push(`web covers ${c.textContent.trim().slice(0, 20)}`);
+          }
+        }
+        const sp = document.querySelector('.panel-spider');
+        if (sp) {
+          for (const a of sp.getAnimations({ subtree: true })) {
+            a.pause();
+            a.currentTime = 12060;
+          }
+          const r = sp.getBoundingClientRect();
+          out.spider = Math.round(r.top);
+          for (const c of controls) if (hit(r, c)) out.bad.push(`spider over ${c.textContent.trim().slice(0, 20)}`);
+          if (getComputedStyle(sp).pointerEvents !== 'none') out.bad.push('spider takes pointer events');
+        }
+        return out;
+      }, t),
+    );
+  }
+  const webBad = webs.flatMap((x) => x.bad);
+  check('theme: corner webs and the dropping spider never cover a control, and take no pointer events', webBad.length === 0 && webs[0].spider !== undefined && webs[1].webs >= 4 && webs[2].webs >= 1, `${JSON.stringify(webs.map(({ tab, webs: n, spider }) => ({ tab, n, spider })))} ${webBad.slice(0, 4).join('; ')}`);
+  await ctx.close();
+}
+
 /** Fake camera (Chromium flags). The hand model request is held open, so the tracker is still loading when the user leaves. */
 async function cameraScenario() {
   const camBrowser = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
@@ -324,6 +429,20 @@ async function deleteAllScenarios() {
     check('delete all: opening the confirmation deletes nothing', (await gen(page)) === null && (await readJson(page)).transactions.length === rows);
     await dlg.getByRole('button', { name: 'Cancel' }).click();
     check('delete all: Cancel leaves every row and the generation untouched', (await page.getByRole('alertdialog').count()) === 0 && (await gen(page)) === null && (await readJson(page)).transactions.length === rows);
+    // Focus trap: Tab stays inside, Escape closes from any focus, focus returns to the opener.
+    const dlg2 = await openDialog(page);
+    check('dialog: aria-modal and a labelled title', (await dlg2.getAttribute('aria-modal')) === 'true' && (await dlg2.getAttribute('aria-labelledby')) !== null);
+    check('dialog: Cancel has initial focus', await page.evaluate(() => document.activeElement?.textContent === 'Cancel'));
+    let escaped = false;
+    for (let i = 0; i < 8; i++) {
+      await page.keyboard.press(i % 2 ? 'Shift+Tab' : 'Tab');
+      if (!(await page.evaluate(() => !!document.activeElement?.closest('[role="alertdialog"]')))) escaped = true;
+    }
+    check('dialog: Tab and Shift+Tab stay inside the dialog', !escaped);
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Escape');
+    check('dialog: Escape closes from any focus', (await page.getByRole('alertdialog').count()) === 0);
+    check('dialog: focus returns to the Delete all data button and nothing was deleted', (await page.evaluate(() => document.activeElement?.textContent === 'Delete all data')) && (await gen(page)) === null && (await readJson(page)).transactions.length === rows);
     await ctx.close();
   }
   // 2. Stale tab A (never told, events blocked): cancelling leaves the newer generation B created, confirming deletes it, as the warning says.
@@ -384,6 +503,38 @@ async function deleteAllScenarios() {
 }
 
 /** Fake camera, and a stub hand-model module whose detector throws on its first frame. Camera is simulated, not real hardware. */
+/** Injected getUserMedia that rejects with NotAllowedError: the permission-denied message and the hold fallback appear. */
+async function cameraDeniedScenario() {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  await ctx.addInitScript(() => {
+    window.__gumCalls = 0;
+    if (!navigator.mediaDevices) Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: {} });
+    navigator.mediaDevices.getUserMedia = async () => {
+      window.__gumCalls += 1;
+      throw new DOMException('Permission denied', 'NotAllowedError');
+    };
+  });
+  const page = await ctx.newPage();
+  watch(page, 'camera denied');
+  await quickDemo(page);
+  await page.getByRole('button', { name: 'Ritual', exact: true }).click();
+  await page.locator('.chip').first().click();
+  await page.getByText('I have seen the evidence').click();
+  await page.getByText('Choose a recovery action to pledge.').waitFor();
+  await page.locator('.panel-body button.btn').filter({ hasNotText: /Start over|Leave/ }).first().click();
+  await page.getByLabel('Incantation').fill('Begone spending demon');
+  await page.getByRole('button', { name: 'Speak', exact: true }).click();
+  await page.getByText('Hold to raise palm').waitFor();
+  await page.getByRole('checkbox').check();
+  await page.getByRole('button', { name: 'Use camera' }).click();
+  const denied = await appears(page.getByText("Camera permission was denied. You can allow it in the browser's site settings, or use the hold button below."), 5000);
+  check(
+    'camera denied (injected NotAllowedError): the permission message appears, the camera controls reset and the hold button remains',
+    denied && (await page.evaluate(() => window.__gumCalls)) === 1 && (await page.getByRole('button', { name: 'Stop camera' }).count()) === 0 && (await page.getByText('Hold to raise palm').isVisible()),
+  );
+  await ctx.close();
+}
+
 async function cameraDetectorFailureScenario() {
   const camBrowser = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
   const ctx = await camBrowser.newContext({ viewport: { width: 1280, height: 800 }, permissions: ['camera'] });
@@ -877,17 +1028,29 @@ async function lungeAndVoiceScenarios() {
     page.on('pageerror', (e) => errs.push(e.message));
     watch(page, `voice ${mode}`);
     await quickDemo(page);
+    // A saved "speaks aloud" setting from a browser that had speech must not light the indicator in one that has none.
+    if (mode === 'missing') await setSettings(page, { voice: true });
     await page.locator('.tab', { hasText: 'Settings' }).click();
     const speakToggle = page.getByLabel(/Creature speaks aloud/);
     check(`voice (${mode}, simulated): the app boots and Settings shows the speech toggle`, (await speakToggle.count()) === 1);
     if (mode === 'missing') {
-      check('voice (missing APIs, simulated): Settings says speech is unsupported and there is no voice picker', (await page.getByText(/no speech synthesis/).count()) > 0 && (await page.locator('label', { hasText: 'Automatic' }).count()) === 0);
+      const voiceUi = await page.evaluate(() => ({
+        toggle: document.querySelector('#set-voice-help')?.closest('.setting')?.querySelector('input')?.disabled ?? null,
+        picker: [...document.querySelectorAll('label')].find((l) => l.textContent.includes('Automatic'))?.querySelector('select')?.disabled ?? null,
+        test: [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Test voice')?.disabled ?? null,
+      }));
+      check(
+        'voice (missing APIs, simulated): Settings says speech is unsupported, and the speech toggle, voice picker and Test voice are all disabled',
+        (await page.getByText('This browser does not support speech synthesis, so the goblin stays silent. Text bubbles still work.').count()) === 1 && voiceUi.toggle === true && voiceUi.picker === true && voiceUi.test === true && (await speakToggle.isDisabled()),
+        JSON.stringify(voiceUi),
+      );
       await page.getByRole('button', { name: 'Interact', exact: true }).click();
       await page.getByRole('button', { name: /Ask it to talk/ }).click();
       await page.getByRole('button', { name: /^Sound: on/ }).click();
       await page.getByRole('button', { name: /^Sound: off/ }).click();
       await addExpense(page, 'Fictional Missing Api', '4.00');
       check('voice (missing APIs, simulated): talk, mute toggle and add expense work without speechSynthesis, SpeechRecognition or AudioContext', errs.length === 0, errs.join(' | '));
+      check('voice (missing APIs, simulated): the speaking indicator never shows, even with the saved setting on', (await page.locator('.speaking-ind').count()) === 0);
       await ctx.close();
       continue;
     }
@@ -941,8 +1104,8 @@ if (!CSP) throw new Error('vercel.json has no Content-Security-Policy header');
 const centsOf = (s) => Math.round(Number(String(s).replace(/[$,\s]/g, '')) * 100);
 
 /** A page with the production CSP, a record of every request to another origin, CSP violations and console errors. */
-async function atlasPage(b, w, h, { reduced = false, horror = null } = {}) {
-  const ctx = await b.newContext({ viewport: { width: w, height: h } });
+async function atlasPage(b, w, h, { reduced = false, horror = null, touch = false } = {}) {
+  const ctx = await b.newContext({ viewport: { width: w, height: h }, ...(touch ? { hasTouch: true, isMobile: true } : {}) });
   const origin = new URL(url).origin;
   await ctx.route(`${origin}/`, async (route) => {
     const res = await route.fetch();
@@ -1051,9 +1214,14 @@ async function atlasScenarios() {
     check('atlas: every period switch updates the totals and mapped + unmapped = total in each', ok && new Set(per.map((p) => p.split('=')[1])).size >= 2, per.join(' | '));
     // Goblin Wrapped pages.
     await page.getByRole('button', { name: 'Goblin Wrapped' }).click();
-    await page.getByText('Card 1 of 6: Your year').waitFor();
-    const big = centsOf(await page.locator('.wbig').innerText());
+    await page.getByText('Card 1 of 7: Your year').waitFor();
     const titles = [];
+    await page.getByRole('button', { name: 'Next', exact: true }).click();
+    titles.push((await page.locator('.wrapped-count').innerText()).trim());
+    // The hero number counts up (motion allowed here), then shows exactly the annual total it carries.
+    await page.waitForTimeout(1600);
+    const big = centsOf(await page.locator('.wbig').innerText());
+    const bigCents = Number(await page.locator('.wbig').getAttribute('data-cents'));
     for (let i = 0; i < 5; i++) {
       await page.getByRole('button', { name: 'Next', exact: true }).click();
       titles.push((await page.locator('.wrapped-count').innerText()).trim());
@@ -1061,7 +1229,7 @@ async function atlasScenarios() {
     await page.locator('.wrapped-card').press('ArrowLeft');
     const backTo = (await page.locator('.wrapped-count').innerText()).trim();
     await page.getByRole('button', { name: 'Previous', exact: true }).click();
-    check('wrapped: story cards page forward with Next and back with the arrow key and Previous', titles.at(-1) === 'Card 6 of 6: The verdict' && backTo === 'Card 5 of 6: Month by month' && big > 0, `${titles.join(' > ')} | back: ${backTo}`);
+    check('wrapped: story cards page forward with Next and back with the arrow key and Previous', titles[0] === 'Card 2 of 7: The total' && titles.at(-1) === 'Card 7 of 7: The summary' && backTo === 'Card 6 of 7: The verdict' && big > 0 && big === bigCents, `${titles.join(' > ')} | back: ${backTo} | hero ${big}/${bigCents}`);
     // No request to any other origin while opening the Atlas, rotating, selecting and opening Wrapped.
     check('atlas privacy: opening the Atlas, rotating, selecting hotspots and opening Wrapped made zero requests to other origins', foreign.length - before === 0 && foreign.length === 0, foreign.slice(0, 5).join(', '));
     check('atlas: no Content-Security-Policy violation with the deployed CSP (globe.gl, three.js, bundled data)', (await csp()).length === 0, (await csp()).join(' | '));
@@ -1141,8 +1309,8 @@ async function atlasScenarios() {
       check(`atlas ${w}x${h}: Atlas controls are at least 24 px tall`, small === 0, `${small} smaller`);
     }
     await page.getByRole('button', { name: 'Goblin Wrapped' }).click();
-    await page.getByText('Card 1 of 6: Your year').waitFor();
-    await page.waitForTimeout(500);
+    await page.getByText('Card 1 of 7: Your year').waitFor();
+    await page.waitForTimeout(1200);
     check(`wrapped ${w}x${h}: no horizontal overflow`, (await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)) <= 0);
     if (w !== 360) await page.screenshot({ path: `${SHOTS}/wrapped-${w}x${h}.png` });
     for (let i = 0; i < 4; i++) await page.getByRole('button', { name: 'Next', exact: true }).click();
@@ -1150,6 +1318,43 @@ async function atlasScenarios() {
     check(`wrapped ${w}x${h}: the refund note is visible beside the monthly chart`, await page.getByText(/Refunds are counted in the month they are received/).isVisible());
     check(`wrapped ${w}x${h}: the monthly chart card has no horizontal overflow`, (await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)) <= 0 && (await page.locator('svg.wchart').count()) === 1);
     if (w === 1440 || w === 390) await page.screenshot({ path: `${SHOTS}/wrapped-months-${w}x${h}.png` });
+    await ctx.close();
+  }
+  // 5. Touch hit targets below 600 px: the legend must not sit on top of the globe controls.
+  for (const [w, h] of [[360, 800], [390, 844], [480, 900]]) {
+    const { ctx, page } = await atlasPage(browser, w, h, { touch: true });
+    await openAtlas(page);
+    await page.locator('.atlas-stage canvas').waitFor({ timeout: 20000 });
+    await page.waitForTimeout(2600);
+    for (const mode of ['globe', 'lite']) {
+      if (mode === 'lite' && (await page.locator('.atlas-tools .gbtn[aria-pressed="false"]', { hasText: 'Lite map' }).count())) {
+        await page.getByRole('button', { name: 'Lite map' }).click();
+        await page.locator('.atlas-stage canvas.globe-lite').waitFor({ timeout: 10000 });
+      }
+      const r = await page.evaluate(() => {
+        const out = { bad: [], small: [], overlap: [], n: 0, reveal: null };
+        const legend = document.querySelector('.atlas-legend').getBoundingClientRect();
+        for (const b of document.querySelectorAll('.atlas-tools .gbtn')) {
+          out.n++;
+          b.scrollIntoView({ block: 'center' });
+          const r = b.getBoundingClientRect();
+          const name = b.getAttribute('aria-label') || b.textContent.trim();
+          if (r.width < 24 || r.height < 24) out.small.push(`${name} ${r.width}x${r.height}`);
+          if (r.left < legend.right && r.right > legend.left && r.top < legend.bottom && r.bottom > legend.top) out.overlap.push(name);
+          const pts = [[r.left + r.width / 2, r.top + r.height / 2], [r.left + 3, r.top + 3], [r.right - 3, r.top + 3], [r.left + 3, r.bottom - 3], [r.right - 3, r.bottom - 3]];
+          for (const [x, y] of pts) {
+            const el = document.elementFromPoint(x, y);
+            if (!el || !(el === b || b.contains(el))) out.bad.push(`${name}@${Math.round(x)},${Math.round(y)} -> ${el ? el.tagName.toLowerCase() + '.' + el.className : 'none'}`);
+          }
+        }
+        const x = document.querySelector('.reveal-x');
+        if (x) out.reveal = [x.getBoundingClientRect().width, x.getBoundingClientRect().height];
+        return out;
+      });
+      check(`atlas ${w}x${h} touch (${mode}): Lite map/Globe, Zoom in, Zoom out, Reset and Spin are hit at the centre and all four inner corners`, r.n === 5 && r.bad.length === 0, r.bad.slice(0, 4).join('; '));
+      check(`atlas ${w}x${h} touch (${mode}): the legend does not overlap any globe control, and each control is at least 24x24`, r.overlap.length === 0 && r.small.length === 0, [...r.overlap, ...r.small].join('; '));
+      if (r.reveal) check(`atlas ${w}x${h} touch (${mode}): 'Hide the reveal' is at least 28x28`, r.reveal[0] >= 28 && r.reveal[1] >= 28, r.reveal.join('x'));
+    }
     await ctx.close();
   }
 }
@@ -1171,8 +1376,10 @@ async function runAll() {
   await simultaneousScenario('sequential unsynced edits (A adds, then B adds, events on)', false);
   for (const vp of VIEWPORTS) await layoutScenario(vp);
   await inspectScenario();
+  await landmarkScenario();
   await cameraScenario();
   await cameraDetectorFailureScenario();
+  await cameraDeniedScenario();
   await deleteAllScenarios();
   await csvScenarios();
   await refundScenarios();

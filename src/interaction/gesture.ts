@@ -43,6 +43,54 @@ export function canUseCamera(): boolean {
   return typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia;
 }
 
+/**
+ * Why the camera could not start, only where the cause is reliably known. `getUserMedia` reports a DOMException name;
+ * the hand-model or runtime load is tagged separately. Everything else stays 'unknown' and gets the generic message.
+ */
+export type CameraFailKind = 'denied' | 'missing' | 'busy' | 'unsupported' | 'model' | 'unknown';
+
+/** A start failure tagged with its kind. The message is the original one, so logs and tests still see it. */
+export class CameraStartError extends Error {
+  constructor(
+    readonly kind: CameraFailKind,
+    readonly original?: unknown,
+  ) {
+    super(original instanceof Error ? original.message : typeof original === 'string' ? original : `camera start failed: ${kind}`);
+    this.name = 'CameraStartError';
+  }
+}
+
+const MEDIA_KIND: Record<string, CameraFailKind> = {
+  NotAllowedError: 'denied',
+  SecurityError: 'denied',
+  NotFoundError: 'missing',
+  OverconstrainedError: 'missing',
+  NotReadableError: 'busy',
+  AbortError: 'busy',
+};
+
+/** The kind of a camera start failure. A getUserMedia rejection is classified by its DOMException name only. */
+export function cameraFailKind(e: unknown): CameraFailKind {
+  if (e instanceof CameraStartError) return e.kind;
+  return 'unknown';
+}
+
+function mediaKind(e: unknown): CameraFailKind {
+  const name = e && typeof e === 'object' && 'name' in e ? String((e as { name: unknown }).name) : '';
+  return MEDIA_KIND[name] ?? 'unknown';
+}
+
+export const CAMERA_FAIL_MESSAGE: Record<CameraFailKind, string> = {
+  denied: "Camera permission was denied. You can allow it in the browser's site settings, or use the hold button below.",
+  missing: 'No camera was found. Use the hold button below.',
+  busy: 'The camera is busy or unavailable (another app may be using it). Use the hold button below.',
+  unsupported: 'This browser or connection cannot use the camera. Use the hold button below.',
+  model: 'The hand-tracking model could not load. Use the hold button below.',
+  unknown: 'The camera or tracker could not start. Use the hold button below instead.',
+};
+
+export const cameraFailMessage = (kind: CameraFailKind): string => CAMERA_FAIL_MESSAGE[kind] ?? CAMERA_FAIL_MESSAGE.unknown;
+
 export interface PalmLandmarker {
   detect(video: HTMLVideoElement, now: number): Landmark[][];
   close(): void;
@@ -63,7 +111,12 @@ async function loadMediaPipe(): Promise<PalmLandmarker> {
 }
 
 const defaultDeps = (): PalmDeps => ({
-  getUserMedia: () => navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false }),
+  getUserMedia: () => {
+    // No camera API at all, or a page served over plain HTTP: the browser cannot offer the camera here.
+    const insecure = (globalThis as { isSecureContext?: boolean }).isSecureContext === false;
+    if (insecure || typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) return Promise.reject(new CameraStartError('unsupported'));
+    return navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
+  },
   loadLandmarker: loadMediaPipe,
   raf: (cb) => requestAnimationFrame(cb),
   now: () => performance.now(),
@@ -120,13 +173,23 @@ export function startPalmWatch(video: HTMLVideoElement, onOpen: (open: boolean) 
     }
   };
   const run = async () => {
-    const s = await deps.getUserMedia();
+    let s: MediaStream;
+    try {
+      s = await deps.getUserMedia();
+    } catch (e) {
+      throw e instanceof CameraStartError ? e : new CameraStartError(mediaKind(e), e);
+    }
     if (stopped) {
       stopTracks(s);
       return;
     }
     stream = s;
-    const lm = await deps.loadLandmarker();
+    let lm: PalmLandmarker;
+    try {
+      lm = await deps.loadLandmarker();
+    } catch (e) {
+      throw new CameraStartError('model', e);
+    }
     if (stopped) {
       try {
         lm.close();
