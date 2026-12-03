@@ -180,6 +180,8 @@ code { padding: 1px 5px; font-family: ui-monospace, 'Cascadia Mono', Menlo, mono
 .budget-main { padding: var(--sp-3); background: rgba(8, 6, 12, 0.5); border: 1px solid var(--c-line-2); border-radius: var(--r-md); }
 .limit-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: var(--sp-2) var(--sp-3); }
 .limit-grid label { font-weight: 550; font-size: var(--fs-sm); }
+.limit-grid label { min-width: 0; }
+.limit-grid input { box-sizing: border-box; width: 100%; min-width: 0; }
 
 /* ---------- Ledger ---------- */
 .ledger-tally { margin: var(--sp-3) 0 var(--sp-2); }
