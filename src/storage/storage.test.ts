@@ -803,3 +803,73 @@ describe('cross-tab coordinated reset', () => {
     expect(log).toEqual(['a1', 'a2', 'b']);
   });
 });
+
+describe('optional transaction location (Haunted Atlas)', () => {
+  const save = (blob: unknown, key = 'loc') => {
+    const kv = memoryKv();
+    kv.setItem(key, JSON.stringify(blob));
+    return { kv, store: createStore(kv, key) };
+  };
+
+  it('loads an older save without any location byte-identically and reports nothing', () => {
+    const data = { ...emptyData(), version: STORAGE_VERSION, transactions: [tx('a#0'), tx('b#0', 'Fictional Diner', -1200)] };
+    const { store } = save(data);
+    const loaded = store.load();
+    expect(JSON.stringify(loaded.transactions)).toBe(JSON.stringify(data.transactions));
+    expect(store.recovery()).toBeNull();
+    expect(migrate(data).transactions).toEqual(data.transactions);
+  });
+
+  it('keeps a valid location as stored', () => {
+    const rows = [{ ...tx('a#0'), location: 'Lisbon, Portugal' }];
+    const { store } = save({ ...emptyData(), version: STORAGE_VERSION, transactions: rows });
+    expect(JSON.stringify(store.load().transactions)).toBe(JSON.stringify(rows));
+    expect(store.recovery()).toBeNull();
+  });
+
+  it.each([
+    ['a number', 42],
+    ['an object', { lat: 1, lon: 2 }],
+    ['null', null],
+    ['too long', 'x'.repeat(121)],
+  ])('strips a location that is %s and keeps the row', (_n, location) => {
+    const { store } = save({ ...emptyData(), version: STORAGE_VERSION, transactions: [{ ...tx('a#0'), location }, { ...tx('b#0'), location: 'Porto' }] });
+    const loaded = store.load().transactions;
+    expect(loaded).toHaveLength(2);
+    expect(loaded[0]).toEqual(tx('a#0'));
+    expect('location' in loaded[0]).toBe(false);
+    expect(loaded[1].location).toBe('Porto');
+    expect(store.recovery()?.issues).toContain('1 invalid transaction location removed (the transaction was kept)');
+  });
+
+  it('accepts a location of exactly 120 characters', () => {
+    const location = 'y'.repeat(120);
+    const { store } = save({ ...emptyData(), version: STORAGE_VERSION, transactions: [{ ...tx('a#0'), location }] });
+    expect(store.load().transactions[0].location).toBe(location);
+    expect(store.recovery()).toBeNull();
+  });
+
+  it('Delete All removes locations with the transactions', async () => {
+    const kv = memoryKv();
+    const s = createStore(kv, 'loc');
+    s.save({ ...emptyData(), transactions: [{ ...tx('a#0'), location: 'Lisbon, Portugal' }] });
+    expect(kv.getItem('loc')).toContain('Lisbon, Portugal');
+    await s.reset();
+    expect(kv.getItem('loc')).toBeNull();
+    expect(createStore(kv, 'loc').load().transactions).toEqual([]);
+  });
+
+  it('a cross-tab merge keeps a location edited in one tab while the other tab adds a row', () => {
+    const kv = memoryKv();
+    createStore(kv, 'k').save({ ...emptyData(), transactions: [tx('seed#0', 'Seed')] });
+    const a = createStore(kv, 'k');
+    const b = createStore(kv, 'k');
+    const base = a.load();
+    b.load();
+    a.save({ ...base, transactions: [{ ...base.transactions[0], location: 'Porto, Portugal' }] });
+    const merged = b.save({ ...base, transactions: [...base.transactions, tx('b#0', 'From B')] });
+    expect(merged.transactions.find((t) => t.id === 'seed#0')?.location).toBe('Porto, Portugal');
+    expect(createStore(kv, 'k').load().transactions.map((t) => `${t.id}:${t.location ?? ''}`).sort()).toEqual(['b#0:', 'seed#0:Porto, Portugal']);
+    expect(mergeData(base, { ...base, transactions: [{ ...base.transactions[0], location: 'Madrid' }] }, base).transactions[0].location).toBe('Madrid');
+  });
+});
