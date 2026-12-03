@@ -10,6 +10,19 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 export const CSP_TARGETS = ['amplify.yml', 'deploy/aws/template.yaml'];
 export const readCsp = () => readFileSync(join(root, 'deploy/csp.txt'), 'utf8').trim();
 const PATTERN = /"default-src[^"]*"/g;
+export const VERCEL_FILE = 'vercel.json';
+const CSP_HEADER = 'Content-Security-Policy';
+
+/** Parsed vercel.json. Its `headers` entry for source "/(.*)" carries the CSP and the companion security headers. */
+export const readVercelConfig = () => JSON.parse(readFileSync(join(root, VERCEL_FILE), 'utf8'));
+/** The header list of the catch-all entry, as a { name: value } map. */
+export function readVercelHeaders() {
+  const entry = (readVercelConfig().headers ?? []).filter((h) => h.source === '/(.*)');
+  if (entry.length !== 1) throw new Error(`${VERCEL_FILE}: expected exactly one "/(.*)" headers entry, found ${entry.length}`);
+  return Object.fromEntries(entry[0].headers.map((h) => [h.key, h.value]));
+}
+/** The CSP that vercel.json actually serves. verify-release applies this value, not a copy of csp.txt. */
+export const readVercelCsp = () => readVercelHeaders()[CSP_HEADER];
 
 export function syncCsp({ check = false } = {}) {
   const csp = readCsp();
@@ -23,6 +36,18 @@ export function syncCsp({ check = false } = {}) {
     if (next !== text) {
       drift.push(rel);
       if (!check) writeFileSync(path, next);
+    }
+  }
+  const vercelPath = join(root, VERCEL_FILE);
+  const vtext = readFileSync(vercelPath, 'utf8');
+  const config = JSON.parse(vtext);
+  const holders = (config.headers ?? []).filter((h) => h.source === '/(.*)').flatMap((h) => h.headers.filter((x) => x.key === CSP_HEADER));
+  if (holders.length !== 1) throw new Error(`${VERCEL_FILE}: expected exactly one ${CSP_HEADER} header, found ${holders.length}`);
+  if (holders[0].value !== csp) {
+    drift.push(VERCEL_FILE);
+    if (!check) {
+      holders[0].value = csp;
+      writeFileSync(vercelPath, JSON.stringify(config, null, 2) + '\n');
     }
   }
   return drift;

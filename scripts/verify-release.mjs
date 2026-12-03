@@ -12,6 +12,7 @@ import { join } from 'node:path';
 import { createServer } from 'node:net';
 import { chromium } from 'playwright';
 import { preview } from 'vite';
+import { readVercelCsp } from './sync-csp.mjs';
 
 const freePort = () =>
   new Promise((resolve, reject) => {
@@ -29,6 +30,28 @@ const url = process.argv[2] ?? `http://127.0.0.1:${port}/`;
 const KEY = 'debt-goblin:v1';
 const results = [];
 const failures = [];
+
+// Every browser context in this run serves the app document with the deployed CSP from vercel.json, and every CSP violation is
+// recorded. One check at the end fails if any scenario (CSV import, camera, speech fallbacks, Atlas) caused one.
+const cspViolations = [];
+const origLaunch = chromium.launch.bind(chromium);
+chromium.launch = async (...args) => {
+  const b = await origLaunch(...args);
+  const makeContext = b.newContext.bind(b);
+  b.newContext = async (opts) => {
+    const ctx = await makeContext(opts);
+    const origin = new URL(url).origin;
+    const csp = readVercelCsp();
+    await ctx.exposeBinding('__cspReport', (_src, msg) => cspViolations.push(msg));
+    await ctx.addInitScript(() => document.addEventListener('securitypolicyviolation', (e) => window.__cspReport(`${e.violatedDirective} ${e.blockedURI}`)));
+    await ctx.route(`${origin}/`, async (route) => {
+      const res = await route.fetch();
+      await route.fulfill({ response: res, headers: { ...res.headers(), 'content-security-policy': csp } });
+    });
+    return ctx;
+  };
+  return b;
+};
 
 const check = (name, ok, detail = '') => {
   results.push(`${ok ? 'PASS' : 'FAIL'} ${name}${detail ? ` (${detail})` : ''}`);
@@ -910,10 +933,11 @@ async function lungeAndVoiceScenarios() {
 
 // ---------------------------------------------------------------------------------------------
 // The Haunted Atlas and Goblin Wrapped. WebGL here is Chromium's software renderer (SwiftShader) in headless mode:
-// real GPUs and phones are NOT exercised. The deployed CSP from deploy/csp.txt is applied to the page so a CSP
+// real GPUs and phones are NOT exercised. The deployed CSP, read from the Content-Security-Policy header in vercel.json, is applied to the page so a CSP
 // violation by globe.gl or three.js would show up as a failure.
 // ---------------------------------------------------------------------------------------------
-const CSP = (await import('node:fs')).readFileSync(new URL('../deploy/csp.txt', import.meta.url), 'utf8').trim();
+const CSP = readVercelCsp();
+if (!CSP) throw new Error('vercel.json has no Content-Security-Policy header');
 const centsOf = (s) => Math.round(Number(String(s).replace(/[$,\s]/g, '')) * 100);
 
 /** A page with the production CSP, a record of every request to another origin, CSP violations and console errors. */
@@ -1123,6 +1147,7 @@ async function atlasScenarios() {
     if (w !== 360) await page.screenshot({ path: `${SHOTS}/wrapped-${w}x${h}.png` });
     for (let i = 0; i < 4; i++) await page.getByRole('button', { name: 'Next', exact: true }).click();
     await page.waitForTimeout(500);
+    check(`wrapped ${w}x${h}: the refund note is visible beside the monthly chart`, await page.getByText(/Refunds are counted in the month they are received/).isVisible());
     check(`wrapped ${w}x${h}: the monthly chart card has no horizontal overflow`, (await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)) <= 0 && (await page.locator('svg.wchart').count()) === 1);
     if (w === 1440 || w === 390) await page.screenshot({ path: `${SHOTS}/wrapped-months-${w}x${h}.png` });
     await ctx.close();
@@ -1160,6 +1185,7 @@ async function runAll() {
   await lungeAndVoiceScenarios();
 }
 
+check('no CSP violations in any scenario under the deployed vercel.json CSP', cspViolations.length === 0, cspViolations.slice(0, 5).join(' | '));
 check('no uncaught page errors', pageErrors.length === 0, pageErrors.join(' | '));
 console.log(results.join('\n'));
 if (failures.length) {

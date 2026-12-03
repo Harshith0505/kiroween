@@ -75,7 +75,7 @@ export function GoblinWrapped({ state, resolve, catName, still }: { state: GameS
           Next
         </button>
       </div>
-      <p className="help wrapped-foot">A receipt names a place. It does not show anyone was there. Totals use the same rules as Status: transfers and income are left out and refunds are netted.</p>
+      <p className="help wrapped-foot">A receipt names a place. It does not show anyone was there. Totals use the same rules as Status: transfers and income are left out. The year total and the place and category totals net each refund against spending in the same year. The month bars count a refund in the month it arrives, so they can add up to more than the year total.</p>
     </section>
   );
 }
@@ -195,6 +195,9 @@ function WrappedPage({ page, w, state, catName }: { page: number; w: WrappedYear
               </li>
             ))}
         </ul>
+        <p className="help wmonths-note">
+          Refunds are counted in the month they are received. A month can show less than that month's purchases, or even zero, if it holds a refund for an earlier purchase. The year total nets everything, so the monthly bars can add up to more than the year total.
+        </p>
       </>
     );
   }
