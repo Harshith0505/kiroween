@@ -45,7 +45,9 @@ The owner separately reports that real microphone recognition, real camera palm 
 
 Also covered: console creature at least 560 px wide at 1280, and no uncaught page errors across the whole run.
 
-## Independent-review remediation
+## Remediation of owner-reported review findings
+
+The origin of these findings (an independent review) is owner-reported. No review document is tracked in this repository. The fixes and regression tests below are verifiable in git and the test suite.
 
 | Issue | Fix | Regression test |
 | --- | --- | --- |

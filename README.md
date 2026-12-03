@@ -97,15 +97,15 @@ Details and per-check evidence: [docs/RELEASE_VERIFICATION.md](docs/RELEASE_VERI
 
 ## How Kiro built this
 
-- **Steering** (`.kiro/steering/`, 8 files): financial integrity, accessibility and privacy, testing standards, design system, game design, architecture, product vision and project structure. These were fed into sub-agent briefs.
-- **Specs** (`.kiro/specs/`, 10 specs, each with requirements, design and tasks, plus `CHECKLIST.md`): financial-ingestion-audit, living-pet-simulation, procedural-mutation, personality-horror-events, financial-exorcism, parallel-universe, retro-console-renderer, gameplay-horror-expansion, haunted-tamagotchi-ui, haunted-atlas. Task lists from these drove the implementation order.
+- **Steering** (`.kiro/steering/`, 8 files): financial integrity, accessibility and privacy, testing standards, design system, game design, architecture, product vision and project structure. They are tracked guidance files; this repository does not record how they were used during development.
+- **Specs** (`.kiro/specs/`, 10 specs, each with requirements, design and tasks, plus `CHECKLIST.md`): financial-ingestion-audit, living-pet-simulation, procedural-mutation, personality-horror-events, financial-exorcism, parallel-universe, retro-console-renderer, gameplay-horror-expansion, haunted-tamagotchi-ui, haunted-atlas. Each spec's `tasks.md` is a tracked task list.
 - **Hooks** (`.kiro/hooks/`) are configured, and this repository holds no execution evidence that any of them ran:
   - `ledger-guardian`: on edits to `src/finance/**/*.ts`, asks the agent to run the finance tests and confirm integer cents.
   - `monster-inspector`: on edits to `src/pet` or `src/mutation`, asks the agent to run those tests and check the pet cannot die and mutations stay deterministic.
   - `secret-exorcist`: on edits to ts, tsx, json or md files, asks the agent to scan for keys, tokens or real financial data.
   - `grimoire-keeper`: on edits to `src/**/*.ts(x)`, asks the agent to keep the README, tasks and checklist in sync.
 - **Property-based tests** (fast-check) run in the suite: see the counts above.
-- **Independent review finding**: a stale tab's write could wipe a newer generation's data. Fixed in commit `22cefbc` by namespacing every storage key by generation, with regression tests in `src/storage/storage.test.ts` (see the remediation table in [docs/RELEASE_VERIFICATION.md](docs/RELEASE_VERIFICATION.md)).
-- **fast-check found a flaky property**: refund target selection depended on input order. Fixed in commit `d404743` (`src/finance/analysis.ts`, regression test in `src/finance/finance.test.ts`).
+- **Stale-tab data-loss fix**: a stale tab's write could wipe a newer generation's data. Commit `22cefbc` fixes it (its message does not name a review; no review document is tracked, so the origin of the finding is owner-reported) by namespacing every storage key by generation, with regression tests in `src/storage/storage.test.ts` (see the remediation table in [docs/RELEASE_VERIFICATION.md](docs/RELEASE_VERIFICATION.md)).
+- **Flaky property test fix**: according to its commit message, commit `d404743` makes refund target selection independent of input order ("flaky property test"). The message does not say which tool surfaced it (`src/finance/analysis.ts`, regression test in `src/finance/finance.test.ts`).
 
 Project guidance is tracked in git under `.kiro/`.
