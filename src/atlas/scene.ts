@@ -24,7 +24,7 @@ export const PALETTE = {
   midnight: '#090716',
   sphere: '#150d29',
   land: '#2a1f45',
-  landStroke: '#4b3a78',
+  landStroke: '#8a76c0',
   atmosphere: '#7a56e0',
   low: '#6dff9e',
   mid: '#ff9a3c',
