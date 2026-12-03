@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render } from '@testing-library/react';
-import { Backdrop, eyeCount } from './Haunt';
+import { Backdrop, eyeCount, shadowEyes } from './Haunt';
 
 describe('haunted backdrop', () => {
   afterEach(cleanup);
@@ -18,8 +18,8 @@ describe('haunted backdrop', () => {
   it('is one composed scene: window, moon, light pool, shelves, lamp and counter', () => {
     const { container } = render(<Backdrop stage="ghost" horror={2} still={false} />);
     for (const sel of ['.bd-window .bd-glass', '.bd-frame', '.bd-moon', '.bd-pool', '.bd-shelf.left', '.bd-shelf.right', '.bd-lamp', '.bd-counter', '.bd-fog']) expect(container.querySelector(sel), sel).not.toBeNull();
-    // The old scattered clutter is gone.
-    expect(container.querySelector('.bd-garland, .bd-motes, .bd-fall, .bd-web, .bd-spider, .eye-pair')).toBeNull();
+    // The old scattered clutter is gone (the spider came back in refine pass 2 as one right-margin detail).
+    expect(container.querySelector('.bd-garland, .bd-motes, .bd-fall, .bd-web, .eye-pair')).toBeNull();
   });
 
   it('horror 0 stays calm: no eyes, turning toy, window ghost, cracks or moon face', () => {
@@ -49,5 +49,26 @@ describe('haunted backdrop', () => {
     expect(onPoke.mock.calls).toEqual([['moon'], ['cabinet']]);
     rerender(<Backdrop stage="ghost" horror={2} still={false} />);
     expect(container.querySelector('.pokeable')).toBeNull();
+  });
+
+  it('frames the panel column with a living scene, gated by horror', () => {
+    const { container, rerender } = render(<Backdrop stage="possession" horror={2} still={false} />);
+    for (const sel of ['.bd-right .bd-rwall', '.bd-rlight', '.bd-sign', '.bd-spider', '.bd-geyes.red', '.bd-scraps .scrap', '.bd-bats .bat', '.bd-rpeek', '.bd-rghost', '.bd-register', '.bd-fog2']) expect(container.querySelector(sel), sel).not.toBeNull();
+    expect(container.querySelector('.bd-sign')?.textContent).toBe('NO REFUNDS');
+    rerender(<Backdrop stage="possession" horror={0} still={false} />);
+    // Horror 0: calmer. Light, fog, scraps, the register and a steady OPEN LATE sign; nothing that watches or creeps.
+    expect(container.querySelector('.bd-spider, .bd-geyes, .bd-bats, .bd-rpeek, .bd-rghost')).toBeNull();
+    expect(container.querySelector('.bd-scraps')).not.toBeNull();
+    expect(container.querySelector('.bd-sign')?.textContent).toBe('OPEN LATE');
+    expect(shadowEyes('possession', 0)).toBe(0);
+    expect(shadowEyes('ghost', 3)).toBe(0);
+    expect(shadowEyes('mutated', 2)).toBe(1);
+  });
+
+  it('keeps the right-side composition static when still: no scraps, bats, peeker or drifting ghost', () => {
+    const { container } = render(<Backdrop stage="possession" horror={3} still />);
+    expect(container.querySelector('.bd-scraps, .bd-bats, .bd-rpeek, .bd-rghost')).toBeNull();
+    expect(container.querySelector('.bd-spider')).not.toBeNull();
+    expect(container.querySelector('.bd-rlight')).not.toBeNull();
   });
 });

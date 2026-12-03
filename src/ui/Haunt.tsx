@@ -22,6 +22,14 @@ const SPRITES = {
     rows: ['.ssss.', 'ssssss', 's.ss.s', 'ssssss', '.s.s.s', '.ssss.'],
     pal: { s: '#e8e2d0' },
   },
+  spider: {
+    rows: ['k..k.k..k', '.k.bbb.k.', '..bbbbb..', 'kkbebebkk', '..bbbbb..', '.k.bbb.k.', 'k.......k'],
+    pal: { k: '#5a4a6c', b: '#3a2c48', e: '#e2394f' },
+  },
+  bat: {
+    rows: ['w.........w', 'ww...b...ww', 'wwwbebebwww', '.wwwbbbwww.', '..w..b..w..'],
+    pal: { w: '#2c2338', b: '#1a1422', e: '#ecd95c' },
+  },
 } as const;
 
 type SpriteName = keyof typeof SPRITES;
@@ -253,6 +261,7 @@ export function Backdrop({ stage, horror, still, onPoke }: { stage: Stage; horro
         <i className="cone hx" />
         {!still && <i className="moth hx" />}
       </div>
+      <RightScene stage={stage} horror={horror} still={still} />
       <div className="bd-cabs">
         <Cabinet className="c1" title="DEBT-MAN" screen="INSERT DEBT" onClick={onPoke ? () => onPoke('cabinet') : undefined} />
       </div>
@@ -261,6 +270,93 @@ export function Backdrop({ stage, horror, still, onPoke }: { stage: Stage; horro
       </div>
       <div className="bd-fog hx" />
       <div className="bd-vignette" />
+    </div>
+  );
+}
+
+/** How many pairs of eyes watch from the shadows in the gap beside the panels: one when the creature has mutated or is possessed at horror 2+. */
+export function shadowEyes(stage: Stage, horror: number): number {
+  return horror >= 2 && (stage === 'mutated' || stage === 'possession') ? 1 : 0;
+}
+
+/**
+ * The scene around the right-hand panel column (desktop): the wallpaper and the moving pool of lamp light behind
+ * the panels, a spider on a thread in the right margin, receipt scraps fluttering down the gaps, bats crossing the
+ * top band, a goblin peeking from behind the panels' right edge, a haunted sign on the counter and a second fog band.
+ * A tasteful subset per setting: horror 0 keeps only the light, the fog, the scraps and a steady OPEN LATE sign.
+ * Still (reduced motion or Calm) keeps the composition but nothing flies: no scraps, bats or peeker, the spider hangs.
+ */
+function RightScene({ stage, horror, still }: { stage: Stage; horror: number; still: boolean }) {
+  const creepy = horror > 0;
+  return (
+    <div className="bd-right">
+      <div className="bd-rwall" />
+      <div className="bd-rlight hx" />
+      <div className={`bd-sign ${creepy ? 'cursed' : ''}`}>
+        {creepy ? (
+          <>
+            NO REF<span className="sign-flick hx">U</span>NDS
+          </>
+        ) : (
+          'OPEN LATE'
+        )}
+      </div>
+      {creepy && (
+        <div className="bd-spider hx">
+          <Sprite name="spider" px={2} />
+        </div>
+      )}
+      {shadowEyes(stage, horror) > 0 && (
+        <svg className={`bd-geyes hx ${stage === 'possession' ? 'red' : 'green'}`} viewBox="0 0 30 8" focusable="false">
+          <ellipse cx="7" cy="4" rx="5" ry="3" />
+          <ellipse cx="23" cy="4" rx="5" ry="3" />
+        </svg>
+      )}
+      {!still && (
+        <div className="bd-scraps">
+          {[0, 1, 2].map((i) => (
+            <span key={i} className={`scrap s${i} hx`}>
+              <i className="hx" />
+            </span>
+          ))}
+        </div>
+      )}
+      {creepy && !still && (
+        <div className="bd-bats">
+          {[0, 1].map((i) => (
+            <span key={i} className={`bat b${i} hx`}>
+              <span className="hx">
+                <Sprite name="bat" px={2} />
+              </span>
+            </span>
+          ))}
+        </div>
+      )}
+      {creepy && !still && (
+        <div className="bd-rpeek">
+          <span className="hx">
+            <Sprite name="goblin" px={3} />
+          </span>
+        </div>
+      )}
+      {creepy && !still && (
+        <div className="bd-rghost hx">
+          <span className="hx">
+            <Sprite name="ghost" px={3} />
+          </span>
+        </div>
+      )}
+      <svg className="bd-register" viewBox="0 0 120 70" focusable="false">
+        <path className="reg-body" d="M10 70 L16 34 L104 34 L110 70 Z" />
+        <path className="reg-top" d="M28 34 L32 8 L88 8 L92 34 Z" />
+        <rect className="reg-screen" x="40" y="14" width="40" height="12" rx="1" />
+        <text className="reg-text" x="60" y="24" textAnchor="middle">
+          {creepy ? '-$$$' : '$0.00'}
+        </text>
+        <path className="reg-keys" d="M26 42h10v6H26zM40 42h10v6H40zM54 42h10v6H54zM68 42h10v6H68zM82 42h10v6H82zM26 52h10v6H26zM40 52h10v6H40zM54 52h10v6H54zM68 52h24v6H68z" />
+        <path className="reg-roll" d="M94 8 L104 8 L102 -40 L96 -40 Z" />
+      </svg>
+      <div className="bd-fog2 hx" />
     </div>
   );
 }
