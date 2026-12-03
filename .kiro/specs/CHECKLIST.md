@@ -95,3 +95,14 @@ The four hooks in `.kiro/hooks/` are configured and tracked. No execution log fr
 - Bundle the hand model locally to remove the last third-party download.
 - More mutations and personalities, and localized dialogue.
 - Optional Polly and Bedrock adapters in a fork, following docs/aws-optional.md.
+
+## haunted-atlas
+- [x] Optional `location` text on transactions, storage strip rule, CSV location/city/country mapping, demo locations
+- [x] Bundled Natural Earth gazetteer and offline lookup (ambiguous or contradictory text stays unmapped)
+- [x] Aggregation with the mapped + unmapped = total invariant (fast-check)
+- [x] Location field on the claim form and Set/Edit location on Ledger slips
+- [x] Haunted Atlas tab: globe.gl globe, Lite map fallback, place list, keyboard, receipts, reveal, fog and critters with gating
+- [x] Goblin Wrapped year in review
+- [x] verify:release Atlas scenarios (deployed CSP, zero other-origin requests, fallback, reopen without leaks, four viewports)
+- [ ] WebGL globe checked on real GPUs and phones (only software-rendered headless Chromium)
+- [ ] Refunds netted at their matched purchase's location (the finance matching exposes only the category)

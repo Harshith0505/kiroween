@@ -27,7 +27,7 @@ Requires Node 20 or newer.
 
 | Stays on the device | May leave the device (optional, after consent) | Never collected |
 | --- | --- | --- |
-| Transactions, budgets, categories, creature state, CSV files, JSON export, share card image | Browser speech recognition (your browser vendor decides), the MediaPipe hand model download from storage.googleapis.com (no ledger data in the request) | Audio or video recordings, accounts, bank credentials |
+| Transactions (including optional location text), budgets, categories, creature state, CSV files, JSON export, share card image, the Haunted Atlas map data (bundled with the app) | Browser speech recognition (your browser vendor decides), the MediaPipe hand model download from storage.googleapis.com (no ledger data in the request) | Audio or video recordings, accounts, bank credentials |
 
 The share card contains only the creature name, stage, health, budget percent, rounded category shares and mutation names. It excludes merchants, dollar amounts and dates. The JSON export is your full ledger and is for you, not for sharing.
 
@@ -37,10 +37,11 @@ The share card contains only the creature name, stage, health, budget percent, r
 2. Watch the egg hatch: the creature appears as your ledger made it. It then lives on the console screen: it blinks, breathes, walks, sleeps, follows your cursor and talks.
 3. Console buttons: **Interact** (feed, comfort, poke, tease, talk, and the daily Feed the Goblin receipt shredder), **Inspect** (mutation evidence), **Grimoire** (a cursed encyclopedia: mutations discovered and undiscovered, evidence, transactions, evolution timeline, rituals, pacts, artifacts, badges, the Haunting Report share card, dialogue and diary), **Ritual** (exorcism), **Sleep/Wake**, **Sound**.
 4. Click a horn, eye, claw, wing or tentacle on the creature to inspect the mutation (for example SUBSCRIPTION PARASITE). The evidence card outlines the body part, explains why it grew, lists the transactions responsible and why each counts, and keeps the REAL RECOVERY suggestion separate from any what-if.
-5. Section navigation at the top: Status, Add expense, Ledger, Parallel Universe, Settings.
+5. Section navigation at the top: Status, Add expense, Ledger, Parallel Universe, Haunted Atlas, Settings.
    - **Status** shows this month's discretionary spend in large type, a budget-used bar and what remains (or how far over you are), then a "goblin diagnosis" case note naming the mutation behind the mood with its newest cited receipt pinned as Exhibit A, and the four most recent transactions as receipt slips. Receipts a mutation cites are stamped EVIDENCE; refunds, money in and transfers are marked. Pace, the health and corruption bars, totals (including netted refunds), spending by category and the mutation chips sit in one Details section. Remaining is simply budget minus spend; no new calculations are added.
    - **Add expense** is a receipt-style form with hints for each field.
    - **Ledger** lists every transaction as a receipt slip (EVIDENCE stamps as on Status) with a category picker and Remove, category management (essential flags, new categories) and the same CSV importer: drag and drop, column mapping with examples, a preview, row-level errors ("Row N: ... Fix it in the file and import again."), and a tally of new rows, duplicates skipped and rows with problems.
+   - **Haunted Atlas** is an optional globe of the places named in your recorded spending. Give a transaction a location (the optional field on Add expense, Set location on a Ledger slip, or a Location or City and Country column in a CSV) and it appears as a glowing hotspot. Drag or use the arrow keys to turn the globe, + and − to zoom; every hotspot is also a button in the list of places. Pick a period (this month, this year, earlier years, all time) to see total spending, the part on the map and the part without a location (they always add up), the place and country with the most recorded spending, category breakdowns and the receipts behind each place. The largest hotspot is revealed for each period; fog and small creature silhouettes appear above horror 0, and nothing moves under reduced motion or calm effects. Without WebGL, or with the Lite map toggle, a canvas 2D globe is used. **Goblin Wrapped**, a mode of the Atlas, is a six-card year in review: annual spending, the cities and countries in your receipts, the top hotspots and categories, a monthly chart and a line from your creature. A receipt names a place; it does not prove anyone was there.
    - **Parallel Universe** puts your REAL creature beside a HYPOTHETICAL one. Pull the timeline levers and the hypothetical creature, its stage and the projected savings per week, month and year change live. Your ledger never changes.
    Notices (badges, artifacts, evolutions, fictional scares) appear one at a time in a reserved slot next to a Notices bell; the bell opens a tray with older notices and Dismiss all, so nothing covers the console. If the creature is already possessed and you feed it, it becomes possessed, or a severe scare event fires, it may lunge out of the console (at most once every 90 seconds, never at horror 0, a still card under reduced motion or calm effects). Escape, a click or the Shoo it back button dismisses it, and it ends by itself after about 3 seconds.
 6. If the creature is possessed, a dismissible banner offers an incident report and an exorcism. Settings and financial details stay reachable.
@@ -51,7 +52,7 @@ Settings are grouped as Creature (personality, horror intensity, chatter), Audio
 
 ## Privacy
 
-Your financial ledger stays in your browser's localStorage and is never sent to a server. Settings can export your data and fully delete or reset it. The app is not free of external requests: browser speech recognition may process your voice with your browser vendor's speech service, and the optional camera gesture serves the MediaPipe WASM runtime from this app (copied from node_modules by `scripts/copy-mediapipe.mjs`) and downloads only the hand model from storage.googleapis.com on first use, after consent (that request carries no ledger data). Camera and microphone need your deliberate permission. Without it, the ritual falls back to a hold button.
+Your financial ledger stays in your browser's localStorage and is never sent to a server. Locations are optional text you type or import: there is no GPS or tracking, location text stays in this browser, and the Haunted Atlas draws its globe and looks up places from Natural Earth data bundled with the app, so no merchant, location or money data goes to a map or geocoding service. Settings can export your data and fully delete or reset it. The app is not free of external requests: browser speech recognition may process your voice with your browser vendor's speech service, and the optional camera gesture serves the MediaPipe WASM runtime from this app (copied from node_modules by `scripts/copy-mediapipe.mjs`) and downloads only the hand model from storage.googleapis.com on first use, after consent (that request carries no ledger data). Camera and microphone need your deliberate permission. Without it, the ritual falls back to a hold button.
 
 ## How Kiro built this
 
@@ -71,6 +72,7 @@ Your financial ledger stays in your browser's localStorage and is never sent to 
 7. Optional: open the Ledger and drop a CSV from your bank on the drop zone to see the preview, mapping and row-level errors.
 
 ## Known gaps
+- **Haunted Atlas limits.** The WebGL globe was only checked in headless Chromium, where WebGL is software rendered; real GPUs and phones are untested. The bundled gazetteer has about 1250 cities, so smaller towns map to their country or stay unmapped. A refund nets at its own location, because the finance module's refund matching exposes only the matched category. Re-importing a CSV with a location column does not add locations to rows already in the ledger (location is not part of the duplicate check); set those in the Ledger. The globe chunk (globe.gl and three.js) is about 2 MB minified, loaded only when the Atlas opens with WebGL.
 
 - There is **no general period picker**. Analysis always uses the calendar month of the newest transaction.
 - There is **no full transaction audit-trail interface**. The Ledger tab lists rows and the Status view shows totals, netted refunds and excluded transfers, but it does not show a step by step calculation for each total.
@@ -102,6 +104,9 @@ Screenshots from the automated Chromium runs (`npm run verify:release` at deskto
 ![Share card preview](docs/screenshots/share-card-1280x800.png)
 ![Saved data recovery](docs/screenshots/recovery-1280x800.png)
 ![Settings](docs/screenshots/settings-1280x800.png)
+![Haunted Atlas, desktop](docs/screenshots/atlas-1440x900.png)
+![Haunted Atlas, mobile](docs/screenshots/atlas-390x844.png)
+![Goblin Wrapped](docs/screenshots/wrapped-1440x900.png)
 
 ## Privacy model
 
@@ -109,6 +114,10 @@ Screenshots from the automated Chromium runs (`npm run verify:release` at deskto
 - Export and delete are in Settings.
 - Optional camera and microphone features ask for consent. Browser speech recognition may reach your browser vendor. The MediaPipe hand model is the only third-party download, after a consent click.
 - Voice output uses the browser by default. See Optional AWS for opt-in alternatives that never receive raw data.
+
+## Map data attribution
+
+The Haunted Atlas uses [Natural Earth](https://www.naturalearthdata.com/) data, which is in the public domain: 1:50m populated places (trimmed copy in `src/atlas/data/places.json`) and 1:110m countries via the `world-atlas` package (ISC), decoded with `topojson-client` (ISC). The globe is drawn with `globe.gl` (MIT) and three.js (MIT). See `src/atlas/data/README.md`.
 
 ## Deploy
 
@@ -133,7 +142,7 @@ Amazon Polly voice and Bedrock flavor text are documented in [docs/aws-optional.
 Project guidance lives in `.kiro/` and is tracked in git:
 
 - `.kiro/steering/` holds product, architecture, financial integrity, game design, accessibility and testing rules.
-- `.kiro/specs/` holds requirements, design and tasks for nine areas (financial-ingestion-audit, living-pet-simulation, procedural-mutation, personality-horror-events, financial-exorcism, parallel-universe, retro-console-renderer, gameplay-horror-expansion, haunted-tamagotchi-ui), plus `CHECKLIST.md` (the single canonical checklist).
+- `.kiro/specs/` holds requirements, design and tasks for ten areas (financial-ingestion-audit, living-pet-simulation, procedural-mutation, personality-horror-events, financial-exorcism, parallel-universe, retro-console-renderer, gameplay-horror-expansion, haunted-tamagotchi-ui, haunted-atlas), plus `CHECKLIST.md` (the single canonical checklist).
 - `.kiro/hooks/` holds agent hooks: ledger-guardian, monster-inspector, secret-exorcist, grimoire-keeper.
 
 Example prompts:
