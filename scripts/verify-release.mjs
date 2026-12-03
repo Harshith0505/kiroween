@@ -908,7 +908,238 @@ async function lungeAndVoiceScenarios() {
   }
 }
 
+// ---------------------------------------------------------------------------------------------
+// The Haunted Atlas and Goblin Wrapped. WebGL here is Chromium's software renderer (SwiftShader) in headless mode:
+// real GPUs and phones are NOT exercised. The deployed CSP from deploy/csp.txt is applied to the page so a CSP
+// violation by globe.gl or three.js would show up as a failure.
+// ---------------------------------------------------------------------------------------------
+const CSP = (await import('node:fs')).readFileSync(new URL('../deploy/csp.txt', import.meta.url), 'utf8').trim();
+const centsOf = (s) => Math.round(Number(String(s).replace(/[$,\s]/g, '')) * 100);
+
+/** A page with the production CSP, a record of every request to another origin, CSP violations and console errors. */
+async function atlasPage(b, w, h, { reduced = false, horror = null } = {}) {
+  const ctx = await b.newContext({ viewport: { width: w, height: h } });
+  const origin = new URL(url).origin;
+  await ctx.route(`${origin}/`, async (route) => {
+    const res = await route.fetch();
+    await route.fulfill({ response: res, headers: { ...res.headers(), 'content-security-policy': CSP } });
+  });
+  await ctx.addInitScript(() => {
+    window.__csp = [];
+    document.addEventListener('securitypolicyviolation', (e) => window.__csp.push(`${e.violatedDirective} ${e.blockedURI}`));
+  });
+  const page = await ctx.newPage();
+  const foreign = [];
+  const errors = [];
+  page.on('request', (r) => {
+    const u = r.url();
+    if (!u.startsWith('data:') && !u.startsWith('blob:') && new URL(u).origin !== origin) foreign.push(u);
+  });
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  watch(page, `atlas ${w}`);
+  await quickDemo(page);
+  if (reduced || horror !== null) {
+    await page.evaluate(([k, p]) => {
+      const s = JSON.parse(localStorage.getItem(k));
+      s.extras.game.settings = { ...s.extras.game.settings, ...p };
+      localStorage.setItem(k, JSON.stringify(s));
+    }, [KEY, { ...(reduced ? { reducedMotion: true } : {}), ...(horror !== null ? { horror } : {}) }]);
+    await page.reload();
+    await page.getByText('Ledger status').waitFor();
+  }
+  return { ctx, page, foreign, errors, csp: () => page.evaluate(() => window.__csp) };
+}
+
+const openAtlas = async (page) => {
+  await page.locator('.tab', { hasText: 'Haunted Atlas' }).click();
+  await page.locator('.atlas-totals').waitFor({ timeout: 20000 });
+};
+const atlasTotals = (page) => page.locator('.atlas-totals dd').evaluateAll((dds) => dds.map((d) => Number(d.getAttribute('data-cents'))));
+
+/** Selected place: its net (data-cents) and the sum of every receipt shown for it, in cents (money out is negative). */
+async function detailAndReceipts(page) {
+  const detail = page.getByRole('region', { name: 'Selected place' });
+  const all = detail.getByRole('button', { name: /^Show all/ });
+  if (await all.count()) await all.click();
+  const net = Number(await detail.locator('.ad-amt .num').getAttribute('data-cents'));
+  const own = await detail.locator('.ad-adjust').count();
+  const amounts = (await detail.locator('.slip-amt').allInnerTexts()).map(centsOf);
+  return { net, own, receipts: -amounts.reduce((a, b) => a + b, 0), n: amounts.length, name: await detail.locator('.ad-name').innerText() };
+}
+
+async function atlasScenarios() {
+  // 1. WebGL globe at 1440x900 (software rendered), with the deployed CSP.
+  {
+    const { ctx, page, foreign, errors, csp } = await atlasPage(browser, 1440, 900);
+    const before = foreign.length;
+    await openAtlas(page);
+    const gl = await appears(page.locator('.atlas-stage .globe-gl canvas'), 20000);
+    const kind = await page.evaluate(() => {
+      const c = document.querySelector('.atlas-stage .globe-gl canvas');
+      return c ? { w: c.width, h: c.height } : null;
+    });
+    check('atlas: the Atlas opens with demo data and the WebGL globe renders a canvas (software-rendered WebGL in headless Chromium)', gl && !!kind && kind.w > 300 && kind.h > 300, JSON.stringify(kind));
+    const reveal = await appears(page.locator('.atlas-reveal'), 15000);
+    const revealPlace = reveal ? await page.locator('.reveal-place').innerText() : '';
+    const topText = await page.locator('.atlas-tops b').first().innerText();
+    check('atlas: the reveal targets the place with the most recorded spending in the selected period', reveal && revealPlace === topText, `${revealPlace} vs ${topText}`);
+    const [t, m, u] = await atlasTotals(page);
+    check('atlas: on the map plus without a location equals the total shown', m + u === t && t > 0, `${m} + ${u} = ${t}`);
+    // Rotate by drag and by keyboard, zoom with the buttons.
+    const box = await page.locator('.atlas-stage').boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width / 2 + 160, box.y + box.height / 2 + 30, { steps: 8 });
+    await page.mouse.up();
+    await page.locator('.atlas-stage').focus();
+    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('ArrowUp');
+    await page.keyboard.press('+');
+    await page.getByRole('button', { name: 'Zoom out' }).click();
+    // A hotspot from the accessible list shows that place's receipts, and their amounts match the aggregate.
+    const places = page.getByRole('region', { name: 'Places' }).locator('button.place-btn');
+    const placeCount = await places.count();
+    let matched = 0;
+    const details = [];
+    for (let i = 0; i < placeCount; i++) {
+      const btn = places.nth(i);
+      const listAmt = centsOf(await btn.locator('.pb-amt').innerText());
+      await btn.click();
+      const d = await detailAndReceipts(page);
+      const pressed = (await btn.getAttribute('aria-pressed')) === 'true';
+      details.push(`${d.name} ${d.net}/${d.receipts} list ${listAmt} (${d.n})${pressed ? '' : ' not pressed'}`);
+      if (d.net === listAmt && (d.own ? true : d.receipts === d.net) && pressed) matched++;
+    }
+    check('atlas: each hotspot in the accessible list selects its place, and its receipts add up to the amount shown', placeCount >= 4 && matched === placeCount, details.join('; '));
+    await page.screenshot({ path: `${SHOTS}/atlas-detail-1440x900.png` });
+    // Period switches: totals change, and mapped + unmapped = total in every period.
+    const select = page.getByLabel('Period');
+    const options = await select.locator('option').evaluateAll((os) => os.map((o) => o.value));
+    const per = [];
+    let ok = true;
+    for (const o of options) {
+      await select.selectOption(o);
+      await page.waitForTimeout(150);
+      const [pt, pm, pu] = await atlasTotals(page);
+      per.push(`${o}: ${pm}+${pu}=${pt}`);
+      if (pm + pu !== pt) ok = false;
+    }
+    check('atlas: every period switch updates the totals and mapped + unmapped = total in each', ok && new Set(per.map((p) => p.split('=')[1])).size >= 2, per.join(' | '));
+    // Goblin Wrapped pages.
+    await page.getByRole('button', { name: 'Goblin Wrapped' }).click();
+    await page.getByText('Card 1 of 6: Your year').waitFor();
+    const big = centsOf(await page.locator('.wbig').innerText());
+    const titles = [];
+    for (let i = 0; i < 5; i++) {
+      await page.getByRole('button', { name: 'Next', exact: true }).click();
+      titles.push((await page.locator('.wrapped-count').innerText()).trim());
+    }
+    await page.locator('.wrapped-card').press('ArrowLeft');
+    const backTo = (await page.locator('.wrapped-count').innerText()).trim();
+    await page.getByRole('button', { name: 'Previous', exact: true }).click();
+    check('wrapped: story cards page forward with Next and back with the arrow key and Previous', titles.at(-1) === 'Card 6 of 6: The verdict' && backTo === 'Card 5 of 6: Month by month' && big > 0, `${titles.join(' > ')} | back: ${backTo}`);
+    // No request to any other origin while opening the Atlas, rotating, selecting and opening Wrapped.
+    check('atlas privacy: opening the Atlas, rotating, selecting hotspots and opening Wrapped made zero requests to other origins', foreign.length - before === 0 && foreign.length === 0, foreign.slice(0, 5).join(', '));
+    check('atlas: no Content-Security-Policy violation with the deployed CSP (globe.gl, three.js, bundled data)', (await csp()).length === 0, (await csp()).join(' | '));
+    // Leave and reopen the Atlas: one globe canvas each time, no console errors.
+    const counts = [];
+    for (let i = 0; i < 3; i++) {
+      await page.locator('.tab', { hasText: 'Status' }).click();
+      await page.getByText('Ledger status').waitFor();
+      counts.push(await page.locator('canvas').count());
+      await openAtlas(page);
+      await page.locator('.atlas-stage .globe-gl canvas').waitFor({ timeout: 20000 });
+      counts.push(await page.locator('.atlas-stage canvas').count());
+    }
+    const off = counts.filter((_, i) => i % 2 === 0);
+    const on = counts.filter((_, i) => i % 2 === 1);
+    check('atlas: leaving and reopening three times leaves no extra canvas behind and one globe each time', new Set(off).size === 1 && on.every((n) => n === 1), counts.join(','));
+    // The Lite map toggle replaces the WebGL globe with the canvas 2D fallback.
+    await page.getByRole('button', { name: 'Lite map' }).click();
+    const lite = await appears(page.locator('.atlas-stage canvas.globe-lite'));
+    check('atlas: the Lite map toggle shows the canvas 2D fallback and removes the WebGL globe', lite && (await page.locator('.atlas-stage .globe-gl').count()) === 0);
+    await page.getByRole('region', { name: 'Places' }).locator('button.place-btn').first().click();
+    const dl = await detailAndReceipts(page);
+    check('atlas (Lite map): selecting a place still shows its matching receipts', dl.own ? true : dl.receipts === dl.net, `${dl.name} ${dl.net}/${dl.receipts}`);
+    check('atlas: no console errors while using, leaving and reopening the Atlas', errors.length === 0, errors.slice(0, 3).join(' | '));
+    await ctx.close();
+  }
+  // 2. WebGL disabled: the fallback is used automatically.
+  {
+    const noGl = await chromium.launch({ args: ['--disable-webgl', '--disable-webgl2', '--disable-3d-apis'] });
+    const { ctx, page, foreign, errors } = await atlasPage(noGl, 1280, 800);
+    await openAtlas(page);
+    const lite = await appears(page.locator('.atlas-stage canvas.globe-lite'));
+    check('atlas (WebGL disabled): the canvas 2D Lite map renders and says why', lite && (await page.getByText('WebGL is not available, so the Lite map is shown.').count()) === 1 && (await page.locator('.globe-gl').count()) === 0);
+    const box = await page.locator('.atlas-stage').boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width / 2 - 120, box.y + box.height / 2, { steps: 6 });
+    await page.mouse.up();
+    await page.getByRole('region', { name: 'Places' }).locator('button.place-btn').nth(1).click();
+    const d = await detailAndReceipts(page);
+    check('atlas (WebGL disabled): drag works and a listed place shows its matching receipts', d.own ? true : d.receipts === d.net && d.n > 0, `${d.name} ${d.net}/${d.receipts}`);
+    check('atlas (WebGL disabled): no other-origin requests and no console errors', foreign.length === 0 && errors.length === 0, [...foreign, ...errors].slice(0, 3).join(' | '));
+    await ctx.close();
+    await noGl.close();
+  }
+  // 3. Reduced motion and horror 0.
+  {
+    const { ctx, page } = await atlasPage(browser, 1280, 800, { reduced: true });
+    await openAtlas(page);
+    await page.locator('.atlas-reveal').waitFor({ timeout: 15000 });
+    const anim = await page.evaluate(() => ({ reveal: getComputedStyle(document.querySelector('.atlas-reveal')).animationName, fog: getComputedStyle(document.querySelector('.atlas-fog i')).animationName, critter: getComputedStyle(document.querySelector('.critter')).animationName, still: !!document.querySelector('.atlas.still') }));
+    check('atlas (reduced motion): no reveal, fog or creature animation, and idle spin is off', anim.still && anim.reveal === 'none' && anim.fog === 'none' && anim.critter === 'none' && (await page.getByRole('button', { name: 'Spin' }).isDisabled()), JSON.stringify(anim));
+    await ctx.close();
+  }
+  {
+    const { ctx, page } = await atlasPage(browser, 1280, 800, { horror: 0 });
+    await openAtlas(page);
+    check('atlas (horror 0): no fog and no creature silhouettes, just the globe', (await page.locator('.atlas-fog, .critter').count()) === 0 && (await appears(page.locator('.atlas-stage canvas'), 20000)));
+    await ctx.close();
+  }
+  // 4. Viewports: no horizontal overflow, tab bar fits with targets of at least 24 px, screenshots.
+  for (const [w, h] of VIEWPORTS) {
+    const { ctx, page } = await atlasPage(browser, w, h);
+    await openAtlas(page);
+    await page.locator('.atlas-stage canvas').waitFor({ timeout: 20000 });
+    await page.waitForTimeout(2600);
+    const m = await page.evaluate(() => {
+      const nav = document.querySelector('nav.tabs');
+      const tabs = [...document.querySelectorAll('nav.tabs .tab')].map((t) => t.getBoundingClientRect());
+      return { over: document.documentElement.scrollWidth - window.innerWidth, nav: nav.scrollWidth - nav.clientWidth, n: tabs.length, minH: Math.min(...tabs.map((r) => r.height)), minW: Math.min(...tabs.map((r) => r.width)), right: Math.max(...tabs.map((r) => r.right)), vw: window.innerWidth };
+    });
+    check(`atlas ${w}x${h}: six section tabs fit without horizontal overflow, each at least 24 px`, m.n === 6 && m.nav <= 0 && m.right <= m.vw && m.minH >= 24 && m.minW >= 24, JSON.stringify(m));
+    check(`atlas ${w}x${h}: the Atlas has no horizontal overflow`, m.over <= 0, `${m.over}px`);
+    if (w !== 360) await page.screenshot({ path: `${SHOTS}/atlas-${w}x${h}.png` });
+    if (w < 520) {
+      const small = await page.evaluate(() => [...document.querySelectorAll('.atlas button, .atlas select, .atlas input, nav.tabs .tab')].filter((e) => e.offsetParent && e.getBoundingClientRect().width > 0 && e.getBoundingClientRect().height < 24).length);
+      check(`atlas ${w}x${h}: Atlas controls are at least 24 px tall`, small === 0, `${small} smaller`);
+    }
+    await page.getByRole('button', { name: 'Goblin Wrapped' }).click();
+    await page.getByText('Card 1 of 6: Your year').waitFor();
+    await page.waitForTimeout(500);
+    check(`wrapped ${w}x${h}: no horizontal overflow`, (await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)) <= 0);
+    if (w !== 360) await page.screenshot({ path: `${SHOTS}/wrapped-${w}x${h}.png` });
+    for (let i = 0; i < 4; i++) await page.getByRole('button', { name: 'Next', exact: true }).click();
+    await page.waitForTimeout(500);
+    check(`wrapped ${w}x${h}: the monthly chart card has no horizontal overflow`, (await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)) <= 0 && (await page.locator('svg.wchart').count()) === 1);
+    if (w === 1440 || w === 390) await page.screenshot({ path: `${SHOTS}/wrapped-months-${w}x${h}.png` });
+    await ctx.close();
+  }
+}
+
+// VERIFY_ONLY=atlas runs just the Atlas scenarios (for iterating on them). The release run uses everything.
+const only = process.env.VERIFY_ONLY;
 try {
+  if (only !== 'atlas') await runAll();
+  await atlasScenarios();
+} finally {
+  await browser.close();
+  await server?.close();
+}
+
+async function runAll() {
   await staleTabScenario('sequential stale-tab write (A -> B deletes -> A writes; storage events blocked in A)', true);
   await staleTabScenario('sequential stale-tab deletion (cross-tab events on)', false);
   await simultaneousScenario('sequential unsynced edits (A adds, then B adds, events blocked)', true);
@@ -927,9 +1158,6 @@ try {
   await mobileNoticeScenario();
   await viewportScenarios();
   await lungeAndVoiceScenarios();
-} finally {
-  await browser.close();
-  await server?.close();
 }
 
 check('no uncaught page errors', pageErrors.length === 0, pageErrors.join(' | '));
