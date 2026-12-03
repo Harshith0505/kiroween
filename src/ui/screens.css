@@ -427,6 +427,8 @@ code { padding: 1px 5px; font-family: ui-monospace, 'Cascadia Mono', Menlo, mono
 .panel .sgroup-title { display: flex; align-items: center; gap: var(--sp-2); margin: 0; font-family: var(--font-pixel); font-size: 13px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--c-lavender); }
 .sgroup-intro { margin: 2px 0 var(--sp-2); font-size: var(--fs-sm); color: var(--c-ink-faint); }
 .setting { padding: var(--sp-2) 0; border-top: 1px solid rgba(59, 48, 80, 0.6); }
+.setting.is-disabled label { color: var(--c-ink-dim); cursor: not-allowed; }
+.setting.is-disabled select, .setting.is-disabled input { cursor: not-allowed; }
 .setting:first-of-type { border-top: 0; }
 .setting select { width: 100%; }
 .sgroup .form { gap: var(--sp-2); }

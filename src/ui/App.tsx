@@ -5,7 +5,7 @@ import type { GameEvent } from '../events';
 import { setMerchantCategory } from '../finance';
 import type { Transaction } from '../finance';
 import { addDiary, emptyGrimoire } from '../grimoire';
-import { audioUnlocked, startAmbient, playSfx, setMuted, setSfxEnabled, stopAmbient, stopSpeaking, getVoiceProvider, onSpeakingChange, unlockAudio } from '../interaction';
+import { audioUnlocked, canSpeak, startAmbient, playSfx, setMuted, setSfxEnabled, stopAmbient, stopSpeaking, getVoiceProvider, onSpeakingChange, unlockAudio } from '../interaction';
 import { applyAction, claimShred, createPet, catchUp, emptyMiniGame, moodBaseline } from '../pet';
 import type { CareAction, PetState, Stage } from '../pet';
 import type { Pact } from '../ritual';
@@ -636,7 +636,8 @@ export function App({ store: injected }: { store?: DataStore }) {
     { label: pet.sleeping ? 'Wake' : 'Sleep', icon: pet.sleeping ? 'wake' : 'sleep', tip: pet.sleeping ? 'Wake the creature up' : 'Put the creature to sleep (it stops walking and talking)', on: onSleep, pressed: pet.sleeping, kind: 'toggle' },
     { label: game.settings.muted ? 'Sound: off' : 'Sound: on', icon: game.settings.muted ? 'soundOff' : 'soundOn', tip: game.settings.muted ? 'All sound is muted. Press to turn sound on' : 'Sound is on. Press to mute everything', on: onSound, pressed: game.settings.muted, kind: 'toggle' },
   ];
-  const voiceOn = game.settings.voice && !game.settings.muted;
+  // Without speech synthesis the goblin stays silent, so the speaking indicator never shows.
+  const voiceOn = game.settings.voice && !game.settings.muted && canSpeak();
   const personalityName = PERSONALITIES[pet.personality]?.name ?? pet.personality;
 
   return (

@@ -953,17 +953,29 @@ async function lungeAndVoiceScenarios() {
     page.on('pageerror', (e) => errs.push(e.message));
     watch(page, `voice ${mode}`);
     await quickDemo(page);
+    // A saved "speaks aloud" setting from a browser that had speech must not light the indicator in one that has none.
+    if (mode === 'missing') await setSettings(page, { voice: true });
     await page.locator('.tab', { hasText: 'Settings' }).click();
     const speakToggle = page.getByLabel(/Creature speaks aloud/);
     check(`voice (${mode}, simulated): the app boots and Settings shows the speech toggle`, (await speakToggle.count()) === 1);
     if (mode === 'missing') {
-      check('voice (missing APIs, simulated): Settings says speech is unsupported and there is no voice picker', (await page.getByText(/no speech synthesis/).count()) > 0 && (await page.locator('label', { hasText: 'Automatic' }).count()) === 0);
+      const voiceUi = await page.evaluate(() => ({
+        toggle: document.querySelector('#set-voice-help')?.closest('.setting')?.querySelector('input')?.disabled ?? null,
+        picker: [...document.querySelectorAll('label')].find((l) => l.textContent.includes('Automatic'))?.querySelector('select')?.disabled ?? null,
+        test: [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Test voice')?.disabled ?? null,
+      }));
+      check(
+        'voice (missing APIs, simulated): Settings says speech is unsupported, and the speech toggle, voice picker and Test voice are all disabled',
+        (await page.getByText('This browser does not support speech synthesis, so the goblin stays silent. Text bubbles still work.').count()) === 1 && voiceUi.toggle === true && voiceUi.picker === true && voiceUi.test === true && (await speakToggle.isDisabled()),
+        JSON.stringify(voiceUi),
+      );
       await page.getByRole('button', { name: 'Interact', exact: true }).click();
       await page.getByRole('button', { name: /Ask it to talk/ }).click();
       await page.getByRole('button', { name: /^Sound: on/ }).click();
       await page.getByRole('button', { name: /^Sound: off/ }).click();
       await addExpense(page, 'Fictional Missing Api', '4.00');
       check('voice (missing APIs, simulated): talk, mute toggle and add expense work without speechSynthesis, SpeechRecognition or AudioContext', errs.length === 0, errs.join(' | '));
+      check('voice (missing APIs, simulated): the speaking indicator never shows, even with the saved setting on', (await page.locator('.speaking-ind').count()) === 0);
       await ctx.close();
       continue;
     }

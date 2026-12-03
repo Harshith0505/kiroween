@@ -981,6 +981,10 @@ export function LedgerView({ state, d, onSetCategory, onSetLocation, onDelete, o
 /** Shown before Delete all runs. Delete all is global, so the stale-tab consequence is stated outright. */
 export const DELETE_ALL_WARNING = 'This will delete all Debt Goblin data across every open tab, including transactions and changes saved since this tab last synced. This cannot be undone.';
 
+/** Settings copy when the browser has no speech synthesis at all, and when it has the API but no voices listed yet. */
+export const SPEECH_UNSUPPORTED = 'This browser does not support speech synthesis, so the goblin stays silent. Text bubbles still work.';
+export const SPEECH_LOADING = 'Your browser has not listed any voices yet. It may still be loading them, so its default voice is used until they appear.';
+
 export interface SettingsViewProps {
   onSettings: (p: Partial<GameState['settings']>) => void;
   onPersonality: (p: PersonalityId) => void;
@@ -995,11 +999,11 @@ export interface SettingsViewProps {
   hasReport: boolean;
 }
 
-function Toggle({ id, checked, onChange, label, help, tip }: { id: string; checked: boolean; onChange: (v: boolean) => void; label: string; help: string; tip?: string }) {
+function Toggle({ id, checked, onChange, label, help, tip, disabled }: { id: string; checked: boolean; onChange: (v: boolean) => void; label: string; help: string; tip?: string; disabled?: boolean }) {
   return (
-    <div className="setting">
+    <div className={`setting ${disabled ? 'is-disabled' : ''}`}>
       <label className="check toggle" title={tip}>
-        <input type="checkbox" checked={checked} aria-describedby={`${id}-help`} onChange={(e) => onChange(e.target.checked)} />
+        <input type="checkbox" checked={checked} disabled={disabled} aria-describedby={`${id}-help`} onChange={(e) => onChange(e.target.checked)} />
         <span>{label}</span>
       </label>
       <p id={`${id}-help`} className="help">
@@ -1112,35 +1116,42 @@ export function SettingsView({ state, onSettings, onPersonality, onTestVoice, on
         <Toggle id="set-sfx" checked={st.sfx !== false} onChange={(v) => change({ sfx: v })} label="Sound effects and ambient hum" help="Beeps, chimes, creaks and the low drone." />
         <Toggle
           id="set-voice"
-          checked={st.voice}
+          checked={st.voice && speechOk}
+          disabled={!speechOk}
           onChange={(v) => change({ voice: v })}
           label="Creature speaks aloud (browser speech synthesis)"
-          help={speechOk ? 'A voice installed in your browser or system reads the lines. Not a custom or AI voice. This app sends no audio anywhere.' : 'This browser has no speech synthesis. Lines still appear in the speech bubble.'}
+          help={speechOk ? 'A voice installed in your browser or system reads the lines. Not a custom or AI voice. This app sends no audio anywhere.' : SPEECH_UNSUPPORTED}
         />
-        {speechOk && voices.length > 0 && (
-          <div className="setting">
-            <label>
-              Voice
-              <select value={chosen} aria-describedby="set-voicepick-help" onChange={(e) => change({ voiceURI: e.target.value || undefined })}>
-                <option value="">Automatic{auto ? `: ${auto.name}` : ''}</option>
-                {voices.map((v) => (
-                  <option key={v.uri} value={v.uri}>
-                    {v.name} ({v.lang || 'unknown language'}){v.local ? '' : ', online'}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <p id="set-voicepick-help" className="help">
-              Automatic picks an English voice, one per personality when it can. Online voices may be processed by your browser vendor.
-            </p>
-          </div>
-        )}
-        {speechOk && voices.length === 0 && <p className="help">Your browser has not listed any voices yet, so its default voice is used.</p>}
-        {speechOk && (
-          <button type="button" className="btn alt" disabled={!st.voice || st.muted} onClick={onTestVoice} title={!st.voice ? 'Turn on speech first' : st.muted ? 'Sound is muted' : 'Hear a short sample line'}>
-            Test voice
-          </button>
-        )}
+        <div className={`setting ${speechOk ? '' : 'is-disabled'}`}>
+          <label>
+            Voice
+            <select value={speechOk ? chosen : ''} disabled={!speechOk} aria-describedby="set-voicepick-help" onChange={(e) => change({ voiceURI: e.target.value || undefined })}>
+              <option value="">Automatic{auto ? `: ${auto.name}` : ''}</option>
+              {voices.map((v) => (
+                <option key={v.uri} value={v.uri}>
+                  {v.name} ({v.lang || 'unknown language'}){v.local ? '' : ', online'}
+                </option>
+              ))}
+            </select>
+          </label>
+          <p id="set-voicepick-help" className="help">
+            {!speechOk
+              ? 'No voices to choose from in this browser.'
+              : voices.length === 0
+                ? SPEECH_LOADING
+                : 'Automatic picks an English voice, one per personality when it can. Online voices may be processed by your browser vendor.'}
+          </p>
+        </div>
+        <button
+          type="button"
+          className="btn alt"
+          disabled={!speechOk || !st.voice || st.muted}
+          aria-describedby={speechOk ? undefined : 'set-voice-help'}
+          onClick={onTestVoice}
+          title={!speechOk ? 'Speech synthesis is not supported in this browser' : !st.voice ? 'Turn on speech first' : st.muted ? 'Sound is muted' : 'Hear a short sample line'}
+        >
+          Test voice
+        </button>
       </Group>
 
       <Group id="access" icon="inspect" title="Accessibility" intro="Motion, effects and readability.">
