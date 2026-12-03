@@ -24,7 +24,7 @@ import { NoticeDock } from './Notices';
 import { IncidentFile } from './CaseFile';
 import type { Notice } from './Notices';
 import { Icon } from './Icons';
-import { Backdrop, BezelDrips, DeviceDeco, LogoDrips, Peeker } from './Haunt';
+import { Backdrop, BezelDrips, DeviceDeco, LogoDrips, PanelSpider, Peeker } from './Haunt';
 import type { HauntPoke } from './Haunt';
 import type { IconName } from './Icons';
 import { claimLunge, lungeLine, lungeMode, lungeReason } from './lunge';
@@ -809,6 +809,7 @@ export function App({ store: injected }: { store?: DataStore }) {
             )}
           </div>
           <i className="panel-light hx" aria-hidden />
+          <PanelSpider horror={game.settings.horror} still={reduced || game.settings.effects === 'calm'} />
           {filed && (
             <p key={filed.key} className="filed-stamp" aria-hidden>
               <b>Filed</b>

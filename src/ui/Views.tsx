@@ -26,6 +26,7 @@ import { pactsKept } from './state';
 import { PRIVACY_FILES, PRIVACY_LEDGER, PRIVACY_LOCATION, PRIVACY_MODEL, PRIVACY_PERMISSIONS, PRIVACY_SPEECH } from './privacy';
 import { useFocusTrap } from './useFocusTrap';
 import { LocationEditor } from './LocationEditor';
+import { CornerWeb } from './Haunt';
 import { usePlaceBook } from './placeNames';
 import type { Derived, GameState } from './state';
 
@@ -561,7 +562,8 @@ export function GrimoireView({ state, d, today, onNav }: ViewProps & { onNav?: (
       <p className="small">
         The cursed encyclopedia of {state.pet.name}: {found} of {MUTATION_REGISTRY.length} mutations discovered, {g.artifacts.length} of {ARTIFACTS.length} artifacts and {g.badges.length} of {BADGES.length} badges collected.
       </p>
-      <div className="book">
+      <div className="book web-host">
+        <CornerWeb corner="br" size={56} />
         <div className="tabs bookmarks" role="tablist" aria-label="Grimoire chapters">
           {TABS.map((t, i) => (
             <button
@@ -836,8 +838,11 @@ export function LedgerView({ state, d, onSetCategory, onSetLocation, onDelete, o
   const cited = rows.filter((t) => evidence.has(t.id)).length;
   return (
     <div className="ledger">
-      <h2>Ledger and categories</h2>
-      <p className="small">Every receipt the creature has seen. Change a category and it re-reads your spending.</p>
+      <div className="ledger-head web-host">
+        <CornerWeb corner="tr" size={52} />
+        <h2>Ledger and categories</h2>
+        <p className="small">Every receipt the creature has seen. Change a category and it re-reads your spending.</p>
+      </div>
       <details ref={drawerRef} className="csv-drawer" open={drawer} onToggle={(e) => setDrawer((e.currentTarget as HTMLDetailsElement).open)}>
         <summary>
           <span className="csv-drawer-icon" aria-hidden>
@@ -1015,7 +1020,8 @@ function Toggle({ id, checked, onChange, label, help, tip, disabled }: { id: str
 
 function Group({ id, icon, title, intro, children, danger }: { id: string; icon: IconName; title: string; intro: string; children: React.ReactNode; danger?: boolean }) {
   return (
-    <section className={`sgroup ${danger ? 'danger-zone' : ''}`} aria-labelledby={`sg-${id}`}>
+    <section className={`sgroup web-host ${danger ? 'danger-zone' : ''}`} aria-labelledby={`sg-${id}`}>
+      <CornerWeb corner="tr" size={44} />
       <h3 id={`sg-${id}`} className="sgroup-title">
         <Icon name={icon} size={16} />
         {title}

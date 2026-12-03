@@ -362,6 +362,35 @@ function RightScene({ stage, horror, still }: { stage: Stage; horror: number; st
 }
 
 /** One sticker, faint scratches and a dangling charm on the device shell. Purely decorative. */
+/** The panel cobweb's threads (the same drawing as the `.panel` corner web in haunt.css), anchored at the top-right. */
+const WEB_PATH = 'M64 0L0 10M64 0L14 40M64 0L36 64M64 0L60 64M46 3Q48 12 54 16Q60 19 63 18M28 6Q32 24 42 32Q54 40 63 38M12 8Q18 36 34 50Q50 60 63 58';
+
+/**
+ * A small corner cobweb for a card. Decorative only: aria-hidden, no pointer events, and it sits behind the card's
+ * content (haunt.css gives the host an isolated stacking context and the web z-index -1), so it never covers text or
+ * controls. At most one per card. Horror 0 keeps it, fainter.
+ */
+export function CornerWeb({ corner = 'tr', size = 48, className }: { corner?: 'tl' | 'tr' | 'bl' | 'br'; size?: number; className?: string }) {
+  return (
+    <svg className={`corner-web cw-${corner} ${className ?? ''}`} width={size} height={size} viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+      <path d={WEB_PATH} />
+    </svg>
+  );
+}
+
+/**
+ * A tiny spider that now and then drops on its thread from the panel's corner web, in the panel's right gutter so it
+ * never sits on a control. Only rendered with horror 1 or more and motion allowed.
+ */
+export function PanelSpider({ horror, still }: { horror: number; still: boolean }) {
+  if (horror < 1 || still) return null;
+  return (
+    <span className="panel-spider hx" aria-hidden="true">
+      <Sprite name="spider" px={1} />
+    </span>
+  );
+}
+
 export function DeviceDeco() {
   return (
     <div className="dev-deco" aria-hidden="true">

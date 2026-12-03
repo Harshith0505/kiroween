@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { playSfx } from '../interaction';
 import { formatMoney } from '../util';
+import { CornerWeb } from '../ui/Haunt';
 import { PetCanvas } from '../ui/PetCanvas';
 import { downloadBlob } from '../ui/download';
 import type { GameState } from '../ui/state';
@@ -215,6 +216,7 @@ function StoryDeco({ theme }: { theme: string }) {
       {theme === 'verdict' && <i className="sd-drip creepy" />}
       {theme === 'share' && (
         <>
+          <CornerWeb corner="tl" size={72} />
           <i className="sd-moon small" />
           <i className="sd-coin c1" />
         </>

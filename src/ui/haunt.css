@@ -306,7 +306,28 @@
 /* ---------- Panels: stitches, a corner cobweb, torn card edges, off-kilter labels ---------- */
 .panel::after { content: ''; position: absolute; inset: 5px; border: 1px dashed rgba(185, 163, 232, 0.16); border-radius: calc(var(--r-lg) - 4px); pointer-events: none; }
 .panel::before { content: ''; position: absolute; top: 0; right: 0; width: 64px; height: 64px; pointer-events: none; opacity: 0.55; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M64 0L0 10M64 0L14 40M64 0L36 64M64 0L60 64M46 3Q48 12 54 16Q60 19 63 18M28 6Q32 24 42 32Q54 40 63 38M12 8Q18 36 34 50Q50 60 63 58' fill='none' stroke='%23dcd8ec' stroke-opacity='0.35' stroke-width='0.8'/%3E%3C/svg%3E") no-repeat top right / 100% 100%; }
-.app.horror-0 .panel::before { display: none; }
+.app.horror-0 .panel::before { opacity: 0.3; }
+
+/* Corner webs on selected cards (Settings groups, the Grimoire book, the Ledger header, the Wrapped summary). The host
+ * is an isolated stacking context and the web sits at z-index -1, so it paints over the card's background but under
+ * all of its text and controls. Static always; horror 0 keeps them, fainter. */
+.web-host { position: relative; isolation: isolate; }
+.corner-web { position: absolute; z-index: -1; pointer-events: none; fill: none; stroke: #dcd8ec; stroke-opacity: 0.32; stroke-width: 0.8; }
+.corner-web.cw-tr { top: 0; right: 0; }
+.corner-web.cw-tl { top: 0; left: 0; transform: scaleX(-1); }
+.corner-web.cw-br { bottom: 0; right: 0; transform: scaleY(-1); }
+.corner-web.cw-bl { bottom: 0; left: 0; transform: scale(-1, -1); }
+.story-deco .corner-web { z-index: auto; stroke-opacity: 0.4; }
+.app.horror-0 .corner-web { stroke-opacity: 0.16; }
+
+/* The dropping spider: tucked into the panel's corner web, now and then it lowers a little way on its thread in the
+ * right gutter of the panel header (never over a control) and climbs back. Horror 1+ and motion only. */
+.panel-spider { position: absolute; z-index: 2; top: 4px; right: 3px; width: 9px; height: 7px; pointer-events: none; transform: translateY(0); animation: panel-spider 27s ease-in-out infinite; animation-delay: -9s; }
+.panel-spider::before { content: ''; position: absolute; left: 4px; bottom: 100%; width: 1px; height: 32px; background: rgba(220, 216, 236, 0.45); transform-origin: bottom; transform: scaleY(0.125); animation: panel-thread 27s ease-in-out infinite; animation-delay: -9s; }
+@keyframes panel-thread { 0%, 72%, 100% { transform: scaleY(0.125); } 78% { transform: scaleY(1); } 80% { transform: scaleY(0.906); } 82% { transform: scaleY(1); } 90% { transform: scaleY(0.94); } 97% { transform: scaleY(0.125); } }
+.panel-spider .sprite { display: block; filter: drop-shadow(0 0 2px rgba(226, 57, 79, 0.5)); }
+@keyframes panel-spider { 0%, 72%, 100% { transform: translateY(0); } 78% { transform: translateY(28px); } 80% { transform: translateY(25px); } 82% { transform: translateY(28px); } 90% { transform: translateY(26px); } 97% { transform: translateY(0); } }
+.app.reduced .panel-spider, .app.fx-calm .panel-spider, .app.horror-0 .panel-spider { display: none; }
 .panel-body .stat-card { -webkit-mask: linear-gradient(#000 0 0) top / 100% calc(100% - 5px) no-repeat, conic-gradient(from -45deg at 50% 100%, #0000, #000 1deg 89deg, #0000 90deg) bottom / 10px 5px repeat-x; mask: linear-gradient(#000 0 0) top / 100% calc(100% - 5px) no-repeat, conic-gradient(from -45deg at 50% 100%, #0000, #000 1deg 89deg, #0000 90deg) bottom / 10px 5px repeat-x; padding-bottom: calc(var(--sp-3) + 5px); }
 .sgroup { outline: 1px dashed rgba(185, 163, 232, 0.14); outline-offset: -6px; }
 .sgroup.danger-zone { outline-color: rgba(226, 57, 79, 0.3); }
@@ -330,4 +351,5 @@
   .shelf-eyes { opacity: 0.6; }
   .bd-spider { transform: translateY(30vh); }
   .bd-geyes { opacity: 0.7; }
+  .panel-spider { display: none; }
 }

@@ -316,6 +316,49 @@ async function landmarkScenario() {
     return a?.classList.contains('skip-link') ? a.getBoundingClientRect().top >= 0 : null;
   });
   check('a11y: the "Skip to main content" link targets #main, is off screen until focused and visible when focused', skip?.href === '#main' && skip.hidden && focused === true, JSON.stringify({ skip, focused }));
+  // Corner webs and the dropping spider never cover a control: webs sit behind content with no pointer events, and the
+  // spider at the bottom of its drop overlaps no button. Checked on Status (spider), Settings and Ledger (webs).
+  const webs = [];
+  for (const t of ['Status', 'Settings', 'Ledger']) {
+    await page.locator('.tab', { hasText: t }).click();
+    await page.waitForTimeout(150);
+    webs.push(
+      await page.evaluate((tab) => {
+        const out = { tab, webs: 0, bad: [] };
+        const controls = [...document.querySelectorAll('.panel button, .panel select, .panel input, .panel a, .panel summary')].filter((c) => c.getBoundingClientRect().width > 0);
+        const hit = (r, c) => {
+          const b = c.getBoundingClientRect();
+          return r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top;
+        };
+        for (const w of document.querySelectorAll('.corner-web')) {
+          out.webs++;
+          const cs = getComputedStyle(w);
+          if (cs.pointerEvents !== 'none' || cs.zIndex !== '-1') out.bad.push(`web ${cs.pointerEvents} z${cs.zIndex}`);
+          const r = w.getBoundingClientRect();
+          for (const c of controls) {
+            if (!hit(r, c)) continue;
+            const b = c.getBoundingClientRect();
+            const el = document.elementFromPoint(Math.min(Math.max(b.left + 2, r.left + 2), b.right - 2), Math.min(Math.max(b.top + 2, r.top + 2), b.bottom - 2));
+            if (el && el.closest('.corner-web')) out.bad.push(`web covers ${c.textContent.trim().slice(0, 20)}`);
+          }
+        }
+        const sp = document.querySelector('.panel-spider');
+        if (sp) {
+          for (const a of sp.getAnimations({ subtree: true })) {
+            a.pause();
+            a.currentTime = 12060;
+          }
+          const r = sp.getBoundingClientRect();
+          out.spider = Math.round(r.top);
+          for (const c of controls) if (hit(r, c)) out.bad.push(`spider over ${c.textContent.trim().slice(0, 20)}`);
+          if (getComputedStyle(sp).pointerEvents !== 'none') out.bad.push('spider takes pointer events');
+        }
+        return out;
+      }, t),
+    );
+  }
+  const webBad = webs.flatMap((x) => x.bad);
+  check('theme: corner webs and the dropping spider never cover a control, and take no pointer events', webBad.length === 0 && webs[0].spider !== undefined && webs[1].webs >= 4 && webs[2].webs >= 1, `${JSON.stringify(webs.map(({ tab, webs: n, spider }) => ({ tab, n, spider })))} ${webBad.slice(0, 4).join('; ')}`);
   await ctx.close();
 }
 
