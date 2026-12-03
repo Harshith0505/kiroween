@@ -29,7 +29,7 @@
 
 /* Controls: a slim column on the globe's edge. */
 .atlas-tools { position: absolute; z-index: 3; top: 10px; right: 10px; display: grid; gap: 6px; justify-items: end; }
-.atlas .gbtn { min-width: 36px; min-height: 32px; padding: 3px 10px; font: inherit; font-size: 15px; font-weight: 700; line-height: 1; color: var(--a-ink); background: rgba(16, 11, 28, 0.82); border: 1px solid var(--c-line-2); border-radius: 10px; cursor: pointer; backdrop-filter: blur(4px); }
+.atlas .gbtn { min-width: 36px; min-height: 32px; padding: 3px 10px; font: inherit; font-size: 15px; font-weight: 700; line-height: 1; color: var(--a-ink); background: rgba(16, 11, 28, 0.88); border: 1px solid #7d6aa8; border-radius: 8px; cursor: pointer; backdrop-filter: blur(4px); }
 .atlas .gbtn.wide { font-size: 12px; font-weight: 650; }
 .atlas .gbtn:hover:not(:disabled) { border-color: var(--c-lavender); }
 .atlas .gbtn[aria-pressed='true'] { color: #0c1404; background: var(--a-low); border-color: var(--a-low); }
@@ -47,7 +47,7 @@
 .reveal-place { font-size: 17px; font-weight: 800; line-height: 1.2; }
 .reveal-amt { font-size: 22px; font-weight: 800; color: #fff; font-variant-numeric: tabular-nums; text-shadow: 0 0 12px rgba(255, 59, 85, 0.6); }
 .reveal-note { font-size: 11px; color: var(--a-dim); }
-.atlas .reveal-x { position: absolute; top: 4px; right: 4px; width: 26px; height: 26px; padding: 0; font-size: 18px; line-height: 1; color: var(--a-dim); background: transparent; border: 0; border-radius: 6px; cursor: pointer; }
+.atlas .reveal-x { position: absolute; top: 4px; right: 4px; width: 28px; height: 28px; padding: 0; font-size: 18px; line-height: 1; color: var(--a-ink); background: transparent; border: 0; border-radius: 6px; cursor: pointer; }
 @keyframes atlas-reveal { 0% { opacity: 0; transform: translateY(-14px) scale(0.92); filter: blur(4px); } 45% { opacity: 0; } 70% { opacity: 1; transform: none; filter: none; } 100% { opacity: 1; transform: none; } }
 
 /* Haunted fog: two slow layers over the globe. Horror 0 has none; denser with horror. */
@@ -177,7 +177,7 @@
   .atlas-bar { gap: 8px; }
   .panel h3.atlas-title { flex-basis: 100%; }
   .atlas-stage { height: min(56vh, 420px); border-radius: 14px; }
-  .atlas-legend { right: 10px; max-width: none; }
+  .atlas-legend { position: static; max-width: none; margin-top: 8px; }
   .atlas-legend .lg-note { display: none; }
   .atlas-lite-note { position: static; max-width: none; margin-top: 6px; text-align: center; }
   .atlas-tools { position: static; display: flex; flex-wrap: wrap; justify-content: center; margin-top: 8px; }

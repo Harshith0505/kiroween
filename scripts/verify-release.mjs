@@ -941,8 +941,8 @@ if (!CSP) throw new Error('vercel.json has no Content-Security-Policy header');
 const centsOf = (s) => Math.round(Number(String(s).replace(/[$,\s]/g, '')) * 100);
 
 /** A page with the production CSP, a record of every request to another origin, CSP violations and console errors. */
-async function atlasPage(b, w, h, { reduced = false, horror = null } = {}) {
-  const ctx = await b.newContext({ viewport: { width: w, height: h } });
+async function atlasPage(b, w, h, { reduced = false, horror = null, touch = false } = {}) {
+  const ctx = await b.newContext({ viewport: { width: w, height: h }, ...(touch ? { hasTouch: true, isMobile: true } : {}) });
   const origin = new URL(url).origin;
   await ctx.route(`${origin}/`, async (route) => {
     const res = await route.fetch();
@@ -1150,6 +1150,43 @@ async function atlasScenarios() {
     check(`wrapped ${w}x${h}: the refund note is visible beside the monthly chart`, await page.getByText(/Refunds are counted in the month they are received/).isVisible());
     check(`wrapped ${w}x${h}: the monthly chart card has no horizontal overflow`, (await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)) <= 0 && (await page.locator('svg.wchart').count()) === 1);
     if (w === 1440 || w === 390) await page.screenshot({ path: `${SHOTS}/wrapped-months-${w}x${h}.png` });
+    await ctx.close();
+  }
+  // 5. Touch hit targets below 600 px: the legend must not sit on top of the globe controls.
+  for (const [w, h] of [[360, 800], [390, 844], [480, 900]]) {
+    const { ctx, page } = await atlasPage(browser, w, h, { touch: true });
+    await openAtlas(page);
+    await page.locator('.atlas-stage canvas').waitFor({ timeout: 20000 });
+    await page.waitForTimeout(2600);
+    for (const mode of ['globe', 'lite']) {
+      if (mode === 'lite' && (await page.locator('.atlas-tools .gbtn[aria-pressed="false"]', { hasText: 'Lite map' }).count())) {
+        await page.getByRole('button', { name: 'Lite map' }).click();
+        await page.locator('.atlas-stage canvas.globe-lite').waitFor({ timeout: 10000 });
+      }
+      const r = await page.evaluate(() => {
+        const out = { bad: [], small: [], overlap: [], n: 0, reveal: null };
+        const legend = document.querySelector('.atlas-legend').getBoundingClientRect();
+        for (const b of document.querySelectorAll('.atlas-tools .gbtn')) {
+          out.n++;
+          b.scrollIntoView({ block: 'center' });
+          const r = b.getBoundingClientRect();
+          const name = b.getAttribute('aria-label') || b.textContent.trim();
+          if (r.width < 24 || r.height < 24) out.small.push(`${name} ${r.width}x${r.height}`);
+          if (r.left < legend.right && r.right > legend.left && r.top < legend.bottom && r.bottom > legend.top) out.overlap.push(name);
+          const pts = [[r.left + r.width / 2, r.top + r.height / 2], [r.left + 3, r.top + 3], [r.right - 3, r.top + 3], [r.left + 3, r.bottom - 3], [r.right - 3, r.bottom - 3]];
+          for (const [x, y] of pts) {
+            const el = document.elementFromPoint(x, y);
+            if (!el || !(el === b || b.contains(el))) out.bad.push(`${name}@${Math.round(x)},${Math.round(y)} -> ${el ? el.tagName.toLowerCase() + '.' + el.className : 'none'}`);
+          }
+        }
+        const x = document.querySelector('.reveal-x');
+        if (x) out.reveal = [x.getBoundingClientRect().width, x.getBoundingClientRect().height];
+        return out;
+      });
+      check(`atlas ${w}x${h} touch (${mode}): Lite map/Globe, Zoom in, Zoom out, Reset and Spin are hit at the centre and all four inner corners`, r.n === 5 && r.bad.length === 0, r.bad.slice(0, 4).join('; '));
+      check(`atlas ${w}x${h} touch (${mode}): the legend does not overlap any globe control, and each control is at least 24x24`, r.overlap.length === 0 && r.small.length === 0, [...r.overlap, ...r.small].join('; '));
+      if (r.reveal) check(`atlas ${w}x${h} touch (${mode}): 'Hide the reveal' is at least 28x28`, r.reveal[0] >= 28 && r.reveal[1] >= 28, r.reveal.join('x'));
+    }
     await ctx.close();
   }
 }
