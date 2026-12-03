@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { BudgetEditor, DataImporter } from './forms';
+import { AddExpenseForm, BudgetEditor, DataImporter } from './forms';
 import { defaultCategoryConfig } from '../finance';
 import { DEFAULT_BUDGET, defaultState } from './state';
 
@@ -64,5 +64,20 @@ describe('DataImporter drag and drop and preview', () => {
     expect(screen.getByText(/Preview: 2 rows ready/)).toBeTruthy();
     expect(screen.getByText('Moth Market')).toBeTruthy();
     expect(onImport).not.toHaveBeenCalled();
+  });
+});
+
+describe('AddExpenseForm as the claim form', () => {
+  it('keeps the labels and submit text, groups them in numbered sections and adds the same transaction', () => {
+    const onAdd = vi.fn();
+    const { container } = render(<AddExpenseForm state={defaultState(0)} defaultDate="2025-03-10" onAdd={onAdd} claim />);
+    expect(container.querySelector('form[aria-label="Add transaction"]')).not.toBeNull();
+    expect([...container.querySelectorAll('fieldset legend')].map((l) => l.textContent)).toEqual(['1What was it', '2How much', '3When', '4Filed under']);
+    for (const l of ['Description', 'Amount', 'Date', 'Time (optional)', 'Category']) expect(screen.getByLabelText(l)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Description'), { target: { value: 'Fictional Claim Cafe' } });
+    fireEvent.change(screen.getByLabelText('Amount'), { target: { value: '4.20' } });
+    fireEvent.click(screen.getByText('Feed it this transaction'));
+    expect(onAdd).toHaveBeenCalledTimes(1);
+    expect(onAdd.mock.calls[0][0]).toMatchObject({ description: 'Fictional Claim Cafe', amountCents: -420, date: '2025-03-10' });
   });
 });

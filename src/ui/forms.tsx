@@ -7,7 +7,12 @@ import { Icon } from './Icons';
 import { buildManual, DEFAULT_BUDGET } from './state';
 import type { GameState } from './state';
 
-export function AddExpenseForm({ state, defaultDate, onAdd, submitLabel = 'Feed it this transaction' }: { state: GameState; defaultDate: string; onAdd: (tx: Transaction) => void; submitLabel?: string }) {
+/**
+ * Add one transaction by hand. `claim` renders the same fields as the cursed claim form on the Add expense screen:
+ * four numbered sections (what, how much, when, filed under) and a stamp-style submit. Labels, ids, validation
+ * and the submitted transaction are identical in both layouts.
+ */
+export function AddExpenseForm({ state, defaultDate, onAdd, submitLabel = 'Feed it this transaction', claim = false }: { state: GameState; defaultDate: string; onAdd: (tx: Transaction) => void; submitLabel?: string; claim?: boolean }) {
   const [description, setDescription] = useState('');
   const [amount, setAmount] = useState('');
   const [date, setDate] = useState(defaultDate);
@@ -27,58 +32,131 @@ export function AddExpenseForm({ state, defaultDate, onAdd, submitLabel = 'Feed 
     setAmount('');
   };
 
+  const desc = (
+    <div className="field field-wide">
+      <label htmlFor={`${id}-desc`}>Description</label>
+      <input id={`${id}-desc`} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Corner cafe latte" aria-describedby={`${id}-desc-h`} autoComplete="off" />
+      <p id={`${id}-desc-h`} className="help">
+        The shop or what it was for. Words like cafe or grocer pick the category automatically.
+      </p>
+    </div>
+  );
+  const amt = (
+    <div className="field">
+      <label htmlFor={`${id}-amt`}>Amount</label>
+      <div className="money-input">
+        <span aria-hidden>$</span>
+        <input id={`${id}-amt`} value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" placeholder="4.50" aria-describedby={`${id}-amt-h`} aria-invalid={!!error || undefined} />
+      </div>
+      <p id={`${id}-amt-h`} className="help">
+        Dollars and cents, without a minus sign.
+      </p>
+    </div>
+  );
+  const cat = (
+    <div className="field">
+      <label htmlFor={`${id}-cat`}>Category</label>
+      <select id={`${id}-cat`} value={category} onChange={(e) => setCategory(e.target.value)}>
+        <option value="auto">Auto detect</option>
+        {state.config.categories.map((c) => (
+          <option key={c.id} value={c.id}>
+            {c.name}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+  const dateF = (
+    <div className="field">
+      <label htmlFor={`${id}-date`}>Date</label>
+      <input id={`${id}-date`} type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+    </div>
+  );
+  const timeF = (
+    <div className="field">
+      <label htmlFor={`${id}-time`}>Time (optional)</label>
+      <input id={`${id}-time`} type="time" value={time} onChange={(e) => setTime(e.target.value)} />
+    </div>
+  );
+  const inToggle = (
+    <label className="check toggle field-wide">
+      <input type="checkbox" checked={moneyIn} onChange={(e) => setMoneyIn(e.target.checked)} /> <span>Money in (income or refund)</span>
+    </label>
+  );
+  const err = error && (
+    <p className="error form-error field-wide" role="alert">
+      <Icon name="warn" size={14} /> {error}
+    </p>
+  );
+  const submitBtn = (
+    <button type="submit" className={`btn ${claim ? 'stamp-btn' : ''}`}>
+      <Icon name="feed" size={16} />
+      {submitLabel}
+    </button>
+  );
+
+  if (claim) {
+    return (
+      <form className="form expense-form claim-form" onSubmit={submit} aria-label="Add transaction" noValidate>
+        <fieldset className="claim-sec sec-what">
+          <legend>
+            <span className="sec-n" aria-hidden>
+              1
+            </span>
+            What was it
+          </legend>
+          {desc}
+        </fieldset>
+        <fieldset className="claim-sec sec-much">
+          <legend>
+            <span className="sec-n" aria-hidden>
+              2
+            </span>
+            How much
+          </legend>
+          {amt}
+          {inToggle}
+        </fieldset>
+        <fieldset className="claim-sec sec-when">
+          <legend>
+            <span className="sec-n" aria-hidden>
+              3
+            </span>
+            When
+          </legend>
+          {dateF}
+          {timeF}
+        </fieldset>
+        <fieldset className="claim-sec sec-file">
+          <legend>
+            <span className="sec-n" aria-hidden>
+              4
+            </span>
+            Filed under
+          </legend>
+          {cat}
+        </fieldset>
+        {err}
+        <div className="field-wide form-actions claim-actions">
+          <p className="claim-sign" aria-hidden>
+            Signed, in ink you cannot see
+          </p>
+          {submitBtn}
+        </div>
+      </form>
+    );
+  }
+
   return (
     <form className="form expense-form" onSubmit={submit} aria-label="Add transaction" noValidate>
-      <div className="field field-wide">
-        <label htmlFor={`${id}-desc`}>Description</label>
-        <input id={`${id}-desc`} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Corner cafe latte" aria-describedby={`${id}-desc-h`} autoComplete="off" />
-        <p id={`${id}-desc-h`} className="help">
-          The shop or what it was for. Words like cafe or grocer pick the category automatically.
-        </p>
-      </div>
-      <div className="field">
-        <label htmlFor={`${id}-amt`}>Amount</label>
-        <div className="money-input">
-          <span aria-hidden>$</span>
-          <input id={`${id}-amt`} value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" placeholder="4.50" aria-describedby={`${id}-amt-h`} aria-invalid={!!error || undefined} />
-        </div>
-        <p id={`${id}-amt-h`} className="help">
-          Dollars and cents, without a minus sign.
-        </p>
-      </div>
-      <div className="field">
-        <label htmlFor={`${id}-cat`}>Category</label>
-        <select id={`${id}-cat`} value={category} onChange={(e) => setCategory(e.target.value)}>
-          <option value="auto">Auto detect</option>
-          {state.config.categories.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </select>
-      </div>
-      <div className="field">
-        <label htmlFor={`${id}-date`}>Date</label>
-        <input id={`${id}-date`} type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-      </div>
-      <div className="field">
-        <label htmlFor={`${id}-time`}>Time (optional)</label>
-        <input id={`${id}-time`} type="time" value={time} onChange={(e) => setTime(e.target.value)} />
-      </div>
-      <label className="check toggle field-wide">
-        <input type="checkbox" checked={moneyIn} onChange={(e) => setMoneyIn(e.target.checked)} /> <span>Money in (income or refund)</span>
-      </label>
-      {error && (
-        <p className="error form-error field-wide" role="alert">
-          <Icon name="warn" size={14} /> {error}
-        </p>
-      )}
-      <div className="field-wide form-actions">
-        <button type="submit" className="btn">
-          <Icon name="feed" size={16} />
-          {submitLabel}
-        </button>
-      </div>
+      {desc}
+      {amt}
+      {cat}
+      {dateF}
+      {timeF}
+      {inToggle}
+      {err}
+      <div className="field-wide form-actions">{submitBtn}</div>
     </form>
   );
 }
