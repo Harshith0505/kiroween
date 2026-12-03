@@ -200,7 +200,7 @@ export default function AtlasView({ state, d, onNav }: AtlasViewProps) {
         )}
       </div>
 
-      {mode === 'wrapped' && data && resolve && <GoblinWrapped state={state} resolve={resolve} catName={catName} still={still} />}
+      {mode === 'wrapped' && data && resolve && <GoblinWrapped state={state} resolve={resolve} catName={catName} still={still} horror={horror} layers={d.mutations.flatMap((m) => m.layers)} />}
       {mode === 'wrapped' && !data && <p className="small">Unrolling the bundled map…</p>}
 
       <div className="atlas-main" hidden={mode !== 'atlas'}>

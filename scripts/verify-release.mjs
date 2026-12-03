@@ -1171,9 +1171,14 @@ async function atlasScenarios() {
     check('atlas: every period switch updates the totals and mapped + unmapped = total in each', ok && new Set(per.map((p) => p.split('=')[1])).size >= 2, per.join(' | '));
     // Goblin Wrapped pages.
     await page.getByRole('button', { name: 'Goblin Wrapped' }).click();
-    await page.getByText('Card 1 of 6: Your year').waitFor();
-    const big = centsOf(await page.locator('.wbig').innerText());
+    await page.getByText('Card 1 of 7: Your year').waitFor();
     const titles = [];
+    await page.getByRole('button', { name: 'Next', exact: true }).click();
+    titles.push((await page.locator('.wrapped-count').innerText()).trim());
+    // The hero number counts up (motion allowed here), then shows exactly the annual total it carries.
+    await page.waitForTimeout(1600);
+    const big = centsOf(await page.locator('.wbig').innerText());
+    const bigCents = Number(await page.locator('.wbig').getAttribute('data-cents'));
     for (let i = 0; i < 5; i++) {
       await page.getByRole('button', { name: 'Next', exact: true }).click();
       titles.push((await page.locator('.wrapped-count').innerText()).trim());
@@ -1181,7 +1186,7 @@ async function atlasScenarios() {
     await page.locator('.wrapped-card').press('ArrowLeft');
     const backTo = (await page.locator('.wrapped-count').innerText()).trim();
     await page.getByRole('button', { name: 'Previous', exact: true }).click();
-    check('wrapped: story cards page forward with Next and back with the arrow key and Previous', titles.at(-1) === 'Card 6 of 6: The verdict' && backTo === 'Card 5 of 6: Month by month' && big > 0, `${titles.join(' > ')} | back: ${backTo}`);
+    check('wrapped: story cards page forward with Next and back with the arrow key and Previous', titles[0] === 'Card 2 of 7: The total' && titles.at(-1) === 'Card 7 of 7: The summary' && backTo === 'Card 6 of 7: The verdict' && big > 0 && big === bigCents, `${titles.join(' > ')} | back: ${backTo} | hero ${big}/${bigCents}`);
     // No request to any other origin while opening the Atlas, rotating, selecting and opening Wrapped.
     check('atlas privacy: opening the Atlas, rotating, selecting hotspots and opening Wrapped made zero requests to other origins', foreign.length - before === 0 && foreign.length === 0, foreign.slice(0, 5).join(', '));
     check('atlas: no Content-Security-Policy violation with the deployed CSP (globe.gl, three.js, bundled data)', (await csp()).length === 0, (await csp()).join(' | '));
@@ -1261,8 +1266,8 @@ async function atlasScenarios() {
       check(`atlas ${w}x${h}: Atlas controls are at least 24 px tall`, small === 0, `${small} smaller`);
     }
     await page.getByRole('button', { name: 'Goblin Wrapped' }).click();
-    await page.getByText('Card 1 of 6: Your year').waitFor();
-    await page.waitForTimeout(500);
+    await page.getByText('Card 1 of 7: Your year').waitFor();
+    await page.waitForTimeout(1200);
     check(`wrapped ${w}x${h}: no horizontal overflow`, (await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)) <= 0);
     if (w !== 360) await page.screenshot({ path: `${SHOTS}/wrapped-${w}x${h}.png` });
     for (let i = 0; i < 4; i++) await page.getByRole('button', { name: 'Next', exact: true }).click();

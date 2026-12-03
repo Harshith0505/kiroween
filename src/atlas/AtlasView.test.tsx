@@ -121,18 +121,21 @@ describe('Haunted Atlas view', () => {
     render(<AtlasView state={state} d={d} onNav={() => {}} />);
     await screen.findByText('Total spending');
     fireEvent.click(screen.getByRole('button', { name: 'Goblin Wrapped' }));
-    expect(await screen.findByText('Your 2025 in recorded spending')).toBeTruthy();
-    expect(screen.getByText('Card 1 of 6: Your year')).toBeTruthy();
-    expect(cents(document.querySelector('.wbig'))).toBe(summarize(state.transactions, config, { start: '2025-01-01', end: '2025-12-31' }).netSpendCents);
+    expect(await screen.findByText('Card 1 of 7: Your year')).toBeTruthy();
+    expect(screen.getByText(/opens your 2025/)).toBeTruthy();
     expect((screen.getByRole('button', { name: 'Previous' }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(screen.getByText('Your 2025 in recorded spending')).toBeTruthy();
+    expect(cents(document.querySelector('.wbig'))).toBe(summarize(state.transactions, config, { start: '2025-01-01', end: '2025-12-31' }).netSpendCents);
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
     expect(screen.getByText(/appear in your recorded spending/)).toBeTruthy();
-    fireEvent.keyDown(document.querySelector('.wrapped-card')!, { key: 'ArrowRight' });
     expect(screen.getByText('The biggest hotspots of 2025')).toBeTruthy();
+    fireEvent.keyDown(document.querySelector('.wrapped-card')!, { key: 'ArrowRight' });
+    expect(screen.getByText('Most expensive categories')).toBeTruthy();
     fireEvent.keyDown(document.querySelector('.wrapped-card')!, { key: 'ArrowLeft' });
-    expect(screen.getByText('Card 2 of 6: Places')).toBeTruthy();
-    for (let i = 0; i < 6; i++) fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-    expect(screen.getByText('Card 6 of 6: The verdict')).toBeTruthy();
+    expect(screen.getByText('Card 3 of 7: Places')).toBeTruthy();
+    for (let i = 0; i < 7; i++) fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(screen.getByText('Card 7 of 7: The summary')).toBeTruthy();
     expect((screen.getByRole('button', { name: 'Next' }) as HTMLButtonElement).disabled).toBe(true);
   });
 
