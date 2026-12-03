@@ -31,7 +31,7 @@ import { claimLunge, lungeLine, lungeMode, lungeReason } from './lunge';
 import { downloadBlob } from './download';
 import { formatMoney } from '../util';
 import { LINES, pickLine, titleOf } from './lines';
-import { addTransaction, defaultState, derive, fromAppData, recompute, todayIso, toAppData } from './state';
+import { addTransaction, defaultState, derive, fromAppData, recompute, setTransactionLocation, todayIso, toAppData } from './state';
 import type { GameState } from './state';
 import './styles.css';
 import './console.css';
@@ -853,6 +853,11 @@ export function App({ store: injected }: { store?: DataStore }) {
                   });
                   afterRecompute(r);
                   say('Recategorized. I will see it differently now.');
+                }}
+                onSetLocation={(id, text) => {
+                  // Same path as a category edit: replace that transaction by id. Only its location changes.
+                  afterRecompute(commit((s) => setTransactionLocation(s, id, text) ?? s));
+                  say(text ? 'Noted where the merchant is. The Haunted Atlas will pin it.' : 'Location cleared. That receipt is unmapped again.');
                 }}
                 onDelete={(id) => afterRecompute(commit((s) => ({ ...s, transactions: s.transactions.filter((t) => t.id !== id) })))}
                 onConfig={(config) => afterRecompute(commit((s) => ({ ...s, config })))}

@@ -29,7 +29,7 @@ describe('demo locations', () => {
     expect(cities.size).toBeGreaterThanOrEqual(6);
     expect([...countries].sort()).toEqual(['France', 'Portugal', 'Spain', 'United Kingdom']);
     expect(demo.some((t) => !t.location && t.amountCents < 0 && t.category !== 'transfer')).toBe(true);
-    expect(located.filter((t, i) => resolved[i] === null).map((t) => t.location)).toEqual(expect.arrayContaining(['Valencia', 'Arcade Row, Old Town']));
+    expect(located.filter((_t, i) => resolved[i] === null).map((t) => t.location)).toEqual(expect.arrayContaining(['Valencia', 'Arcade Row, Old Town']));
     expect(resolved.some((r) => r?.level === 'country')).toBe(true);
   });
 });

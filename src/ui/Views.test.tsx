@@ -153,3 +153,53 @@ describe('Ledger filter and the CSV drawer (display only)', () => {
     expect(onNav).toHaveBeenCalledWith('csv');
   });
 });
+
+describe('Ledger location control (Haunted Atlas)', () => {
+  const state = { ...defaultState(0), transactions: demoTransactions() };
+  const d = derive(state, '2025-03-30');
+  const newest = [...state.transactions].reverse();
+
+  it('sets, edits, clears and cancels a location on one slip through onSetLocation', async () => {
+    const onSetLocation = vi.fn();
+    const { container } = render(<LedgerView state={state} d={d} today="2025-03-30" onSetCategory={() => {}} onSetLocation={onSetLocation} onDelete={() => {}} onConfig={() => {}} onImport={() => {}} />);
+    const unplaced = newest.find((t) => !t.location)!;
+    const placed = newest.find((t) => t.location)!;
+    const slipOf = (t: typeof unplaced) => [...container.querySelectorAll('ol.ledger-slips > li.slip')][newest.indexOf(t)] as HTMLElement;
+    expect(within(slipOf(placed)).getByText(placed.location!)).toBeTruthy();
+    expect(slipOf(unplaced).querySelector('.slip-place')).toBeNull();
+    // Set a new one.
+    fireEvent.click(within(slipOf(unplaced)).getByRole('button', { name: `Set location for ${unplaced.description}` }));
+    const form = within(slipOf(unplaced)).getByRole('form', { name: `Location for ${unplaced.description}` });
+    const input = within(form).getByLabelText(/^Location/, { selector: 'input' }) as HTMLInputElement;
+    expect(document.activeElement).toBe(input);
+    fireEvent.change(input, { target: { value: 'Paris, France' } });
+    expect(await within(form).findByText('On the map: Paris, France.')).toBeTruthy();
+    fireEvent.change(input, { target: { value: 'Valencia' } });
+    expect(within(form).getByText(/Not on the bundled map/)).toBeTruthy();
+    fireEvent.change(input, { target: { value: 'Paris, France' } });
+    fireEvent.click(within(form).getByText('Save'));
+    expect(onSetLocation).toHaveBeenLastCalledWith(unplaced.id, 'Paris, France');
+    expect(container.querySelector('form.loc-edit')).toBeNull();
+    // Edit an existing one, then cancel: nothing is saved.
+    fireEvent.click(within(slipOf(placed)).getByRole('button', { name: `Edit location for ${placed.description}` }));
+    expect((within(slipOf(placed)).getByLabelText(/^Location/, { selector: 'input' }) as HTMLInputElement).value).toBe(placed.location);
+    fireEvent.click(within(slipOf(placed)).getByText('Cancel'));
+    expect(onSetLocation).toHaveBeenCalledTimes(1);
+    // Clear.
+    fireEvent.click(within(slipOf(placed)).getByRole('button', { name: `Edit location for ${placed.description}` }));
+    fireEvent.click(within(slipOf(placed)).getByText('Clear'));
+    expect(onSetLocation).toHaveBeenLastCalledWith(placed.id, '');
+    // Too long: an error, nothing saved.
+    fireEvent.click(within(slipOf(placed)).getByRole('button', { name: `Edit location for ${placed.description}` }));
+    fireEvent.change(within(slipOf(placed)).getByLabelText(/^Location/, { selector: 'input' }), { target: { value: 'z'.repeat(121) } });
+    fireEvent.click(within(slipOf(placed)).getByText('Save'));
+    expect(within(slipOf(placed)).getByRole('alert').textContent).toMatch(/120 characters or fewer/);
+    expect(onSetLocation).toHaveBeenCalledTimes(2);
+  });
+
+  it('without onSetLocation the Ledger has no location buttons (category and delete names unchanged)', () => {
+    render(<LedgerView state={state} d={d} today="2025-03-30" onSetCategory={() => {}} onDelete={() => {}} onConfig={() => {}} onImport={() => {}} />);
+    expect(screen.queryAllByRole('button', { name: /location for/ })).toHaveLength(0);
+    expect(screen.getAllByLabelText(`Delete ${newest[0].description}`).length).toBeGreaterThan(0);
+  });
+});

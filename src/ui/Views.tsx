@@ -23,7 +23,9 @@ import { moodWord, topCause } from './Vitals';
 import { VitalsMonitor } from './Monitor';
 import { ReceiptSlip, evidenceIndex, overLimitIds, slipKind } from './Receipts';
 import { pactsKept } from './state';
-import { PRIVACY_FILES, PRIVACY_LEDGER, PRIVACY_MODEL, PRIVACY_PERMISSIONS, PRIVACY_SPEECH } from './privacy';
+import { PRIVACY_FILES, PRIVACY_LEDGER, PRIVACY_LOCATION, PRIVACY_MODEL, PRIVACY_PERMISSIONS, PRIVACY_SPEECH } from './privacy';
+import { LocationEditor } from './LocationEditor';
+import { useGazetteer } from './placeNames';
 import type { Derived, GameState } from './state';
 
 export interface ViewProps {
@@ -788,8 +790,16 @@ export function matchesFilter(t: Transaction, f: LedgerFilter): boolean {
   return k === 'transfer';
 }
 
-export function LedgerView({ state, d, onSetCategory, onDelete, onConfig, onImport, onNav, csvOpen }: ViewProps & { onSetCategory: (id: string, cat: string) => void; onDelete: (id: string) => void; onConfig: (c: GameState['config']) => void; onImport: (txs: Transaction[], note: string) => void; onNav?: (v: string) => void; csvOpen?: boolean }) {
+export function LedgerView({ state, d, onSetCategory, onSetLocation, onDelete, onConfig, onImport, onNav, csvOpen }: ViewProps & { onSetCategory: (id: string, cat: string) => void; onSetLocation?: (id: string, text: string) => void; onDelete: (id: string) => void; onConfig: (c: GameState['config']) => void; onImport: (txs: Transaction[], note: string) => void; onNav?: (v: string) => void; csvOpen?: boolean }) {
   const [limit, setLimit] = useState(40);
+  /** The one slip whose location editor is open. */
+  const [placing, setPlacing] = useState<string | null>(null);
+  const gazetteer = useGazetteer(placing !== null);
+  const placeBtn = useRef<Map<string, HTMLButtonElement>>(new Map());
+  const closePlacing = (id: string) => {
+    setPlacing(null);
+    requestAnimationFrame(() => placeBtn.current.get(id)?.focus());
+  };
   const [filter, setFilter] = useState<LedgerFilter>('all');
   const [drawer, setDrawer] = useState(!!csvOpen || state.transactions.length === 0);
   const drawerRef = useRef<HTMLDetailsElement>(null);
@@ -888,10 +898,40 @@ export function LedgerView({ state, d, onSetCategory, onDelete, onConfig, onImpo
                     ))}
                   </select>
                 }
+                place={t.location}
                 actions={
-                  <button type="button" className="btn tiny alt" aria-label={`Delete ${t.description}`} onClick={() => onDelete(t.id)}>
-                    Remove
-                  </button>
+                  <>
+                    {onSetLocation && (
+                      <button
+                        type="button"
+                        ref={(el) => void (el ? placeBtn.current.set(t.id, el) : placeBtn.current.delete(t.id))}
+                        className="btn tiny alt loc-btn"
+                        aria-label={`${t.location ? 'Edit' : 'Set'} location for ${t.description}`}
+                        aria-expanded={placing === t.id}
+                        onClick={() => setPlacing(placing === t.id ? null : t.id)}
+                      >
+                        {t.location ? 'Edit location' : 'Set location'}
+                      </button>
+                    )}
+                    <button type="button" className="btn tiny alt" aria-label={`Delete ${t.description}`} onClick={() => onDelete(t.id)}>
+                      Remove
+                    </button>
+                  </>
+                }
+                below={
+                  placing === t.id &&
+                  onSetLocation && (
+                    <LocationEditor
+                      description={t.description}
+                      value={t.location ?? ''}
+                      gazetteer={gazetteer}
+                      onCancel={() => closePlacing(t.id)}
+                      onSave={(text) => {
+                        onSetLocation(t.id, text);
+                        closePlacing(t.id);
+                      }}
+                    />
+                  )
                 }
               />
             ))}
@@ -1146,6 +1186,7 @@ export function SettingsView({ state, onSettings, onPersonality, onTestVoice, on
           <ul className="list privacy">
             <li>{PRIVACY_LEDGER}</li>
             <li>{PRIVACY_FILES}</li>
+            <li>{PRIVACY_LOCATION}</li>
             <li>{PRIVACY_MODEL}</li>
             <li>{PRIVACY_SPEECH}</li>
             <li>{PRIVACY_PERMISSIONS}</li>
