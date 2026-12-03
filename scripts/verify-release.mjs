@@ -169,6 +169,7 @@ const VIEWPORTS = [
   [1440, 900],
   [1280, 800],
   [390, 844],
+  [360, 800],
 ];
 const overlap = (a, b) => a.x < b.x + b.width - 0.5 && b.x < a.x + a.width - 0.5 && a.y < b.y + b.height - 0.5 && b.y < a.y + a.height - 0.5;
 
@@ -213,7 +214,7 @@ async function layoutScenario([w, h]) {
   check(`parallel ${w}x${h}: decorations do not cover captions or controls`, decorHits.length === 0, decorHits.join('; '));
   check(`parallel ${w}x${h}: no horizontal overflow`, boxes.scrollW <= boxes.innerW && boxes.panelW <= boxes.panelClient + 1, `page ${boxes.scrollW}/${boxes.innerW}, panel ${boxes.panelW}/${boxes.panelClient}`);
   const creature = boxes.out.filter((b) => b.name.startsWith('creature'));
-  const minW = w < 520 ? 300 : 200;
+  const minW = w < 520 ? Math.min(300, w * 0.8) : 200;
   check(`parallel ${w}x${h}: goblin is the focus (canvas wide enough)`, creature.length === 2 && creature.every((c) => c.width >= minW), creature.map((c) => Math.round(c.width)).join(', '));
   await ctx.close();
 }
@@ -486,7 +487,12 @@ async function csvScenarios() {
 }
 
 const fmt = (c) => `$${(c / 100).toFixed(2)}`;
-const statusFacts = (page) => page.locator('dl.facts').first().innerText();
+// The totals list lives in the Status "Details" disclosure. Open it like a user would, then read the rendered text.
+const statusFacts = async (page) => {
+  const more = page.locator('details.status-more');
+  if ((await more.count()) > 0 && !(await more.evaluate((d) => d.open))) await more.locator('summary').click();
+  return page.locator('dl.facts').first().innerText();
+};
 
 /** 4 and 5. Refund matching on the Status view and refund-aware Parallel Universe savings (full and partial). */
 async function refundScenarios() {
@@ -696,6 +702,12 @@ async function mobileNoticeScenario() {
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await page.getByRole('button', { name: 'Seal the pact' }).click({ timeout: 15000 });
   await page.waitForTimeout(600);
+  // Older notices live in the notice tray. Open it with the bell, as a user would, so every notice is on screen to measure.
+  const bell = page.locator('.dock-bell');
+  check('mobile 390x844: the notice bell is reachable and at least 24px tall', (await bell.count()) === 1 && ((await bell.boundingBox())?.height ?? 0) >= 24);
+  if ((await bell.getAttribute('aria-expanded')) !== 'true') await bell.click();
+  await page.getByRole('region', { name: 'Haunted notices' }).waitFor();
+  await page.waitForTimeout(600); // let the tray's short entrance finish before measuring and the screenshot
   const notices = await page.evaluate(() => [...document.querySelectorAll('.notice')].map((n) => ({ text: n.querySelector('strong')?.textContent ?? n.textContent ?? '', h: n.querySelector('button')?.getBoundingClientRect().height ?? 0 })));
   const titles = notices.map((n) => n.text).join(' | ');
   check('mobile 390x844: persistent notices (gremlin evolved, badge earned) are present to measure', notices.some((n) => /Gremlin evolved/i.test(n.text)) && notices.some((n) => /Badge earned: Cold Stove Cleansed/.test(n.text)), titles);
@@ -721,6 +733,19 @@ async function viewportScenarios() {
     };
     await snap('console');
     check(`viewport ${w}x${h}: console has no horizontal overflow`, (await overflow()) <= 0, `${await overflow()}px`);
+    // The creature is the star: on load of the possessed demo, notices and the possession panel must not push it below the fold.
+    const pet = await page.evaluate(() => {
+      const r = document.querySelector('.screen .pet-canvas')?.getBoundingClientRect();
+      const possessed = !!document.querySelector('section[aria-label="Possession"]');
+      const btns = [...document.querySelectorAll('.buttons .cbtn')].map((e) => e.getBoundingClientRect());
+      const row = btns.length ? { n: btns.length, top: Math.round(Math.min(...btns.map((b) => b.top))), bottom: Math.round(Math.max(...btns.map((b) => b.bottom))), right: Math.round(Math.max(...btns.map((b) => b.right))) } : null;
+      return r ? { top: Math.round(r.top), bottom: Math.round(r.bottom), left: Math.round(r.left), right: Math.round(r.right), vh: window.innerHeight, vw: window.innerWidth, possessed, row } : null;
+    });
+    const petDetail = pet ? `canvas ${pet.left},${pet.top} to ${pet.right},${pet.bottom} in ${pet.vw}x${pet.vh}, possession panel ${pet.possessed ? 'shown' : 'absent'}` : 'no canvas';
+    if (w < 520) check(`viewport ${w}x${h}: the device screen starts within the first viewport (canvas top < viewport height)`, !!pet && pet.possessed && pet.top >= 0 && pet.top < pet.vh, petDetail);
+    else check(`viewport ${w}x${h}: the whole creature canvas is in the first viewport with the possession panel showing (canvas bottom <= viewport height)`, !!pet && pet.possessed && pet.top >= 0 && pet.bottom <= pet.vh && pet.right <= pet.vw, petDetail);
+    // Desktop: the six device buttons sit in the same first viewport as the whole canvas.
+    if (w >= 520) check(`viewport ${w}x${h}: all six device buttons are in the first viewport with the canvas (button row bottom <= viewport height)`, !!pet?.row && pet.row.n === 6 && pet.row.top >= 0 && pet.row.bottom <= pet.vh && pet.row.right <= pet.vw, pet?.row ? `${pet.row.n} buttons, ${pet.row.top} to ${pet.row.bottom} in ${pet.vw}x${pet.vh}` : 'no buttons');
     const consoleButtons = ['Interact', 'Inspect', 'Grimoire', 'Ritual'];
     const reachable = [];
     for (const b of consoleButtons) reachable.push(await page.getByRole('button', { name: b, exact: true }).isVisible());
@@ -743,8 +768,142 @@ async function viewportScenarios() {
     check(`viewport ${w}x${h}: settings has no horizontal overflow`, (await overflow()) <= 0);
     if (w < 520) {
       const small = await page.evaluate(() => [...document.querySelectorAll('button, .tab, input, select, textarea')].filter((e) => e.offsetParent && e.getBoundingClientRect().width > 0 && e.getBoundingClientRect().height < 24 && e.type !== 'checkbox' && e.type !== 'range').length);
-      check('mobile 390x844: interactive controls are at least 24px tall', small === 0, `${small} smaller`);
+      check(`mobile ${w}x${h}: interactive controls are at least 24px tall`, small === 0, `${small} smaller`);
     }
+    await ctx.close();
+  }
+}
+
+/** Possession Lunge at two viewports and mocked speech engines. SIMULATED: no audio is produced or heard. */
+async function lungeAndVoiceScenarios() {
+  const setSettings = async (page, patch) => {
+    await page.evaluate(([k, p]) => {
+      const s = JSON.parse(localStorage.getItem(k));
+      s.extras.game.settings = { ...s.extras.game.settings, ...p };
+      localStorage.setItem(k, JSON.stringify(s));
+    }, [KEY, patch]);
+    await page.reload();
+    await page.getByText('Ledger status').waitFor();
+  };
+  for (const [w, h] of [[1280, 800], [360, 800]]) {
+    const { ctx, page } = await newPage(w, h);
+    watch(page, `lunge ${w}`);
+    await quickDemo(page);
+    await setSettings(page, { horror: 2, reducedMotion: false, effects: 'full' });
+    await addExpense(page, 'Fictional Lunge Latte', '12.00');
+    check(`lunge ${w}x${h}: feeding a possessed creature triggers a full lunge`, await appears(page.locator('.lunge.lunge-full')));
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(150);
+    check(`lunge ${w}x${h}: Escape dismisses it`, (await page.locator('.lunge').count()) === 0);
+    await addExpense(page, 'Fictional Lunge Tea', '3.00');
+    await page.waitForTimeout(400);
+    check(`lunge ${w}x${h}: the 90 s cooldown stops a second lunge`, (await page.locator('.lunge').count()) === 0);
+    await page.waitForTimeout(700);
+    const state = await page.evaluate(() => {
+      const c = document.querySelector('.screen canvas');
+      c.scrollIntoView({ block: 'center' });
+      const r = c.getBoundingClientRect();
+      const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return { overlay: !!document.querySelector('.lunge, .screen.lunging'), top: top?.tagName, pe: getComputedStyle(c).pointerEvents, op: getComputedStyle(c).opacity };
+    });
+    check(`lunge ${w}x${h}: no stuck overlay, canvas on top, pointer events and opacity restored`, !state.overlay && state.top === 'CANVAS' && state.pe !== 'none' && state.op === '1', JSON.stringify(state));
+    const box = await page.locator('.screen canvas').first().boundingBox();
+    let inspected = false;
+    for (let fy = 0.1; fy < 0.95 && !inspected; fy += 0.08) for (let fx = 0.1; fx < 0.95 && !inspected; fx += 0.08) {
+      await page.mouse.click(box.x + box.width * fx, box.y + box.height * fy);
+      inspected = (await page.locator('.cbtn.active', { hasText: 'Inspect' }).count()) > 0;
+    }
+    check(`lunge ${w}x${h}: after the lunge a click on a body part still opens its mutation card`, inspected);
+    await ctx.close();
+  }
+  for (const [name, patch, cls] of [['horror 0', { horror: 0 }, null], ['horror 1', { horror: 1 }, 'lunge-full'], ['reduced motion setting', { reducedMotion: true }, 'lunge-still'], ['calm effects', { effects: 'calm' }, 'lunge-still']]) {
+    const { ctx, page } = await newPage();
+    watch(page, `lunge ${name}`);
+    await quickDemo(page);
+    await setSettings(page, { horror: 2, reducedMotion: false, effects: 'full', ...patch });
+    await addExpense(page, 'Fictional Lunge Latte', '12.00');
+    await page.waitForTimeout(500);
+    const got = (await page.locator('.lunge').count()) ? await page.locator('.lunge').getAttribute('class') : null;
+    check(`lunge setting (${name}): ${cls ?? 'no lunge'}`, cls ? !!got && got.includes(cls) : got === null, String(got));
+    if (cls === 'lunge-still') {
+      const anim = await page.evaluate(() => getComputedStyle(document.querySelector('.lunge-body')).animationName);
+      check(`lunge setting (${name}): nothing animates`, anim === 'none', anim);
+    }
+    await ctx.close();
+  }
+  // Mocked speechSynthesis: the engine never ends an utterance, throws, or does not exist.
+  const mock = (mode) => `(() => {
+    const mode = ${JSON.stringify(mode)};
+    window.__spoken = []; window.__cancels = 0;
+    if (mode === 'missing') { delete window.speechSynthesis; delete window.SpeechSynthesisUtterance; delete window.SpeechRecognition; delete window.webkitSpeechRecognition; delete window.AudioContext; delete window.webkitAudioContext; return; }
+    const voices = [{ voiceURI: 'v-a', name: 'Alpha', lang: 'en-US', localService: true, default: true }, { voiceURI: 'v-b', name: 'Beta', lang: 'en-GB', localService: true, default: false }];
+    window.SpeechSynthesisUtterance = class { constructor(t) { this.text = t; } };
+    Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: { getVoices: () => voices, cancel() { window.__cancels++; }, addEventListener() {}, removeEventListener() {},
+      speak(u) {
+        if (mode === 'throws') throw new Error('speak boom');
+        window.__spoken.push({ text: u.text, voice: u.voice && u.voice.voiceURI });
+        setTimeout(() => u.onstart && u.onstart(), 10);
+        if (mode === 'normal') setTimeout(() => u.onend && u.onend(), 400);
+      } } });
+  })()`;
+  for (const mode of ['normal', 'never-ends', 'throws', 'missing']) {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    await ctx.addInitScript(mock(mode === 'never-ends' ? 'noend' : mode));
+    const page = await ctx.newPage();
+    const errs = [];
+    page.on('pageerror', (e) => errs.push(e.message));
+    watch(page, `voice ${mode}`);
+    await quickDemo(page);
+    await page.locator('.tab', { hasText: 'Settings' }).click();
+    const speakToggle = page.getByLabel(/Creature speaks aloud/);
+    check(`voice (${mode}, simulated): the app boots and Settings shows the speech toggle`, (await speakToggle.count()) === 1);
+    if (mode === 'missing') {
+      check('voice (missing APIs, simulated): Settings says speech is unsupported and there is no voice picker', (await page.getByText(/no speech synthesis/).count()) > 0 && (await page.locator('label', { hasText: 'Automatic' }).count()) === 0);
+      await page.getByRole('button', { name: 'Interact', exact: true }).click();
+      await page.getByRole('button', { name: /Ask it to talk/ }).click();
+      await page.getByRole('button', { name: /^Sound: on/ }).click();
+      await page.getByRole('button', { name: /^Sound: off/ }).click();
+      await addExpense(page, 'Fictional Missing Api', '4.00');
+      check('voice (missing APIs, simulated): talk, mute toggle and add expense work without speechSynthesis, SpeechRecognition or AudioContext', errs.length === 0, errs.join(' | '));
+      await ctx.close();
+      continue;
+    }
+    await speakToggle.check();
+    if (mode === 'normal') {
+      const sel = page.locator('label', { hasText: 'Automatic' }).locator('select');
+      await sel.selectOption('v-b');
+      await page.reload();
+      await page.getByText('Ledger status').waitFor();
+      await page.locator('.tab', { hasText: 'Settings' }).click();
+      check('voice (simulated): the chosen voice persists across a reload', (await page.locator('label', { hasText: 'Automatic' }).locator('select').inputValue()) === 'v-b');
+      await page.getByRole('button', { name: 'Test voice' }).click();
+      await page.waitForTimeout(150);
+      const spoken = await page.evaluate(() => window.__spoken);
+      check('voice (simulated): Test voice hands the chosen voice to the engine', spoken.length > 0 && spoken.every((x) => x.voice === 'v-b'), JSON.stringify(spoken.slice(0, 1)));
+      const before = await page.evaluate(() => window.__cancels);
+      await page.getByRole('button', { name: /^Sound: on/ }).click();
+      await page.waitForTimeout(100);
+      check('voice (simulated): muting cancels speech and clears the speaking indicator', (await page.evaluate(() => window.__cancels)) > before && !/^speaking/i.test(await page.locator('.speaking-ind').innerText().catch(() => '')));
+    } else {
+      await page.getByRole('button', { name: 'Test voice' }).click();
+      await page.waitForTimeout(100);
+      if (mode === 'never-ends') {
+        check('voice (never-ends engine, simulated): the speaking indicator comes on', /^speaking/i.test(await page.locator('.speaking-ind').innerText()));
+        // Idle chatter may start a new line later, so look for any moment with the indicator off within the stall window.
+        let off = false;
+        for (let i = 0; i < 20 && !off; i++) {
+          await page.waitForTimeout(1000);
+          off = !/^speaking/i.test(await page.locator('.speaking-ind').innerText());
+        }
+        check('voice (never-ends engine, simulated): the indicator clears by itself', off);
+      } else {
+        check('voice (speak throws, simulated): no uncaught error and the indicator never sticks', errs.length === 0 && !/^speaking/i.test(await page.locator('.speaking-ind').innerText()), errs.join(' | '));
+      }
+    }
+    await page.getByRole('button', { name: 'Interact', exact: true }).click();
+    await page.getByRole('button', { name: /Ask it to talk/ }).click();
+    await page.waitForTimeout(300);
+    check(`voice (${mode}, simulated): Talk still works and raised no uncaught error`, (await page.locator('.bubble').count()) === 1 && errs.length === 0, errs.join(' | '));
     await ctx.close();
   }
 }
@@ -767,6 +926,7 @@ try {
   await tabNavigationScenario();
   await mobileNoticeScenario();
   await viewportScenarios();
+  await lungeAndVoiceScenarios();
 } finally {
   await browser.close();
   await server?.close();

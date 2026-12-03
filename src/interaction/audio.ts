@@ -11,6 +11,7 @@ let audio: AudioLike | null = null;
 let drone: { osc: OscillatorNode[]; gain: GainNode } | null = null;
 let muted = false;
 let unlocked = false;
+let sfxOn = true;
 
 /**
  * Call from a real user gesture (pointer, key or a button handler). Until then no AudioContext is
@@ -33,6 +34,20 @@ export function resetAudioForTests(): void {
   audio = null;
   unlocked = false;
   muted = false;
+  sfxOn = true;
+}
+
+/**
+ * Sound effects and the ambient hum, separately from mute. Off means no beeps, chimes or drone; speech is not
+ * affected. Mute still silences everything.
+ */
+export function setSfxEnabled(on: boolean): void {
+  sfxOn = on;
+  if (!on) stopAmbient();
+}
+
+export function sfxEnabled(): boolean {
+  return sfxOn;
 }
 
 function ensure(): AudioLike | null {
@@ -76,7 +91,7 @@ function tone(freq: number, dur: number, type: OscillatorType, vol: number, dela
 }
 
 export function playSfx(kind: Sfx): void {
-  if (muted) return;
+  if (muted || !sfxOn) return;
   switch (kind) {
     case 'blip':
       tone(660, 0.07, 'square', 0.12);
@@ -108,7 +123,7 @@ export function playSfx(kind: Sfx): void {
 
 /** Two detuned low oscillators. Starts only after a user gesture, and only when not muted. */
 export function startAmbient(): void {
-  if (muted || drone) return;
+  if (muted || !sfxOn || drone) return;
   const a = ensure();
   if (!a) return;
   const gain = a.ctx.createGain();

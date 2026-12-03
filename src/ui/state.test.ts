@@ -56,3 +56,28 @@ describe('game state', () => {
     expect(again.state.grimoire.evolutions.length).toBe(r.state.grimoire.evolutions.length);
   });
 });
+
+describe('optional settings added by the console redesign', () => {
+  const legacy = { muted: true, reducedMotion: false, horror: 1, voice: true };
+  const saveWith = (settings: unknown) => {
+    const kv = memoryKv();
+    const store = createStore(kv);
+    const g = toAppData({ ...demoState(), settings: legacy as never }, NOW);
+    store.save({ ...g, extras: { game: { ...(g.extras.game as object), settings } } });
+    return createStore(kv).load();
+  };
+
+  it('older saved settings without the new fields still load unchanged and save back unchanged', () => {
+    const data = saveWith(legacy);
+    const g = fromAppData(data, NOW);
+    expect(g.settings).toEqual(legacy);
+    expect((toAppData(g, NOW).extras.game as { settings: unknown }).settings).toEqual(legacy);
+  });
+
+  it('keeps valid new fields and drops malformed ones without touching the old fields', () => {
+    const good = fromAppData(saveWith({ ...legacy, voiceURI: 'v-1', sfx: false, effects: 'calm', largeText: true, chatter: false }), NOW);
+    expect(good.settings).toEqual({ ...legacy, voiceURI: 'v-1', sfx: false, effects: 'calm', largeText: true, chatter: false });
+    const bad = fromAppData(saveWith({ ...legacy, voiceURI: 7, sfx: 'yes', effects: 'max', largeText: 1, chatter: null }), NOW);
+    expect(bad.settings).toEqual(legacy);
+  });
+});

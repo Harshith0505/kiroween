@@ -49,7 +49,8 @@ describe('Feed the Goblin', () => {
 });
 
 describe('motion effects stylesheet', () => {
-  const css = readFileSync('src/ui/styles.css', 'utf8');
+  // The stylesheet was split into styles.css (tokens), console.css (device, motion) and screens.css; check all of them.
+  const css = ['styles.css', 'console.css', 'screens.css', 'haunt.css'].map((f) => readFileSync(`src/ui/${f}`, 'utf8')).join('\n');
   it('gates glitch and shake on reduced motion and horror 0', () => {
     const rule = css.split('\n').find((l) => l.includes('animation: crt-glitch 9s')) ?? '';
     const selectors = rule.split('{')[0].split(',');

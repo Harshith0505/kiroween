@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { generateLine, buildIncidentReport } from '../dialogue';
+import { generateLine, buildIncidentReport, PERSONALITIES } from '../dialogue';
 import { rollEvents } from '../events';
 import type { GameEvent } from '../events';
 import { setMerchantCategory } from '../finance';
 import type { Transaction } from '../finance';
 import { addDiary, emptyGrimoire } from '../grimoire';
-import { startAmbient, playSfx, setMuted, stopAmbient, stopSpeaking, getVoiceProvider, unlockAudio } from '../interaction';
+import { audioUnlocked, startAmbient, playSfx, setMuted, setSfxEnabled, stopAmbient, stopSpeaking, getVoiceProvider, onSpeakingChange, unlockAudio } from '../interaction';
 import { applyAction, claimShred, createPet, catchUp, emptyMiniGame, moodBaseline } from '../pet';
-import type { CareAction, PetState } from '../pet';
+import type { CareAction, PetState, Stage } from '../pet';
 import type { Pact } from '../ritual';
 import { browserStore, LockUnavailableError, StaleGenerationError } from '../storage';
 import type { AppData, DataStore, ResetOutcome } from '../storage';
@@ -19,27 +19,57 @@ import { GrimoireView, InspectView, InteractView, LedgerView, SettingsView, Stat
 import { ParallelView } from './ParallelView';
 import { RitualView } from './RitualView';
 import { EscapeFx } from './EscapeFx';
+import { PossessionLunge } from './PossessionLunge';
+import { NoticeDock } from './Notices';
+import { IncidentFile } from './CaseFile';
+import type { Notice } from './Notices';
+import { Icon } from './Icons';
+import { Backdrop, BezelDrips, DeviceDeco, LogoDrips, Peeker } from './Haunt';
+import type { HauntPoke } from './Haunt';
+import type { IconName } from './Icons';
+import { claimLunge, lungeLine, lungeMode, lungeReason } from './lunge';
 import { downloadBlob } from './download';
+import { formatMoney } from '../util';
 import { LINES, pickLine, titleOf } from './lines';
 import { addTransaction, defaultState, derive, fromAppData, recompute, todayIso, toAppData } from './state';
 import type { GameState } from './state';
 import './styles.css';
+import './console.css';
+import './screens.css';
+import './haunt.css';
 
 type View = 'status' | 'interact' | 'inspect' | 'grimoire' | 'ritual' | 'add' | 'ledger' | 'parallel' | 'settings';
 
-const TABS: { id: View; label: string }[] = [
-  { id: 'status', label: 'Status' },
-  { id: 'add', label: 'Add expense' },
-  { id: 'ledger', label: 'Ledger' },
-  { id: 'parallel', label: 'Parallel Universe' },
-  { id: 'settings', label: 'Settings' },
+const TABS: { id: View; label: string; icon: IconName; tip: string }[] = [
+  { id: 'status', label: 'Status', icon: 'status', tip: 'Status: this month in numbers and what the creature is reacting to' },
+  { id: 'add', label: 'Add expense', icon: 'add', tip: 'Add expense: type in one purchase or refund by hand' },
+  { id: 'ledger', label: 'Ledger', icon: 'ledger', tip: 'Ledger: every transaction, categories and CSV import' },
+  { id: 'parallel', label: 'Parallel Universe', icon: 'parallel', tip: 'Parallel Universe: a hypothetical creature if you spent less' },
+  { id: 'settings', label: 'Settings', icon: 'settings', tip: 'Settings: creature, audio, accessibility, budget and your data' },
 ];
 
-interface Notice {
-  id: string;
-  title: string;
-  text: string;
-  fictional?: boolean;
+/** Panel heading per view, used by the "you are here" trail. */
+/** Lines for the decorative backdrop Easter eggs. Flavour only: they never mention or change real numbers. */
+const SCENERY_LINES = {
+  moon: ['Stop poking the moon. It has a lease.', 'The moon saw your receipts too.', 'Shh. The moon is counting your subscriptions.', 'You woke the moon. It wants a refund.'],
+  cabinet: ['INSERT DEBT TO CONTINUE. Kidding. Mostly.', 'That cabinet ate my last coin in 1994.', 'HIGH SCORE: whoever spent the least. Not you.', 'Player 2 has been waiting since the last payday.'],
+};
+
+const VIEW_TITLE: Record<View, string> = { status: 'Status', interact: 'Interact', inspect: 'Inspect', grimoire: 'Grimoire', ritual: 'Ritual', add: 'Add expense', ledger: 'Ledger', parallel: 'Parallel Universe', settings: 'Settings' };
+
+/** Each personality speaks in its own bubble style and label. */
+const BUBBLE_LABEL: Record<string, string> = {
+  'sarcastic-accountant': 'Ledger note',
+  'chaotic-goblin': 'Goblin screech',
+  'passive-aggressive-ghost': 'A gentle reminder',
+  'dramatic-victorian-demon': 'A proclamation',
+  'corporate-lich': 'Memo from the Lich',
+};
+
+interface LungeState {
+  line: string;
+  mode: 'full' | 'still';
+  origin: DOMRect | null;
 }
 
 export function App({ store: injected }: { store?: DataStore }) {
@@ -55,10 +85,27 @@ export function App({ store: injected }: { store?: DataStore }) {
   const [ritualFor, setRitualFor] = useState<string | null>(null);
   const [bubble, setBubble] = useState('');
   const [notices, setNotices] = useState<Notice[]>([]);
+  const [toastId, setToastId] = useState<string | null>(null);
+  const [trayOpen, setTrayOpen] = useState(false);
   const [dismissed, setDismissed] = useState(false);
   const [showReport, setShowReport] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
   const [shaking, setShaking] = useState(false);
+  const [lunge, setLunge] = useState<LungeState | null>(null);
+  const [speaking, setSpeakingUi] = useState(false);
+  const [chatty, setChatty] = useState(false);
+  const [reactKey, setReactKey] = useState(0);
+  const [celebrate, setCelebrate] = useState(false);
+  const [csvOpen, setCsvOpen] = useState(false);
+  /** The claim-form stamp: a short "filed" mark on the panel after a transaction is added. Presentational only. */
+  const [filed, setFiled] = useState<{ key: number; text: string } | null>(null);
+  const filedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const panelBodyRef = useRef<HTMLDivElement>(null);
+  const chattyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const celebrateTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const screenRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLElement>(null);
+  const prevStage = useRef<Stage | null>(null);
   const pokes = useRef<number[]>([]);
   const counter = useRef(0);
   const booted = useRef(false);
@@ -83,13 +130,64 @@ export function App({ store: injected }: { store?: DataStore }) {
     const next = { ...s, dialogueLog: [...s.dialogueLog, text].slice(-60) };
     gameRef.current = next;
     setGameRaw(next);
-    if (s.settings.voice && !s.settings.muted) getVoiceProvider().speak(text, s.pet.personality);
+    if (s.settings.voice && !s.settings.muted) getVoiceProvider().speak(text, s.pet.personality, { voiceURI: s.settings.voiceURI });
+    // The mouth flaps briefly for every new line, spoken aloud or not.
+    setChatty(true);
+    if (chattyTimer.current) clearTimeout(chattyTimer.current);
+    chattyTimer.current = setTimeout(() => setChatty(false), Math.min(2600, 500 + text.length * 22));
   }, []);
 
-  const notify = useCallback((n: Notice) => setNotices((l) => [n, ...l.filter((x) => x.id !== n.id)].slice(0, 4)), []);
+  /** Easter egg: poking the moon or the DEBT-MAN cabinet in the backdrop. A squeak and a line, nothing else changes. */
+  const pokes2 = useRef(0);
+  const pokeScenery = useCallback(
+    (what: HauntPoke) => {
+      const i = pokes2.current++;
+      playSfx(what === 'moon' ? 'creak' : 'blip');
+      say(what === 'moon' ? SCENERY_LINES.moon[i % SCENERY_LINES.moon.length] : SCENERY_LINES.cabinet[i % SCENERY_LINES.cabinet.length]);
+    },
+    [say],
+  );
+
+  /** Short celebration on the device for artifacts, badges and good evolutions. Presentational only. */
+  const party = useCallback(() => {
+    setCelebrate(true);
+    if (celebrateTimer.current) clearTimeout(celebrateTimer.current);
+    celebrateTimer.current = setTimeout(() => setCelebrate(false), 1600);
+  }, []);
+
+  /** Possession Lunge. Gated by horror, motion settings and a 90 s in-memory cooldown. Never touches game state. */
+  const requestLunge = useCallback((seed: string) => {
+    const s = gameRef.current;
+    if (!s.onboarded) return;
+    const mode = lungeMode(s.settings);
+    if (mode === 'off' || !claimLunge(Date.now())) return;
+    const line = lungeLine(seed);
+    setLunge({ line, mode, origin: screenRef.current?.getBoundingClientRect() ?? null });
+    playSfx('glitch');
+    if (mode === 'full') setTimeout(() => playSfx('bad'), 1500);
+    if (s.settings.voice && !s.settings.muted) getVoiceProvider().speak(line, s.pet.personality, { voiceURI: s.settings.voiceURI });
+  }, []);
+
+  /** New notices go to the top of the tray (newest first, the last 12 kept) and the newest one shows in the toast slot. */
+  const notify = useCallback((n: Notice) => {
+    setNotices((l) => [{ ...n, read: false }, ...l.filter((x) => x.id !== n.id)].slice(0, 12));
+    setToastId(n.id);
+  }, []);
+  // The toast slot is brief: after 9 s the notice retires to the tray (still unread there).
+  useEffect(() => {
+    if (!toastId) return;
+    const t = setTimeout(() => setToastId(null), 9000);
+    return () => clearTimeout(t);
+  }, [toastId]);
+  const dismissNotice = useCallback((id: string) => setNotices((l) => l.filter((x) => x.id !== id)), []);
+  const toggleTray = useCallback(() => {
+    setTrayOpen((o) => !o);
+    setNotices((l) => (l.some((x) => !x.read) ? l.map((x) => ({ ...x, read: true })) : l));
+  }, []);
 
   const afterRecompute = useCallback(
     (r: ReturnType<typeof recompute>) => {
+      if (r.awarded.length > 0 || r.badges.length > 0 || (r.evolved && r.state.pet.stage !== 'possession')) party();
       for (const a of r.awarded) {
         notify({ id: `art-${a.id}`, title: `Artifact found: ${a.name}`, text: a.description });
         playSfx('chime');
@@ -104,7 +202,7 @@ export function App({ store: injected }: { store?: DataStore }) {
         playSfx(stage === 'ghost' ? 'good' : 'creak');
       }
     },
-    [notify],
+    [notify, party],
   );
 
   const runEvents = useCallback(
@@ -124,8 +222,9 @@ export function App({ store: injected }: { store?: DataStore }) {
         setShaking(true);
         setTimeout(() => setShaking(false), 650);
       }
+      if (lungeReason({ stage: s.pet.stage, events: evs.map((e) => e.kind) })) requestLunge(`event|${evs[0].id}`);
     },
-    [notify],
+    [notify, requestLunge],
   );
 
   // Boot: catch up, sync, greet, maybe haunt.
@@ -229,8 +328,42 @@ export function App({ store: injected }: { store?: DataStore }) {
   useEffect(() => {
     setMuted(game.settings.muted);
     if (game.settings.muted) stopAmbient();
-    if (!game.settings.voice) stopSpeaking();
+    if (!game.settings.voice || game.settings.muted) stopSpeaking();
   }, [game.settings.muted, game.settings.voice]);
+
+  // Sound effects switch, separate from mute. Turning it back on resumes the hum only if audio was already unlocked.
+  const sfxOn = game.settings.sfx !== false;
+  useEffect(() => {
+    setSfxEnabled(sfxOn);
+    const g = gameRef.current;
+    if (sfxOn && audioUnlocked() && !g.settings.muted && g.settings.horror > 0 && g.onboarded) startAmbient();
+  }, [sfxOn]);
+
+  useEffect(() => onSpeakingChange(setSpeakingUi), []);
+  useEffect(
+    () => () => {
+      if (chattyTimer.current) clearTimeout(chattyTimer.current);
+      if (celebrateTimer.current) clearTimeout(celebrateTimer.current);
+      if (filedTimer.current) clearTimeout(filedTimer.current);
+    },
+    [],
+  );
+
+  // Lunge trigger (a): the stage moves into possession during this session. The first stage seen after boot or
+  // hatching is only a baseline, so loading a possessed save or hatching never lunges.
+  useEffect(() => {
+    if (!game.onboarded) {
+      prevStage.current = null;
+      return;
+    }
+    const prev = prevStage.current;
+    prevStage.current = game.pet.stage;
+    if (prev === null) {
+      prevStage.current = gameRef.current.pet.stage;
+      return;
+    }
+    if (lungeReason({ prevStage: prev, stage: game.pet.stage })) requestLunge(`stage|${game.pet.name}|${Date.now()}`);
+  }, [game.onboarded, game.pet.stage, game.pet.name, requestLunge]);
 
   // Audio is created only after an intentional interaction (pointer or key), never at page load or on saved-session startup.
   // The ambient hum then starts only when sound is on, the creature is hatched and scares are not off.
@@ -256,6 +389,7 @@ export function App({ store: injected }: { store?: DataStore }) {
       counter.current++;
       if (s.pet.sleeping) return setBubble('zzz...');
       if (counter.current % 4 === 0) runEvents(`tick|${Date.now()}`);
+      if (s.settings.chatter === false) return;
       const dd = derive(s, todayIso(Date.now()));
       const line = generateLine({ analysis: dd.ctx, stage: s.pet.stage, mutations: dd.mutations }, s.pet.personality, `idle|${Date.now()}|${counter.current}`, s.recentLines);
       gameRef.current = { ...gameRef.current, recentLines: [...s.recentLines, line.id].slice(-8) };
@@ -268,11 +402,17 @@ export function App({ store: injected }: { store?: DataStore }) {
     if (game.pet.stage !== 'possession') setDismissed(false);
   }, [game.pet.stage]);
 
+  // The panel scrolls inside itself on desktop: start each view at its top.
+  useEffect(() => {
+    if (panelBodyRef.current) panelBodyRef.current.scrollTop = 0;
+  }, [view]);
+
   const setSettings = (p: Partial<GameState['settings']>) => commit((s) => ({ ...s, settings: { ...s.settings, ...p } }));
 
   const act = (a: CareAction) => {
     const cur = gameRef.current;
     const now = Date.now();
+    if (a !== 'sleep' && a !== 'wake') setReactKey((k) => k + 1);
     if (a === 'poke') {
       pokes.current = [...pokes.current.filter((t) => now - t < 6000), now];
       const annoyed = pokes.current.length >= 4;
@@ -317,6 +457,7 @@ export function App({ store: injected }: { store?: DataStore }) {
   };
 
   const addTx = (tx: Transaction) => {
+    const before = gameRef.current.pet.stage;
     let reaction = '';
     const r = commit((s) => {
       const res = addTransaction(s, tx, Date.now());
@@ -327,8 +468,33 @@ export function App({ store: injected }: { store?: DataStore }) {
     playSfx(tx.amountCents < 0 && tx.category !== 'transfer' ? 'bad' : 'good');
     const spendLine = r.derived.ctx.txs.some((t) => t.id === tx.id) ? '' : ' It falls outside the current period.';
     say(`${reaction}${spendLine}`);
+    // Lunge trigger (b): feeding it while it is already possessed. Moving into possession is trigger (a).
+    if (lungeReason({ prevStage: before, stage: r.state.pet.stage, added: true }) === 'fed') requestLunge(`fed|${tx.id}`);
     runEvents(`add|${tx.id}`);
     setView('status');
+    setFiled({ key: Date.now(), text: `${tx.description} · ${formatMoney(tx.amountCents)}` });
+    if (filedTimer.current) clearTimeout(filedTimer.current);
+    filedTimer.current = setTimeout(() => setFiled(null), 2200);
+  };
+
+  /** Navigate from a button. On narrow screens the panel sits below the console, so bring it into view. */
+  const go = (v: View) => {
+    setCsvOpen(false);
+    setView(v);
+    const narrow = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 860px)').matches;
+    if (narrow) requestAnimationFrame(() => panelRef.current?.scrollIntoView?.({ block: 'start', behavior: reduced ? 'auto' : 'smooth' }));
+  };
+
+  const backToConsole = () => {
+    setView('status');
+    const narrow = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 860px)').matches;
+    if (narrow) requestAnimationFrame(() => screenRef.current?.scrollIntoView?.({ block: 'center', behavior: reduced ? 'auto' : 'smooth' }));
+  };
+
+  const testVoice = () => {
+    const s = gameRef.current;
+    unlockAudio();
+    getVoiceProvider().speak(`I am ${s.pet.name}. This is how I sound. Try not to feed me.`, s.pet.personality, { voiceURI: s.settings.voiceURI });
   };
 
   const openPart = (layer: string) => {
@@ -420,16 +586,7 @@ export function App({ store: injected }: { store?: DataStore }) {
   if (!game.onboarded) {
     return (
       <Shell game={game} reduced={reduced}>
-      {deletedElsewhere && (
-        <div className="notices" role="alert">
-          <div className="notice fake">
-            All data was deleted in another tab. This tab did not save anything. Start again below.
-            <button type="button" className="btn tiny alt" onClick={() => setDeletedElsewhere(false)}>
-              Dismiss
-            </button>
-          </div>
-        </div>
-      )}
+      {deletedElsewhere && <DeletedElsewhere onDismiss={() => setDeletedElsewhere(false)} />}
       {recovery && (
         <RecoveryNotice
           store={store}
@@ -467,98 +624,99 @@ export function App({ store: injected }: { store?: DataStore }) {
   const possessed = pet.stage === 'possession' && !dismissed && game.settings.horror > 0;
   const layers = d.mutations.flatMap((m) => m.layers);
   const report = buildIncidentReport({ analysis: d.ctx, stage: pet.stage, mutations: d.mutations });
-  const buttons: { label: string; on: () => void; active?: boolean; pressed?: boolean }[] = [
-    { label: 'Interact', on: () => setView('interact'), active: view === 'interact' },
-    { label: 'Inspect', on: () => setView('inspect'), active: view === 'inspect' },
-    { label: 'Grimoire', on: () => setView('grimoire'), active: view === 'grimoire' },
-    { label: 'Ritual', on: () => (setRitualFor(null), setView('ritual')), active: view === 'ritual' },
-    { label: pet.sleeping ? 'Wake' : 'Sleep', on: onSleep, pressed: pet.sleeping },
-    { label: game.settings.muted ? 'Sound: off' : 'Sound: on', on: onSound, pressed: game.settings.muted },
+  const buttons: { label: string; icon: IconName; tip: string; on: () => void; active?: boolean; pressed?: boolean; kind: 'view' | 'toggle' }[] = [
+    { label: 'Interact', icon: 'interact', tip: 'Feed, comfort, poke or play with the creature', on: () => go('interact'), active: view === 'interact', kind: 'view' },
+    { label: 'Inspect', icon: 'inspect', tip: 'See each mutation, the body part it grew on and the transactions behind it', on: () => go('inspect'), active: view === 'inspect', kind: 'view' },
+    { label: 'Grimoire', icon: 'grimoire', tip: 'The journal: evidence, evolutions, pacts, artifacts, badges and the share card', on: () => go('grimoire'), active: view === 'grimoire', kind: 'view' },
+    { label: 'Ritual', icon: 'ritual', tip: 'Exorcise a mutation by pledging a real recovery action', on: () => (setRitualFor(null), go('ritual')), active: view === 'ritual', kind: 'view' },
+    { label: pet.sleeping ? 'Wake' : 'Sleep', icon: pet.sleeping ? 'wake' : 'sleep', tip: pet.sleeping ? 'Wake the creature up' : 'Put the creature to sleep (it stops walking and talking)', on: onSleep, pressed: pet.sleeping, kind: 'toggle' },
+    { label: game.settings.muted ? 'Sound: off' : 'Sound: on', icon: game.settings.muted ? 'soundOff' : 'soundOn', tip: game.settings.muted ? 'All sound is muted. Press to turn sound on' : 'Sound is on. Press to mute everything', on: onSound, pressed: game.settings.muted, kind: 'toggle' },
   ];
+  const voiceOn = game.settings.voice && !game.settings.muted;
+  const personalityName = PERSONALITIES[pet.personality]?.name ?? pet.personality;
 
   return (
-    <Shell game={game} reduced={reduced}>
-      <header className="title">
-        <h1 className="logo">DEBT GOBLIN</h1>
-        <p className="tagline">Your spending habits have come back to haunt you.</p>
-      </header>
-      {deletedElsewhere && (
-        <div className="notices" role="alert">
-          <div className="notice fake">
-            All data was deleted in another tab. This tab did not save anything. Start again below.
-            <button type="button" className="btn tiny alt" onClick={() => setDeletedElsewhere(false)}>
-              Dismiss
+    <Shell game={game} reduced={reduced} onPoke={pokeScenery}>
+      <header className="topbar">
+        <div className="title">
+          <h1 className="logo">
+            DEBT GOB<span className="flick hx">L</span>IN
+            <LogoDrips />
+          </h1>
+          <Peeker className="peek-logo" />
+          <p className="tagline">Your spending habits have come back to haunt you.</p>
+        </div>
+        <nav className="tabs" aria-label="Sections">
+          {TABS.map((t) => (
+            <button key={t.id} type="button" title={t.tip} className={`tab ${view === t.id ? 'on' : ''}`} aria-current={view === t.id ? 'page' : undefined} onClick={() => go(t.id)}>
+              <Icon name={t.icon} />
+              {t.label}
             </button>
-          </div>
-        </div>
-      )}
-      {recovery && (
-        <RecoveryNotice
-          store={store}
-          issues={recovery.issues}
-          skippedRows={skippedRows}
-          onDone={() => (store.acknowledgeRecovery(), setRecovery(null))}
-          onStartFresh={startFresh}
-        />
-      )}
-      {saveFailed && (
-        <div className="notices" role="alert">
-          <div className="notice fake">Your data could not be saved. Browser storage is full or blocked. Export your data now so nothing is lost.</div>
-        </div>
-      )}
-      {notices.length > 0 && (
-        <div className="notices" role="region" aria-label="Notices">
-          {notices.map((n) => (
-            <div key={n.id} className={`notice ${n.fictional ? 'fake' : ''}`} role="status">
-              <strong>{n.title}</strong>
-              <span>{n.text}</span>
-              <button type="button" className="btn tiny" onClick={() => setNotices((l) => l.filter((x) => x.id !== n.id))}>
-                Dismiss
-              </button>
-            </div>
           ))}
-        </div>
-      )}
-      {possessed && (
-        <section className="possession possession-brief" aria-label="Possession">
-          <h2>{pet.name.toUpperCase()} IS POSSESSED</h2>
-          <p>
-            Your spending has taken hold of it. {d.mutations.filter((m) => !m.benign).length} mutations are active. Click one on the creature, or open the details below.
-          </p>
-          <details className="incident" open={showReport} onToggle={(e) => setShowReport((e.currentTarget as HTMLDetailsElement).open)}>
-            <summary>Incident details</summary>
-            <ul className="report">
-              {report.map((l) => (
-                <li key={l}>{l}</li>
-              ))}
-            </ul>
-          </details>
-          <div className="row">
-            <button type="button" className="btn" onClick={() => (setRitualFor(null), setView('ritual'))}>
-              Begin exorcism
-            </button>
-            <button type="button" className="btn alt" onClick={() => setDismissed(true)}>
-              Dismiss
-            </button>
-          </div>
-        </section>
-      )}
+        </nav>
+      </header>
       <div className="layout">
+        <NoticeDock
+          notices={notices}
+          toastId={toastId}
+          open={trayOpen}
+          onToggle={toggleTray}
+          onDismiss={dismissNotice}
+          onDismissAll={() => (setNotices([]), setTrayOpen(false))}
+          alerts={
+            (deletedElsewhere || recovery || saveFailed) && (
+              <div className="dock-alerts">
+                {deletedElsewhere && <DeletedElsewhere onDismiss={() => setDeletedElsewhere(false)} />}
+                {recovery && (
+                  <RecoveryNotice
+                    store={store}
+                    issues={recovery.issues}
+                    skippedRows={skippedRows}
+                    onDone={() => (store.acknowledgeRecovery(), setRecovery(null))}
+                    onStartFresh={startFresh}
+                  />
+                )}
+                {saveFailed && (
+                  <div className="notices" role="alert">
+                    <div className="notice fake notice-system">
+                      <Icon name="warn" size={18} />
+                      <span>Your data could not be saved. Browser storage is full or blocked. Export your data now so nothing is lost.</span>
+                      <button type="button" className="btn tiny" onClick={exportData}>
+                        Export now
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )
+          }
+        />
         <div className="console-wrap">
+          <div className="aura" aria-hidden />
           {possessed && <EscapeFx vessel={game.vessel} reduced={reduced} />}
-          <div className={`console ${possessed ? 'broken' : ''} ${shaking ? 'shake' : ''}`}>
+          <div className={`console ${possessed ? 'broken' : ''} ${shaking ? 'shake' : ''} ${celebrate ? 'celebrate' : ''}`}>
+            <DeviceDeco />
             <div className="console-top">
               <span className="brand">GOBLINTCHI</span>
+              <span className="persona" title={`Personality: ${personalityName}. Change it in Settings, Creature.`}>
+                {personalityName}
+              </span>
               <span className="led" aria-hidden />
             </div>
             <div className="bezel">
-              <div className="screen">
+              <span className="model-mark" aria-hidden>
+                DG-13 <b>·</b> CURSED DOT MATRIX
+              </span>
+              <BezelDrips />
+              <div ref={screenRef} className={`screen ${lunge ? 'lunging' : ''}`}>
                 <PetCanvas
                   stage={pet.stage}
                   vessel={game.vessel}
                   layers={layers}
                   sleeping={pet.sleeping}
                   mood={pet.mood}
+                  energy={pet.energy}
+                  calm={game.settings.effects === 'calm'}
                   corruption={pet.corruption}
                   reducedMotion={reduced}
                   horror={game.settings.horror}
@@ -566,44 +724,119 @@ export function App({ store: injected }: { store?: DataStore }) {
                   highlight={view === 'inspect' ? (d.mutations.find((m) => m.id === selected) ?? d.mutations[0])?.layers : undefined}
                   onPart={openPart}
                   onBody={() => act('poke')}
+                  speaking={!pet.sleeping && (speaking || chatty)}
+                  paused={!!lunge}
+                  reactKey={reactKey}
                 />
-                <div className="bubble" aria-live="polite">
-                  {bubble || `${pet.name} stirs.`}
-                </div>
                 <div className="hud" aria-hidden>
                   HP {d.ctx.health.health} | {pet.stage.toUpperCase()}
                 </div>
                 <div className="scanlines" aria-hidden />
+                {celebrate && (
+                  <div className="sparkles" aria-hidden>
+                    <i />
+                    <i />
+                    <i />
+                    <i />
+                    <i />
+                    <i />
+                  </div>
+                )}
+              </div>
+              <div className={`bubble voice-${pet.personality} ${speaking ? 'speaking' : ''}`} aria-live="polite">
+                <span className="bubble-who" aria-hidden>
+                  {BUBBLE_LABEL[pet.personality] ?? personalityName}
+                  {voiceOn && (
+                    <span className="speaking-ind" title={speaking ? 'Speaking aloud with your browser voice' : 'Voice on: lines are read aloud by your browser'}>
+                      <Icon name="voice" size={12} />
+                      {speaking ? 'speaking' : 'voice on'}
+                      <i />
+                      <i />
+                      <i />
+                    </span>
+                  )}
+                </span>
+                {bubble || `${pet.name} stirs.`}
               </div>
             </div>
             <div className="buttons" role="group" aria-label="Console buttons">
               {buttons.map((b) => (
-                <button key={b.label} type="button" className={`cbtn ${b.active ? 'active' : ''}`} aria-pressed={b.pressed} onClick={b.on}>
+                <button key={b.label} type="button" title={b.tip} className={`cbtn cbtn-${b.kind} ${b.active ? 'active' : ''}`} aria-pressed={b.pressed} onClick={b.on}>
+                  <Icon name={b.icon} />
                   {b.label}
                 </button>
               ))}
             </div>
           </div>
         </div>
-        <section className="panel" aria-label="Details">
-          <nav className="tabs" aria-label="Sections">
-            {TABS.map((t) => (
-              <button key={t.id} type="button" className={`tab ${view === t.id ? 'on' : ''}`} aria-current={view === t.id ? 'page' : undefined} onClick={() => setView(t.id)}>
-                {t.label}
+        {possessed && (
+          <section className="possession possession-brief" aria-label="Possession">
+            <h2>{pet.name.toUpperCase()} IS POSSESSED</h2>
+            <p>
+              {d.mutations.filter((m) => !m.benign).length} mutations active. Tap one on the creature to see why.
+            </p>
+            <details className="incident" open={showReport} onToggle={(e) => setShowReport((e.currentTarget as HTMLDetailsElement).open)}>
+              <summary>Incident details</summary>
+              <IncidentFile lines={report} name={pet.name} stage={pet.stage} corruption={d.ctx.health.corruption} health={d.ctx.health.health} />
+            </details>
+            <div className="row">
+              <button type="button" className="btn" onClick={() => (setRitualFor(null), go('ritual'))}>
+                Begin exorcism
               </button>
-            ))}
-          </nav>
-          <div className="panel-body">
-            {view === 'status' && <StatusView state={game} d={d} today={today} onInspect={(id) => (setSelected(id), setView('inspect'))} onNav={(v) => setView(v as View)} />}
+              <button type="button" className="btn alt" onClick={() => setDismissed(true)}>
+                Dismiss
+              </button>
+            </div>
+          </section>
+        )}
+        <section ref={panelRef} className="panel" aria-label="Details">
+          <div className="panel-head">
+            <p className="trail">
+              <span className="trail-root">Console</span>
+              <span aria-hidden> / </span>
+              <span className="trail-here">{VIEW_TITLE[view]}</span>
+            </p>
+            {view !== 'status' && (
+              <button type="button" className="btn tiny alt back" onClick={backToConsole} title="Return to the status overview next to the creature">
+                <Icon name="back" size={14} />
+                Back to console
+              </button>
+            )}
+          </div>
+          <i className="panel-light hx" aria-hidden />
+          {filed && (
+            <p key={filed.key} className="filed-stamp" aria-hidden>
+              <b>Filed</b>
+              <span>{filed.text}</span>
+            </p>
+          )}
+          <div className="panel-body" ref={panelBodyRef}>
+            <div className="view" key={view}>
+            {view === 'status' && <StatusView state={game} d={d} today={today} onInspect={(id) => (setSelected(id), setView('inspect'))} onNav={(v) => (v === 'csv' ? (go('ledger'), setCsvOpen(true)) : go(v as View))} />}
             {view === 'interact' && <InteractView state={game} d={d} today={today} onAct={act} onTalk={talk} onShred={shred} />}
-            {view === 'inspect' && <InspectView state={game} d={d} today={today} selected={selected} onSelect={setSelected} txById={txById} onRitual={(id) => (setRitualFor(id), setView('ritual'))} />}
-            {view === 'grimoire' && <GrimoireView state={game} d={d} today={today} />}
+            {view === 'inspect' && <InspectView state={game} d={d} today={today} selected={selected} onSelect={setSelected} txById={txById} onRitual={(id) => (setRitualFor(id), setView('ritual'))} onNav={(v) => go(v as View)} />}
+            {view === 'grimoire' && <GrimoireView state={game} d={d} today={today} onNav={(v) => (v === 'ritual' && setRitualFor(null), go(v as View))} />}
             {view === 'ritual' && <RitualView key={ritualFor ?? 'any'} mutations={d.mutations} pet={pet} today={today} reduced={reduced} initialMutation={ritualFor} onComplete={completeRitualUi} onCancel={() => setView('status')} />}
             {view === 'add' && (
-              <div>
+              <div className="add-view">
                 <h3>Add expense</h3>
-                <p className="small">{pet.name} will react and may evolve.</p>
-                <AddExpenseForm state={game} defaultDate={d.asOf > today ? today : d.asOf} onAdd={addTx} />
+                <p className="small">File a claim by hand. {pet.name} will react and may evolve.</p>
+                <div className="claim-sheet">
+                  <div className="claim-head" aria-hidden>
+                    <span className="claim-form-no">Form DG-13</span>
+                    <span className="claim-title">Claim of expense</span>
+                    <span className="claim-no">No. {String(game.transactions.length + 1).padStart(4, '0')}</span>
+                    <span className="claim-for">Filed for: {pet.name}</span>
+                  </div>
+                  <AddExpenseForm state={game} defaultDate={d.asOf > today ? today : d.asOf} onAdd={addTx} claim />
+                </div>
+                <p className="help add-notes">
+                  Tick Money in for a refund or income. Many at once?{' '}
+                  <button type="button" className="linkish" onClick={() => (go('ledger'), setCsvOpen(true))}>
+                    Use your own CSV
+                  </button>
+                  .
+                </p>
               </div>
             )}
             {view === 'ledger' && (
@@ -611,6 +844,8 @@ export function App({ store: injected }: { store?: DataStore }) {
                 state={game}
                 d={d}
                 today={today}
+                onNav={(v) => go(v as View)}
+                csvOpen={csvOpen}
                 onSetCategory={(id, cat) => {
                   const r = commit((s) => {
                     const t = s.transactions.find((x) => x.id === id);
@@ -634,6 +869,13 @@ export function App({ store: injected }: { store?: DataStore }) {
                 d={d}
                 today={today}
                 onSettings={setSettings}
+                onPersonality={(personality) => {
+                  commit((s) => ({ ...s, pet: { ...s.pet, personality } }));
+                  say(pickLine(LINES.WAKE[personality], `persona|${Date.now()}`));
+                }}
+                onTestVoice={testVoice}
+                onNav={(v) => go(v as View)}
+                saveFailed={saveFailed}
                 onBudget={(budget) => afterRecompute(commit((s) => ({ ...s, budget })))}
                 onReset={resetPet}
                 onDeleteAll={deleteAll}
@@ -642,11 +884,29 @@ export function App({ store: injected }: { store?: DataStore }) {
                 onReport={() => (setDismissed(false), setShowReport(true), setView('status'))}
               />
             )}
+            </div>
           </div>
         </section>
       </div>
       <footer className="foot">Debt Goblin is a game. Not financial advice. Your ledger stays in this browser. Optional camera and voice features have their own disclosures in Settings.</footer>
+      {lunge && (
+        <PossessionLunge name={pet.name} stage={pet.stage} vessel={game.vessel} layers={layers} line={lunge.line} mode={lunge.mode} origin={lunge.origin} onDone={() => setLunge(null)} />
+      )}
     </Shell>
+  );
+}
+
+function DeletedElsewhere({ onDismiss }: { onDismiss: () => void }) {
+  return (
+    <div className="notices" role="alert">
+      <div className="notice fake notice-system">
+        <Icon name="warn" size={18} />
+        <span>All data was deleted in another tab. This tab did not save anything. Start again below.</span>
+        <button type="button" className="btn tiny alt" onClick={onDismiss}>
+          Dismiss
+        </button>
+      </div>
+    </div>
   );
 }
 
@@ -654,10 +914,13 @@ function addDiaryState(s: GameState, text: string): GameState {
   return { ...s, grimoire: addDiary(s.grimoire, todayIso(Date.now()), text) };
 }
 
-function Shell({ game, reduced, children }: { game: GameState; reduced: boolean; children: React.ReactNode }) {
+function Shell({ game, reduced, onPoke, children }: { game: GameState; reduced: boolean; onPoke?: (what: HauntPoke) => void; children: React.ReactNode }) {
   const dark = Math.min(0.6, game.pet.corruption / 150);
+  const st = game.settings;
+  const cls = ['app', `stage-${game.pet.stage}`, `horror-${st.horror}`, reduced ? 'reduced' : '', st.effects === 'calm' ? 'fx-calm' : '', st.largeText ? 'text-large' : ''].filter(Boolean).join(' ');
   return (
-    <div className={`app stage-${game.pet.stage} horror-${game.settings.horror} ${reduced ? 'reduced' : ''}`} style={{ ['--dark' as string]: dark }}>
+    <div className={cls} style={{ ['--dark' as string]: dark }}>
+      <Backdrop stage={game.pet.stage} horror={st.horror} still={reduced || st.effects === 'calm'} onPoke={onPoke} />
       {children}
     </div>
   );

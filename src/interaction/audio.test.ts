@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { audioUnlocked, playSfx, resetAudioForTests, setMuted, startAmbient, unlockAudio } from './audio';
+import { audioUnlocked, playSfx, resetAudioForTests, setMuted, setSfxEnabled, startAmbient, unlockAudio } from './audio';
 
 let created = 0;
 let oscillators = 0;
@@ -58,6 +58,17 @@ describe('audio initialization', () => {
     setMuted(false);
     playSfx('blip');
     expect(created).toBe(1);
+  });
+
+  it('sound effects off: no beeps or ambient hum, and turning them back on plays again', () => {
+    unlockAudio();
+    setSfxEnabled(false);
+    playSfx('chime');
+    startAmbient();
+    expect(oscillators).toBe(0);
+    setSfxEnabled(true);
+    playSfx('blip');
+    expect(oscillators).toBeGreaterThan(0);
   });
 
   it('is safe when AudioContext is missing', () => {

@@ -33,16 +33,21 @@ The share card contains only the creature name, stage, health, budget percent, r
 
 ## Playing
 
-1. The Summoning Ritual asks for a name and personality, a vessel (egg), your data (CSV, the fictional demo, or manual entries), and budgets.
-2. Watch the egg hatch. The creature lives on the console screen: it blinks, breathes, walks, sleeps, follows your cursor and talks.
-3. Console buttons: **Interact** (feed, comfort, poke, tease, talk), **Inspect** (mutation evidence), **Grimoire** (mutations, evidence, transactions, evolution, rituals, pacts, artifacts, dialogue), **Ritual** (exorcism), **Sleep/Wake**, **Sound**.
-4. Click a horn, eye, claw, wing or tentacle on the creature to inspect the mutation (for example SUBSCRIPTION PARASITE).
-5. Tabs under the console: Status, Add expense, Ledger (recategorize, essential flags), Parallel Universe, Settings.
+1. The Summoning Ritual has five steps with a progress rail: name and personality (each personality card shows how it talks), a vessel (egg), your data (the fictional demo, a bank CSV dropped on the drop zone or chosen with the file picker, pasted CSV text with a live preview, or manual entries, plus a short note on where data goes), the monthly budget and optional category limits, and the hatching. The first screen also offers **Quick demo: fictional data, no upload**, which skips setup.
+2. Watch the egg hatch: the creature appears as your ledger made it. It then lives on the console screen: it blinks, breathes, walks, sleeps, follows your cursor and talks.
+3. Console buttons: **Interact** (feed, comfort, poke, tease, talk, and the daily Feed the Goblin receipt shredder), **Inspect** (mutation evidence), **Grimoire** (a cursed encyclopedia: mutations discovered and undiscovered, evidence, transactions, evolution timeline, rituals, pacts, artifacts, badges, the Haunting Report share card, dialogue and diary), **Ritual** (exorcism), **Sleep/Wake**, **Sound**.
+4. Click a horn, eye, claw, wing or tentacle on the creature to inspect the mutation (for example SUBSCRIPTION PARASITE). The evidence card outlines the body part, explains why it grew, lists the transactions responsible and why each counts, and keeps the REAL RECOVERY suggestion separate from any what-if.
+5. Section navigation at the top: Status, Add expense, Ledger, Parallel Universe, Settings.
+   - **Status** shows this month's discretionary spend in large type, a budget-used bar and what remains (or how far over you are), then a "goblin diagnosis" case note naming the mutation behind the mood with its newest cited receipt pinned as Exhibit A, and the four most recent transactions as receipt slips. Receipts a mutation cites are stamped EVIDENCE; refunds, money in and transfers are marked. Pace, the health and corruption bars, totals (including netted refunds), spending by category and the mutation chips sit in one Details section. Remaining is simply budget minus spend; no new calculations are added.
+   - **Add expense** is a receipt-style form with hints for each field.
+   - **Ledger** lists every transaction as a receipt slip (EVIDENCE stamps as on Status) with a category picker and Remove, category management (essential flags, new categories) and the same CSV importer: drag and drop, column mapping with examples, a preview, row-level errors ("Row N: ... Fix it in the file and import again."), and a tally of new rows, duplicates skipped and rows with problems.
+   - **Parallel Universe** puts your REAL creature beside a HYPOTHETICAL one. Pull the timeline levers and the hypothetical creature, its stage and the projected savings per week, month and year change live. Your ledger never changes.
+   Notices (badges, artifacts, evolutions, fictional scares) appear one at a time in a reserved slot next to a Notices bell; the bell opens a tray with older notices and Dismiss all, so nothing covers the console. If the creature is already possessed and you feed it, it becomes possessed, or a severe scare event fires, it may lunge out of the console (at most once every 90 seconds, never at horror 0, a still card under reduced motion or calm effects). Escape, a click or the Shoo it back button dismisses it, and it ends by itself after about 3 seconds.
 6. If the creature is possessed, a dismissible banner offers an incident report and an exorcism. Settings and financial details stay reachable.
 
-Exorcism: type an incantation or use the microphone (browser Web Speech, after a consent checkbox). The palm gesture is optional: use the hold button (mouse, touch, Space or Enter), skip it, or opt in to the camera, which lazily loads MediaPipe Hands. No audio or video is recorded or stored.
+Exorcism: a seven-step indicator walks you through choose, evidence, pledge, words, palm, banish and pact. Type an incantation or use the microphone (browser Web Speech, after a consent checkbox). The palm gesture is optional: use the hold button (mouse, touch, Space or Enter), skip it, or opt in to the camera, which lazily loads MediaPipe Hands. No audio or video is recorded or stored.
 
-Settings include mute, reduced motion, horror intensity (0 turns scares and events off), export, reset creature and delete all data. Nothing flashes faster than once per second.
+Settings are grouped as Creature (personality, horror intensity, chatter), Audio (mute all, sound effects, speech, voice picker), Accessibility (reduced motion, calm visual effects, larger text), Financial (budget and category limits) and Data and privacy (import, export, and a danger zone with reset creature and delete all data). Speech uses your browser's built-in voices (speechSynthesis), not a custom or AI voice. Nothing flashes faster than once per second.
 
 ## Privacy
 
@@ -62,7 +67,8 @@ Your financial ledger stays in your browser's localStorage and is never sent to 
 3. Press **Inspect** (or click the body part) to open the mutation card and read the specific transactions responsible.
 4. Open **Ritual**, pick the mutation, read the evidence, pledge a recovery action, type an incantation (two words or more), hold or skip the palm gesture, and seal the pact.
 5. Open the Ledger tab. The real transactions are unchanged by the ritual.
-6. Open **Parallel Universe** and drag a slider, for example "Skip the coffee shop". The labeled HYPOTHETICAL savings per week, month and year update, and your real ledger stays as it was.
+6. Open **Parallel Universe** and pull a timeline lever, for example "Skip the coffee shop". The HYPOTHETICAL creature reshapes and the labeled savings per week, month and year update, while your real creature and ledger stay as they were.
+7. Optional: open the Ledger and drop a CSV from your bank on the drop zone to see the preview, mapping and row-level errors.
 
 ## Known gaps
 
@@ -79,10 +85,15 @@ Your financial ledger stays in your browser's localStorage and is never sent to 
 
 `src/finance/demoData.ts` builds three months of fictional transactions. All merchants are invented (Cafe Cobweb, Streamly, Greenleaf Grocers and so on). It is deterministic, with no randomness and no clock. A growing coffee habit, subscriptions, late night orders and delivery spending trigger the mutations. Choose "demo" in the Summoning Ritual to use it.
 
-Screenshots from the automated Chromium run (desktop 1440x900 and 1280x800, mobile 390x844):
+Screenshots from the automated Chromium runs (`npm run verify:release` at desktop 1440x900 and 1280x800 and mobile 390x844, and `npm run smoke` at 1100x800):
 
-![Console, desktop](docs/screenshots/console-1440x900.png)
+![Summoning Ritual, first step](docs/screenshots/onboarding.png)
+![The hatching](docs/screenshots/hatching.png)
+![Console and Status, desktop](docs/screenshots/console-1440x900.png)
 ![Console, mobile](docs/screenshots/console-390x844.png)
+![Interact and Feed the Goblin](docs/screenshots/interact.png)
+![Add expense](docs/screenshots/add-expense.png)
+![Ledger and CSV import](docs/screenshots/ledger.png)
 ![Mutation inspection](docs/screenshots/inspect-1280x800.png)
 ![Exorcism ritual](docs/screenshots/exorcism-1280x800.png)
 ![Grimoire](docs/screenshots/grimoire-1280x800.png)
@@ -122,7 +133,7 @@ Amazon Polly voice and Bedrock flavor text are documented in [docs/aws-optional.
 Project guidance lives in `.kiro/` and is tracked in git:
 
 - `.kiro/steering/` holds product, architecture, financial integrity, game design, accessibility and testing rules.
-- `.kiro/specs/` holds requirements, design and tasks for eight areas (financial-ingestion-audit, living-pet-simulation, procedural-mutation, personality-horror-events, financial-exorcism, parallel-universe, retro-console-renderer, gameplay-horror-expansion), plus `CHECKLIST.md` (the single canonical checklist).
+- `.kiro/specs/` holds requirements, design and tasks for nine areas (financial-ingestion-audit, living-pet-simulation, procedural-mutation, personality-horror-events, financial-exorcism, parallel-universe, retro-console-renderer, gameplay-horror-expansion, haunted-tamagotchi-ui), plus `CHECKLIST.md` (the single canonical checklist).
 - `.kiro/hooks/` holds agent hooks: ledger-guardian, monster-inspector, secret-exorcist, grimoire-keeper.
 
 Example prompts:

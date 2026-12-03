@@ -1,0 +1,389 @@
+/* The haunted virtual-pet device, section navigation, speech bubbles, the notice dock and the Possession Lunge. */
+
+/* ---------- Top bar and section navigation ---------- */
+.topbar { position: relative; z-index: var(--z-content); max-width: var(--maxw); margin: 0 auto 10px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-3) var(--sp-5); }
+.title { text-align: left; }
+/* Section tabs are tombstones standing on a strip of graveyard ground. The active one rises out of the
+ * ground, glows from inside and has a small ghost bobbing on its shoulder. Hover and focus wake two eyes in the arch. */
+nav.tabs { position: relative; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 6px; padding: 16px 14px 0; }
+nav.tabs::before {
+  content: ''; position: absolute; left: 0; right: 0; bottom: -9px; height: 14px; z-index: 0; border-radius: 10px 10px 6px 6px / 8px 8px 6px 6px; pointer-events: none;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 9px, rgba(93, 138, 20, 0.55) 9px 11px, transparent 11px 23px) top / 100% 3px no-repeat,
+    linear-gradient(180deg, #2f4a17 0 3px, #2a1d24 3px, #160f15 100%);
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.5);
+}
+.tab {
+  position: relative; display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 6px 14px;
+  font: inherit; font-size: 14px; font-weight: 600; color: var(--c-ink-dim); cursor: pointer;
+  background: transparent; border: 1px solid transparent; border-radius: var(--r-pill);
+  transition: color var(--t-fast), background var(--t-fast), border-color var(--t-fast), transform var(--t-med) var(--ease-snap), box-shadow var(--t-med);
+}
+nav.tabs .tab {
+  z-index: 1; min-height: 46px; padding: 13px 15px 9px; color: #d6cee2; font-weight: 650; line-height: 1.15; transform-origin: 50% 100%;
+  background:
+    linear-gradient(118deg, transparent 46%, rgba(10, 6, 14, 0.55) 47%, transparent 52%) right 9px top 7px / 9px 13px no-repeat,
+    radial-gradient(ellipse 60% 45% at 32% 18%, rgba(255, 255, 255, 0.1), transparent 70%),
+    linear-gradient(180deg, #4b4459 0%, #352f43 55%, #282334 100%);
+  border: 2px solid #120e18; border-bottom: 0; border-radius: 50% 50% 3px 3px / 20px 20px 3px 3px;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.12), inset 0 -4px 0 #3d5a1c, inset -3px 0 0 rgba(0, 0, 0, 0.22), inset 0 -12px 12px rgba(0, 0, 0, 0.3);
+}
+nav.tabs .tab:nth-child(2n) { background-position: left 12px top 10px, 0 0, 0 0; transform: rotate(1.2deg); }
+nav.tabs .tab:nth-child(3n) { transform: rotate(-1.5deg); }
+nav.tabs .tab .icon { color: var(--c-lavender); }
+/* Eyes that wake up in the arch on hover and focus. */
+nav.tabs .tab::before { content: ''; position: absolute; top: 4px; left: 50%; width: 3px; height: 3px; margin-left: -5px; background: var(--c-yellow); box-shadow: 7px 0 0 var(--c-yellow); opacity: 0; transform: scaleY(0.2); transition: opacity var(--t-fast), transform var(--t-med) var(--ease-snap); }
+nav.tabs .tab:hover, nav.tabs .tab:focus-visible { color: #fff; animation: tomb-wobble 460ms ease-in-out 1; }
+nav.tabs .tab:hover::before, nav.tabs .tab:focus-visible::before { opacity: 1; transform: none; }
+@keyframes tomb-wobble { 0%, 100% { transform: rotate(0); } 30% { transform: rotate(-3deg); } 65% { transform: rotate(2deg); } }
+nav.tabs .tab.on {
+  color: var(--c-lime); text-shadow: 0 0 8px rgba(182, 255, 59, 0.55); transform: translateY(-6px); animation: none;
+  background:
+    radial-gradient(ellipse 70% 70% at 50% 35%, rgba(182, 255, 59, 0.26), transparent 72%),
+    linear-gradient(180deg, #415632 0%, #2b3a20 60%, #1e2716 100%);
+  border-color: #0a1005;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.16), inset 0 -4px 0 #5d8a14, 0 0 18px rgba(182, 255, 59, 0.35), 0 6px 0 -1px #1a1214;
+}
+nav.tabs .tab.on .icon { color: var(--c-lime); filter: drop-shadow(0 0 4px rgba(182, 255, 59, 0.8)); }
+nav.tabs .tab.on::before { opacity: 1; transform: none; background: var(--c-lime); box-shadow: 7px 0 0 var(--c-lime); }
+/* The little ghost that haunts the active tab: 5x5 pixels at 2px drawn with box-shadow. */
+nav.tabs .tab.on::after {
+  content: ''; position: absolute; top: -12px; right: 4px; width: 2px; height: 2px; background: transparent; filter: drop-shadow(0 0 3px rgba(201, 247, 214, 0.8)); animation: ghost-marker 2.4s ease-in-out infinite;
+  box-shadow: 2px 0 #e6f7ee, 4px 0 #e6f7ee, 6px 0 #e6f7ee, 0 2px #e6f7ee, 2px 2px #e6f7ee, 4px 2px #e6f7ee, 6px 2px #e6f7ee, 8px 2px #e6f7ee, 0 4px #e6f7ee, 4px 4px #e6f7ee, 8px 4px #e6f7ee, 0 6px #e6f7ee, 2px 6px #e6f7ee, 4px 6px #e6f7ee, 6px 6px #e6f7ee, 8px 6px #e6f7ee, 0 8px #e6f7ee, 4px 8px #e6f7ee, 8px 8px #e6f7ee;
+}
+@keyframes ghost-marker { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+nav.tabs .tab:focus-visible { outline: 3px solid var(--c-yellow); outline-offset: 3px; }
+.stage-possession nav.tabs .tab.on { color: #ffd0d7; text-shadow: 0 0 8px rgba(226, 57, 79, 0.7); background: radial-gradient(ellipse 70% 70% at 50% 35%, rgba(226, 57, 79, 0.3), transparent 72%), linear-gradient(180deg, #5a2a36 0%, #3a1822 60%, #26101a 100%); box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.14), inset 0 -4px 0 #5d8a14, 0 0 18px rgba(226, 57, 79, 0.4), 0 6px 0 -1px #1a1214; }
+.stage-possession nav.tabs .tab.on .icon { color: #ff97a6; filter: drop-shadow(0 0 4px rgba(226, 57, 79, 0.9)); }
+.stage-possession nav.tabs .tab.on::before { background: #ff3050; box-shadow: 7px 0 0 #ff3050; }
+
+/* ---------- Layout ---------- */
+.layout {
+  position: relative; z-index: var(--z-content); display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); grid-template-rows: auto auto 1fr;
+  grid-template-areas: 'console dock' 'console plate' 'console panel'; gap: 0 var(--sp-5); max-width: var(--maxw); margin: 0 auto; align-items: start;
+}
+/* Content width: 1240 px, a little wider on large desktops so the right side can hold two columns. */
+.app { --maxw: 1240px; }
+@media (min-width: 1400px) { .app { --maxw: 1300px; } }
+/* Desktop: the device column is fixed at its natural size, the right side takes the rest. */
+@media (min-width: 1280px) { .layout { grid-template-columns: 660px minmax(0, 1fr); } }
+/* Desktop: the right side is one screen as tall as the device. The panel does not grow with its content
+ * (contain: size), it fills the row next to the device and scrolls inside, so the page reads as a game interface. */
+@media (min-width: 961px) {
+  .layout { grid-template-rows: auto auto minmax(0, 1fr); }
+  .layout > .panel { align-self: stretch; contain: size; min-height: 300px; display: flex; flex-direction: column; }
+  .layout > .panel > .panel-body { flex: 1 1 auto; min-height: 0; max-height: none; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--c-line-2) transparent; }
+}
+/* Row gaps come from margins so an absent possession plate leaves no empty gap. */
+.layout > .dock, .layout > .possession { margin-bottom: var(--sp-3); }
+.console-wrap { position: relative; grid-area: console; }
+.panel { grid-area: panel; }
+
+/* Atmospheric light around the creature, coloured by stage. */
+.aura { position: absolute; inset: -6% -4% 10%; z-index: -1; pointer-events: none; border-radius: 50%; background: radial-gradient(closest-side, rgba(182, 255, 59, 0.16), rgba(72, 224, 200, 0.06) 55%, transparent 75%); filter: blur(6px); animation: aura 6s ease-in-out infinite alternate; }
+.stage-glitching .aura { background: radial-gradient(closest-side, rgba(72, 224, 200, 0.18), rgba(185, 163, 232, 0.08) 55%, transparent 75%); }
+.stage-mutated .aura { background: radial-gradient(closest-side, rgba(185, 163, 232, 0.22), rgba(60, 29, 69, 0.14) 55%, transparent 75%); }
+.stage-possession .aura { background: radial-gradient(closest-side, rgba(226, 57, 79, 0.26), rgba(110, 18, 34, 0.16) 55%, transparent 75%); }
+@keyframes aura { from { opacity: 0.7; transform: scale(0.98); } to { opacity: 1; transform: scale(1.02); } }
+
+/* ---------- The device ----------
+ * A collectible pocket toy: a domed egg-shaped shell in translucent plum plastic with a soft sheen and fine grain,
+ * an inner lip around the face plate, a metal key ring on top, an embossed brand and model mark and domed buttons.
+ * It is a little narrower than its column so the scene behind frames it. On desktop the whole device, screen and
+ * button row included, fits a 1280x800 first viewport. */
+.console {
+  position: relative; width: min(100%, 652px); margin-inline: auto; padding: 14px 16px 24px;
+  background:
+    radial-gradient(ellipse 60% 26% at 30% 3%, rgba(255, 255, 255, 0.2), transparent 70%),
+    radial-gradient(ellipse 30% 60% at 4% 50%, rgba(255, 255, 255, 0.07), transparent 70%),
+    radial-gradient(ellipse 80% 40% at 70% 100%, rgba(0, 0, 0, 0.35), transparent 70%),
+    radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.035) 0 0.6px, transparent 1px) 0 0 / 5px 5px,
+    radial-gradient(circle at 70% 60%, rgba(0, 0, 0, 0.08) 0 0.6px, transparent 1px) 0 0 / 7px 7px,
+    linear-gradient(165deg, #5a2e68 0%, #3e1c4a 40%, var(--c-plum) 72%, #1d0e24 100%);
+  border: 2px solid #0c0610; border-radius: 50% 50% 44% 44% / 64px 64px 84px 84px;
+  box-shadow: 0 10px 0 #12081a, 0 12px 0 #07040a, inset 0 2px 0 rgba(255, 255, 255, 0.18), inset 0 0 0 3px rgba(255, 255, 255, 0.03), inset 0 -14px 26px rgba(0, 0, 0, 0.45), inset 10px 0 24px rgba(255, 255, 255, 0.03), var(--sh-3);
+}
+/* Inner lip: a moulded ridge that follows the shell, inset from the edge. */
+.console::after { content: ''; position: absolute; inset: 6px; z-index: 0; pointer-events: none; border-radius: inherit; border: 1px solid rgba(0, 0, 0, 0.45); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 1px 0 rgba(255, 255, 255, 0.06); }
+.console > * { position: relative; z-index: 1; }
+.console > .dev-deco { position: absolute; z-index: 3; }
+/* Metal key ring on top of the egg. */
+.console::before { content: ''; position: absolute; top: -18px; left: 50%; width: 30px; height: 24px; margin-left: -15px; border: 4px solid #8d8597; border-bottom: 0; border-radius: 16px 16px 0 0; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 -1px 0 #2a2430, 0 2px 0 #2a2430; }
+.console.broken { box-shadow: 0 10px 0 #12081a, 0 12px 0 #07040a, inset 0 2px 0 rgba(255, 255, 255, 0.14), inset 0 -14px 26px rgba(0, 0, 0, 0.45), var(--sh-3), 0 0 60px rgba(226, 57, 79, 0.35); animation: shake 6s infinite steps(1); }
+@keyframes shake { 0%, 94%, 100% { transform: none; } 95% { transform: translateX(-2px); } 97% { transform: translateX(2px); } }
+.console.shake { animation: screen-shake 0.6s steps(1) 1; }
+@keyframes screen-shake { 0% { transform: translate(0, 0); } 15% { transform: translate(-3px, 1px); } 30% { transform: translate(3px, -1px); } 45% { transform: translate(-2px, 0); } 60% { transform: translate(2px, 1px); } 80% { transform: translate(-1px, 0); } 100% { transform: none; } }
+.console-top { display: flex; align-items: center; gap: var(--sp-3); min-height: 24px; padding: 0 44px 8px 40px; color: #c9b4dc; }
+/* Embossed into the plastic: dark below, a highlight above. */
+.brand { font-size: 12px; letter-spacing: 0.32em; color: #a888bb; text-shadow: 0 -1px 0 rgba(0, 0, 0, 0.6), 0 1px 0 rgba(255, 255, 255, 0.22); }
+.persona { margin-left: auto; font-size: var(--fs-xs); font-weight: 600; color: var(--c-ink-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 55%; }
+.led { width: 10px; height: 10px; flex: none; border-radius: 50%; background: var(--c-lime); box-shadow: 0 0 8px var(--c-lime); animation: led 2.4s ease-in-out infinite; }
+.stage-glitching .led { background: var(--c-teal); box-shadow: 0 0 8px var(--c-teal); }
+.stage-mutated .led { background: var(--c-lavender); box-shadow: 0 0 8px var(--c-lavender); }
+.stage-possession .led { background: var(--c-crimson); box-shadow: 0 0 10px var(--c-crimson); animation-duration: 1.2s; }
+@keyframes led { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+
+/* The face plate: glossy dark glass with a printed model mark, sunk into the shell. */
+.bezel { position: relative; padding: 14px 12px 10px; background: radial-gradient(ellipse 70% 30% at 25% 0%, rgba(255, 255, 255, 0.07), transparent 70%), linear-gradient(180deg, #16101c, #0a070d); border: 2px solid #050307; border-radius: 22px 22px 40px 22px; box-shadow: 0 1px 0 rgba(255, 255, 255, 0.12), inset 0 0 0 1px rgba(255, 255, 255, 0.05), inset 0 6px 16px rgba(0, 0, 0, 0.7); }
+.model-mark { position: absolute; top: 2px; right: 22px; font-family: var(--font-pixel); font-size: 8px; line-height: 10px; letter-spacing: 0.18em; color: rgba(185, 163, 232, 0.42); pointer-events: none; white-space: nowrap; }
+.model-mark b { font-weight: 400; color: rgba(236, 217, 92, 0.55); }
+.screen { position: relative; aspect-ratio: 4 / 3; overflow: hidden; border: 3px solid #030504; border-radius: 6px; background: var(--c-lcd); box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.7), 0 0 26px rgba(182, 255, 59, 0.12); transition: box-shadow var(--t-slow); }
+.stage-possession .screen { box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.7), 0 0 30px rgba(226, 57, 79, 0.25); }
+.pet-canvas { width: 100%; height: 100%; display: block; image-rendering: pixelated; image-rendering: crisp-edges; cursor: pointer; filter: saturate(0.95) contrast(1.06); transition: opacity var(--t-slow) var(--ease-out); }
+.screen.lunging .pet-canvas { opacity: 0.12; }
+.scanlines { position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(to bottom, transparent 0, transparent 2px, rgba(0, 0, 0, 0.24) 3px), radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, 0.55) 100%); mix-blend-mode: multiply; }
+.stage-glitching .scanlines::after, .stage-possession .scanlines::after { content: ''; position: absolute; left: 0; right: 0; height: 14%; background: linear-gradient(to bottom, transparent, rgba(182, 255, 59, 0.08), transparent); animation: roll 7s linear infinite; }
+@keyframes roll { from { top: -15%; } to { top: 105%; } }
+.hud { position: absolute; right: 6px; bottom: 4px; font-family: var(--font-pixel); font-size: 10px; color: var(--c-yellow); text-shadow: 0 1px 0 #000; pointer-events: none; }
+
+/* CRT glitch: by stage and horror, never under reduced motion, calm effects or horror 0. */
+.app.horror-2.stage-mutated:not(.reduced) .screen, .app.horror-2.stage-possession:not(.reduced) .screen, .app.horror-3.stage-glitching:not(.reduced) .screen, .app.horror-3.stage-mutated:not(.reduced) .screen, .app.horror-3.stage-possession:not(.reduced) .screen { animation: crt-glitch 9s infinite steps(1); }
+.app.horror-3.stage-possession:not(.reduced) .screen { animation-duration: 5s; }
+@keyframes crt-glitch { 0%, 92%, 100% { filter: none; transform: none; } 93% { filter: hue-rotate(40deg) contrast(1.2); transform: translateX(-2px); } 95% { filter: hue-rotate(-40deg) saturate(1.6); transform: translateX(2px) skewX(1deg); } 97% { filter: none; transform: none; } }
+
+/* Celebration for artifacts, badges and good evolutions. */
+.console.celebrate .screen { box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.6), 0 0 40px rgba(236, 217, 92, 0.55); }
+.console.celebrate .led { background: var(--c-yellow); box-shadow: 0 0 12px var(--c-yellow); }
+.sparkles { position: absolute; inset: 0; pointer-events: none; }
+.sparkles i { position: absolute; bottom: 18%; width: 8px; height: 8px; background: var(--c-yellow); box-shadow: 0 0 8px var(--c-yellow); animation: spark 1.4s var(--ease-out) forwards; opacity: 0; }
+.sparkles i:nth-child(1) { left: 22%; animation-delay: 0ms; }
+.sparkles i:nth-child(2) { left: 34%; animation-delay: 120ms; background: var(--c-lime); }
+.sparkles i:nth-child(3) { left: 48%; animation-delay: 60ms; }
+.sparkles i:nth-child(4) { left: 60%; animation-delay: 180ms; background: var(--c-lavender); }
+.sparkles i:nth-child(5) { left: 72%; animation-delay: 90ms; background: var(--c-ghost); }
+.sparkles i:nth-child(6) { left: 82%; animation-delay: 220ms; }
+@keyframes spark { 0% { opacity: 0; transform: translateY(0) scale(0.6); } 20% { opacity: 1; } 100% { opacity: 0; transform: translateY(-160%) scale(1); } }
+
+/* ---------- Speech bubble, one look per personality ---------- */
+.bubble { position: relative; margin-top: 10px; padding: 6px var(--sp-3) 8px; min-height: 3.1em; font-size: 15px; line-height: 1.4; color: var(--c-ghost); background: #0d1a13; border: 2px solid var(--c-ghost); border-radius: var(--r-md); box-shadow: var(--glow-ghost); animation: bubble-in var(--t-med) var(--ease-snap) 1; }
+.bubble::before { content: ''; position: absolute; top: -9px; left: 46%; width: 14px; height: 14px; background: inherit; border-left: inherit; border-top: inherit; transform: rotate(45deg); }
+.bubble-who { display: flex; align-items: center; gap: var(--sp-2); margin-bottom: 2px; font-family: var(--font-pixel); font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.85; }
+@keyframes bubble-in { from { transform: translateY(3px); opacity: 0.6; } to { transform: none; opacity: 1; } }
+.speaking-ind { display: inline-flex; align-items: center; gap: 3px; margin-left: auto; padding: 1px 6px; border: 1px solid currentColor; border-radius: var(--r-pill); font-size: 9px; }
+.speaking-ind i { display: inline-block; width: 2px; height: 6px; background: currentColor; opacity: 0.35; }
+.bubble.speaking .speaking-ind { background: rgba(182, 255, 59, 0.15); }
+.bubble.speaking .speaking-ind i { opacity: 1; animation: eq 0.5s ease-in-out infinite alternate; }
+.bubble.speaking .speaking-ind i:nth-child(3) { animation-delay: 0.15s; }
+.bubble.speaking .speaking-ind i:nth-child(4) { animation-delay: 0.3s; }
+@keyframes eq { from { transform: scaleY(0.4); } to { transform: scaleY(1.4); } }
+/* Sarcastic Accountant: ruled ledger paper in ghostly green. */
+.bubble.voice-sarcastic-accountant { color: var(--c-ghost); background: repeating-linear-gradient(180deg, #0d1a13 0, #0d1a13 20px, #13261b 21px), #0d1a13; border-color: var(--c-ghost); }
+/* Chaotic Goblin: toxic lime, dashed and a little crooked. */
+.bubble.voice-chaotic-goblin { color: #e6ffb8; background: #142008; border: 2px dashed var(--c-lime); border-radius: 4px 14px 6px 12px; box-shadow: var(--glow-lime); transform: rotate(-0.6deg); animation: none; }
+/* Passive-Aggressive Ghost: soft lavender, translucent, italic. */
+.bubble.voice-passive-aggressive-ghost { color: #ece3ff; background: rgba(60, 44, 98, 0.55); border: 1px solid var(--c-lavender); border-radius: 22px; font-style: italic; box-shadow: var(--glow-lavender); }
+/* Dramatic Victorian Demon: double crimson frame, serif, sickly yellow ink. */
+.bubble.voice-dramatic-victorian-demon { color: var(--c-yellow); background: linear-gradient(180deg, #24080f, #160509); border: 4px double var(--c-crimson); border-radius: 4px; font-family: Georgia, 'Times New Roman', serif; font-style: italic; font-size: 16px; box-shadow: var(--glow-crimson); }
+/* Corporate Lich: cold square memo. */
+.bubble.voice-corporate-lich { color: #d8e6ff; background: linear-gradient(180deg, #1b2434 0, #1b2434 22px, #121925 22px); border: 1px solid #7f95b8; border-radius: 2px; box-shadow: 0 0 14px rgba(127, 149, 184, 0.25); }
+.bubble.voice-corporate-lich .bubble-who { color: #9fb4d6; }
+.stage-possession .bubble { box-shadow: var(--glow-crimson); }
+
+/* ---------- Stage words ---------- */
+.stage-word-ghost { color: var(--c-ghost); }
+.stage-word-glitching { color: var(--c-teal); }
+.stage-word-mutated { color: var(--c-lavender); }
+.stage-word-possession { color: #ff8293; }
+
+/* ---------- Device buttons ----------
+ * Domed rubber buttons sitting in moulded wells: a highlight on the dome, an engraved icon, a skirt that sinks
+ * 4 px when pressed. View buttons are crimson, the two toggles lavender. */
+.buttons { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; margin-top: 14px; padding: 0 26px; }
+.cbtn {
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 50px; padding: 6px 4px 5px;
+  font-family: var(--font-pixel); font-size: 10px; line-height: 1.1; letter-spacing: 0.05em; text-align: center; color: #ffe1e8; cursor: pointer;
+  text-shadow: 0 1px 0 rgba(60, 0, 20, 0.7);
+  background: radial-gradient(ellipse 70% 45% at 40% 18%, rgba(255, 255, 255, 0.42), transparent 60%), radial-gradient(circle at 50% 120%, rgba(0, 0, 0, 0.4), transparent 60%), radial-gradient(circle at 38% 30%, #f05a7c, #b02650 52%, #6e1132 100%);
+  border: 2px solid #1a0610; border-radius: 26px / 24px;
+  box-shadow: 0 4px 0 #4a0a22, 0 5px 0 #14040b, 0 9px 10px rgba(0, 0, 0, 0.45), 0 0 0 4px rgba(10, 4, 14, 0.45), inset 0 -3px 6px rgba(60, 0, 20, 0.45);
+  transition: transform var(--t-fast) var(--ease-out), box-shadow var(--t-fast), filter var(--t-fast);
+}
+.cbtn .icon { color: #5a0a26; filter: drop-shadow(0 1px 0 rgba(255, 200, 215, 0.55)); }
+.cbtn:hover { filter: brightness(1.1); }
+.cbtn:active, .cbtn[aria-pressed='true'] { transform: translateY(4px); box-shadow: 0 0 0 #4a0a22, 0 1px 0 #14040b, 0 2px 4px rgba(0, 0, 0, 0.45), 0 0 0 4px rgba(10, 4, 14, 0.45), inset 0 2px 6px rgba(0, 0, 0, 0.45); }
+.cbtn-toggle { color: #f1eaff; text-shadow: 0 1px 0 rgba(20, 10, 50, 0.7); background: radial-gradient(ellipse 70% 45% at 40% 18%, rgba(255, 255, 255, 0.4), transparent 60%), radial-gradient(circle at 50% 120%, rgba(0, 0, 0, 0.4), transparent 60%), radial-gradient(circle at 38% 30%, #a790dc, #5e4396 52%, #2f2050 100%); box-shadow: 0 4px 0 #1f1438, 0 5px 0 #0a0614, 0 9px 10px rgba(0, 0, 0, 0.45), 0 0 0 4px rgba(10, 4, 14, 0.45), inset 0 -3px 6px rgba(20, 10, 50, 0.45); }
+.cbtn-toggle .icon { color: #241640; filter: drop-shadow(0 1px 0 rgba(230, 220, 255, 0.5)); }
+.cbtn-toggle:active, .cbtn-toggle[aria-pressed='true'] { box-shadow: 0 0 0 #1f1438, 0 1px 0 #0a0614, 0 2px 4px rgba(0, 0, 0, 0.45), 0 0 0 4px rgba(10, 4, 14, 0.45), inset 0 2px 6px rgba(0, 0, 0, 0.45); }
+.cbtn.active { outline: 3px solid var(--c-lime); outline-offset: 3px; }
+.cbtn.active .icon { color: #2a0010; }
+
+/* ---------- Notice dock: a bell, one reserved toast slot and a tray of pinned notices ----------
+ * The dock has its own grid cell (above the panel on desktop, above the device on narrow screens). It never floats,
+ * so it cannot cover the device buttons, the possession plate, the tabs or a panel heading. The bar has a fixed
+ * height, so a toast arriving or leaving does not shift the page. The tray opens in the flow under the bar. */
+.dock { grid-area: dock; position: relative; z-index: var(--z-notice); display: grid; gap: var(--sp-2); min-width: 0; }
+.dock-alerts { display: grid; gap: var(--sp-2); }
+.dock-alerts .notices { margin: 0; max-width: none; }
+.dock-bar { display: flex; align-items: center; gap: var(--sp-2); height: 52px; padding: 6px 6px 6px 10px; background: rgba(21, 17, 29, 0.84); border: 1px solid var(--c-line); border-radius: var(--r-lg); box-shadow: var(--sh-1); }
+.dock-slot { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; }
+.dock-quiet { margin: 0 0 0 4px; font-size: var(--fs-sm); color: var(--c-ink-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dock-bell {
+  position: relative; flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 4px 8px 4px 12px;
+  font: inherit; font-size: var(--fs-sm); font-weight: 650; color: var(--c-ink); cursor: pointer;
+  background: linear-gradient(180deg, #2a2140, #1c162c); border: 1px solid var(--c-line-2); border-radius: var(--r-pill);
+  transition: border-color var(--t-fast), box-shadow var(--t-fast);
+}
+.dock-bell:hover { border-color: var(--c-lavender); }
+.dock-bell[aria-expanded='true'] { border-color: var(--c-lime); box-shadow: var(--glow-lime); }
+.dock-bell .icon { color: var(--c-lavender); transform-origin: 50% 10%; }
+.dock-count { min-width: 22px; padding: 1px 7px; font-size: var(--fs-xs); font-weight: 750; text-align: center; color: var(--c-ink-dim); background: #120e1a; border-radius: var(--r-pill); }
+.dock-bell.has-unread .dock-count { color: #fff; background: var(--c-crimson); box-shadow: 0 0 8px rgba(226, 57, 79, 0.6); }
+.dock-bell.has-unread .icon { color: var(--c-yellow); animation: bell-ring 1.1s ease-in-out 2; }
+@keyframes bell-ring { 0%, 100% { transform: rotate(0); } 15% { transform: rotate(14deg); } 30% { transform: rotate(-12deg); } 45% { transform: rotate(8deg); } 60% { transform: rotate(-4deg); } }
+/* A pinned paper notice. Ink colours on the paper are AA (ink 13:1, crimson 6.4:1, green 7:1). */
+.notice.slip-notice {
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px var(--sp-3); align-items: center; padding: 10px 10px 10px 14px;
+  font-size: var(--fs-sm); line-height: 1.4; color: #2b2418; background: linear-gradient(180deg, #f3ecd6, #e8dfc2); border: 0; border-radius: 2px;
+  box-shadow: 0 2px 0 #a59a78, 0 8px 18px rgba(0, 0, 0, 0.45); animation: notice-pin var(--t-slow) var(--ease-snap) 1 backwards;
+}
+.notice.slip-notice strong { grid-column: 1; color: #2f5207; font-weight: 750; }
+.notice.slip-notice.fake strong { color: #9c1027; font-family: var(--font-pixel); font-weight: 400; letter-spacing: 0.03em; }
+.notice.slip-notice .notice-text { grid-column: 1; color: #4d4433; }
+.notice.slip-notice .btn.tiny { grid-column: 2; grid-row: 1 / span 2; margin: 0; }
+.notice.slip-notice .nail { position: absolute; top: 5px; left: 5px; width: 6px; height: 6px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #d9d4de, #6c6475 70%); box-shadow: 0 1px 1px rgba(0, 0, 0, 0.5); }
+.notice.slip-notice.fake { background: linear-gradient(180deg, #f1dcd6, #e3c8c0); }
+@keyframes notice-pin { from { opacity: 0; transform: translateY(-8px) rotate(-2deg); } to { opacity: 1; } }
+/* The toast in the slot: one line, title first, the rest in the tray. */
+.notice.slip-notice.compact { flex: 1; display: flex; gap: var(--sp-2); padding: 4px 4px 4px 16px; min-height: 38px; box-shadow: 0 2px 0 #a59a78; }
+.notice.slip-notice.compact strong { flex: none; max-width: 60%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.notice.slip-notice.compact .notice-text { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.notice.slip-notice.compact .nail { top: 50%; margin-top: -3px; }
+.tray {
+  padding: var(--sp-3); max-height: min(56vh, 440px); overflow-y: auto; overscroll-behavior: contain;
+  background: radial-gradient(circle at 20% 30%, rgba(255, 255, 255, 0.03) 0 1px, transparent 2px) 0 0 / 9px 9px, linear-gradient(180deg, #2a1f1c, #1c1513);
+  border: 2px solid #3d2b24; border-radius: var(--r-lg); box-shadow: var(--sh-2), inset 0 0 24px rgba(0, 0, 0, 0.5); animation: tray-in var(--t-med) var(--ease-out) 1;
+}
+@keyframes tray-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+.tray-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); margin-bottom: var(--sp-2); }
+.tray-head .btn { margin: 0; }
+.tray-title { margin: 0; font-family: var(--font-pixel); font-size: 12px; font-weight: 400; letter-spacing: 0.1em; text-transform: uppercase; color: #e8cdb5; }
+.tray-empty { margin: var(--sp-2) 0; font-size: var(--fs-sm); color: #cdb9a8; }
+.tray-list { display: grid; gap: var(--sp-3); margin: 0; padding: 0; list-style: none; }
+.tray-list li:nth-child(odd) .notice { transform: rotate(-0.5deg); }
+.tray-list li:nth-child(even) .notice { transform: rotate(0.4deg); }
+@media (max-width: 640px) {
+  .dock-bar { height: 48px; }
+  .notice.slip-notice.compact .notice-text { display: none; }
+  .notice.slip-notice.compact strong { max-width: none; flex: 1 1 0; min-width: 0; }
+  .dock-bell span:not(.dock-count) { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .dock-bell .icon, .tray, .notice.slip-notice { animation: none !important; } }
+
+/* ---------- Panel shell ---------- */
+.panel { min-width: 0; background: linear-gradient(180deg, rgba(29, 23, 39, 0.86), rgba(21, 17, 29, 0.9)); border: 1px solid var(--c-line); border-radius: var(--r-lg); box-shadow: var(--sh-2); scroll-margin-top: var(--sp-3); }
+.panel-head, .panel-body { position: relative; z-index: 1; }
+.panel-head { background: rgba(14, 11, 20, 0.5); border-radius: var(--r-lg) var(--r-lg) 0 0; }
+/* The swinging lamp's light moving over the panel's own surface (under the content, above the panel paint). */
+.panel-light { position: absolute; inset: 0; z-index: 0; overflow: hidden; border-radius: inherit; pointer-events: none; }
+.panel-light::before { content: ''; position: absolute; left: -30%; top: -40%; width: 90%; height: 120%; background: radial-gradient(closest-side, rgba(255, 222, 160, 0.075), transparent 100%); transform-origin: 20% -60%; animation: lamp-light 12s ease-in-out infinite; }
+.app.horror-0 .panel-light::before { background: radial-gradient(closest-side, rgba(255, 232, 190, 0.06), transparent 100%); }
+.app.reduced .panel-light::before, .app.fx-calm .panel-light::before { animation: none; transform: none; }
+@media (prefers-reduced-motion: reduce) { .panel-light::before { animation: none; } }
+.panel-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); min-height: 44px; padding: var(--sp-2) var(--sp-4); border-bottom: 1px solid var(--c-line); }
+.trail { margin: 0; font-size: var(--fs-sm); color: var(--c-ink-faint); }
+.trail-here { color: var(--c-ink); font-weight: 650; }
+.panel-head .back { margin: 0; }
+.panel-body { padding: var(--sp-4) var(--sp-4) var(--sp-5); font-size: var(--fs-md); line-height: 1.55; max-height: 80vh; overflow: auto; }
+.view { animation: view-in var(--t-med) var(--ease-out) 1; }
+@keyframes view-in { from { opacity: 0; } to { opacity: 1; } }
+
+/* ---------- Possession panel and escaping parts ---------- */
+/* A slim warning plate beside the device (above the panel on desktop, under the device on narrow screens),
+ * so the whole device, screen and buttons, stays in the first viewport. */
+.possession {
+  grid-area: plate; position: relative; z-index: var(--z-notice); margin: 0; padding: var(--sp-2) var(--sp-3);
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px var(--sp-3); align-items: center;
+  background: linear-gradient(90deg, rgba(110, 18, 34, 0.92), rgba(42, 8, 20, 0.94)); border: 2px solid var(--c-crimson); border-radius: var(--r-md); box-shadow: var(--glow-crimson);
+}
+.possession h2 { grid-column: 1; margin: 0; color: #ffb3bf; font-size: 12px; line-height: 1.3; }
+.possession p { grid-column: 1; margin: 0; font-size: var(--fs-sm); line-height: 1.4; color: var(--c-ink); }
+.possession .incident { grid-column: 1 / -1; grid-row: 3; font-size: var(--fs-sm); }
+/* Desktop: the incident summary shares the line with the explanation, so the plate stays two lines tall. */
+
+.possession .row { grid-column: 2; grid-row: 1 / span 2; margin: 0; display: flex; flex-wrap: wrap; gap: var(--sp-2); justify-content: flex-end; }
+.possession .row .btn { margin: 0; min-height: 36px; padding: 4px 14px; font-size: 14px; }
+report { font-size: var(--fs-sm); padding-left: 18px; margin: var(--sp-2) 0; }
+.possession-brief { animation: possess-in 0.6s ease-out 1; }
+@keyframes possess-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+.incident summary { cursor: pointer; font-weight: 650; min-height: 24px; }
+.escape { position: absolute; inset: -30px -30px; pointer-events: none; z-index: 0; }
+.escape .peek { position: absolute; left: -10px; bottom: 12px; width: 72px; image-rendering: pixelated; animation: peek 8s ease-in-out infinite; transform: rotate(12deg); filter: drop-shadow(0 0 8px rgba(226, 57, 79, 0.6)); }
+.escape .eyes-out { position: absolute; left: -6px; top: 40%; display: flex; gap: 10px; animation: blinkout 9s infinite; }
+.escape .eyes-out i { display: block; width: 12px; height: 12px; background: #ff3050; box-shadow: 0 0 12px #ff3050; }
+.escape .claw { position: absolute; left: 6px; bottom: 80px; width: 26px; height: 8px; background: #7a1020; box-shadow: 8px -6px 0 #7a1020, 16px -12px 0 #7a1020, 22px 6px 0 #7a1020; transform: rotate(8deg); }
+.escape.still .peek, .escape.still .eyes-out { animation: none; }
+@keyframes peek { 0%, 100% { transform: rotate(12deg) translateX(-6px); } 50% { transform: rotate(8deg) translateX(0); } }
+@keyframes blinkout { 0%, 90%, 100% { opacity: 1; } 94% { opacity: 0.1; } }
+
+/* ---------- Possession Lunge ---------- */
+.lunge { --ox: 0px; --oy: 0px; --s0: 0.3; --size: min(60vmin, 420px); position: fixed; inset: 0; z-index: var(--z-lunge); overflow: hidden; cursor: pointer; }
+.lunge-dark { position: absolute; inset: 0; background: radial-gradient(ellipse at center, rgba(40, 4, 12, 0.82), rgba(3, 1, 4, 0.94)); opacity: 1; }
+.lunge-body { position: absolute; left: 50%; top: 50%; width: var(--size); aspect-ratio: 160 / 176; margin-left: calc(var(--size) / -2); margin-top: calc(var(--size) * -0.55); transform: scale(0.9); filter: drop-shadow(0 0 18px rgba(182, 255, 59, 0.55)); }
+.lunge-goblin { display: block; width: 100%; height: 100%; image-rendering: pixelated; image-rendering: crisp-edges; }
+.lunge-line { position: absolute; left: 4%; right: 4%; bottom: 17%; margin: 0; text-align: center; font-family: var(--font-pixel); font-weight: 700; font-size: clamp(18px, 4.6vw, 40px); line-height: 1.15; color: var(--c-lime); text-shadow: 3px 3px 0 #3a0610, 0 0 18px rgba(182, 255, 59, 0.6); }
+.lunge-dismiss { position: absolute; left: 50%; bottom: 5%; transform: translateX(-50%); margin: 0; }
+.lunge-glitch { position: absolute; inset: 0; pointer-events: none; opacity: 0; background: repeating-linear-gradient(180deg, transparent 0 18px, rgba(182, 255, 59, 0.22) 18px 22px, transparent 22px 41px, rgba(226, 57, 79, 0.25) 41px 44px); mix-blend-mode: screen; }
+.lunge-full .lunge-dark { animation: lunge-dark 2.8s linear both; }
+.lunge-full .lunge-body { animation: lunge-fly 2.8s cubic-bezier(0.4, 0, 0.2, 1) both; }
+.lunge-full .lunge-line { animation: lunge-line 2.8s linear both; }
+.lunge-full .lunge-glitch { animation: lunge-glitch 2.8s steps(1) both; }
+.lunge-full .lunge-dismiss { animation: fade-in 0.4s ease-out 0.3s both; }
+@keyframes lunge-dark { 0% { opacity: 0; } 12% { opacity: 1; } 90% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes lunge-fly {
+  0% { transform: translate(var(--ox), var(--oy)) scale(var(--s0)); opacity: 0; filter: brightness(0.6); }
+  10% { opacity: 1; }
+  28% { transform: translate(var(--ox), var(--oy)) scale(var(--s0)); filter: brightness(1) drop-shadow(0 0 14px rgba(182, 255, 59, 0.8)); }
+  35% { transform: translate(calc(var(--ox) + 8px), var(--oy)) scale(var(--s0)) skewX(10deg); }
+  40% { transform: translate(calc(var(--ox) - 6px), var(--oy)) scale(var(--s0)) skewX(-6deg); }
+  45% { transform: translate(var(--ox), var(--oy)) scale(var(--s0)); }
+  60% { transform: translate(0, 0) scale(1.1); filter: drop-shadow(0 0 20px rgba(182, 255, 59, 0.7)); }
+  70% { transform: translate(0, 5%) scale(2.6); filter: drop-shadow(0 0 30px rgba(226, 57, 79, 0.8)); }
+  78% { transform: translate(0, 2%) scale(2.35); }
+  88% { transform: translate(0, 0) scale(2.3); opacity: 1; }
+  100% { transform: translate(var(--ox), var(--oy)) scale(var(--s0)); opacity: 0; }
+}
+@keyframes lunge-line { 0%, 56% { opacity: 0; transform: scale(0.7); } 62% { opacity: 1; transform: scale(1.08); } 66% { transform: scale(1); } 92% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes lunge-glitch { 0%, 33% { opacity: 0; transform: none; } 34% { opacity: 1; transform: translateX(-6px); } 38% { opacity: 0.7; transform: translateX(5px); } 43% { opacity: 0; transform: none; } 100% { opacity: 0; } }
+/* Still card: nothing scales or moves. Also the fallback when the OS asks for reduced motion. */
+.lunge-still .lunge-body { transform: scale(0.8); }
+.app.reduced .lunge *, .app.fx-calm .lunge * { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { .lunge * { animation: none !important; } }
+
+/* ---------- Calm visual effects and horror 0 ---------- */
+.app.fx-calm .scanlines, .app.fx-calm .scanlines::after { display: none; }
+.app.fx-calm .screen, .app.fx-calm .console.broken, .app.fx-calm .aura { animation: none !important; }
+.app.horror-0 .escape, .app.horror-0 .scanlines::after { display: none; }
+.app.horror-0 .console.shake, .app.horror-0 .screen { animation: none !important; }
+.app.reduced .console.broken, .app.reduced .console.shake, .app.reduced .screen { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { .console.shake, .console.broken, .screen, .escape .peek, .escape .eyes-out, .scanlines::after, .aura, .led { animation: none !important; } .sparkles { display: none; } }
+.app.reduced .sparkles { display: none; }
+
+/* ---------- Responsive ---------- */
+@media (max-width: 960px) {
+  .layout { grid-template-columns: 1fr; grid-template-rows: auto; grid-template-areas: 'dock' 'console' 'plate' 'panel'; }
+  .layout > .console-wrap { margin-bottom: var(--sp-3); }
+  .panel-body { max-height: none; }
+  .escape { inset: -10px -4px; }
+  .escape .peek { width: 48px; left: 0; }
+}
+@media (max-width: 640px) {
+  .app { padding: var(--sp-3) var(--sp-2); }
+  .topbar { justify-content: center; }
+  .title { text-align: center; width: 100%; }
+  /* Five tombstones in a row: icon above a short label, labels balanced on at most two lines. */
+  nav.tabs { width: 100%; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; padding: 16px 4px 0; }
+  nav.tabs .tab { flex-direction: column; justify-content: center; gap: 3px; min-height: 58px; padding: 12px 2px 8px; font-size: 11px; line-height: 1.1; text-align: center; text-wrap: balance; border-radius: 50% 50% 3px 3px / 16px 16px 3px 3px; }
+  nav.tabs .tab.on { transform: translateY(-5px); }
+  nav.tabs .tab.on::after { top: -11px; right: 2px; }
+  .console { padding: 12px 10px 16px; border-radius: 50% 50% 40% 40% / 44px 44px 56px 56px; }
+  .console-top { padding: 0 22px 6px; }
+  .model-mark { right: 16px; font-size: 7px; }
+  .bezel { padding: var(--sp-2); }
+  .buttons { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding: 0 12px; }
+  .cbtn { min-height: 54px; font-size: 11px; }
+  .persona { display: none; }
+  .possession { grid-template-columns: 1fr; }
+  .possession .row, .possession .incident { grid-column: 1; grid-row: auto; justify-content: flex-start; }
+  .panel-head { padding: var(--sp-2) var(--sp-3); }
+  .panel-body { padding: var(--sp-3); }
+}

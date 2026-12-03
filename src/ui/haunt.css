@@ -1,0 +1,333 @@
+/*
+ * Haunted scenery and creepy-fun touches (src/ui/Haunt.tsx): the cursed toy shop behind the app, the device's
+ * sticker and charm, bezel slime, the dripping logo and the goblin that peeks over it.
+ * Rules: everything here is decorative (aria-hidden, pointer-events none except two Easter eggs), animates only
+ * transform and opacity, moves slowly, never flashes, and stops under .app.reduced, .app.fx-calm and
+ * prefers-reduced-motion. Horror 0 keeps the calm scene (no eyes, turning toy, window ghost, moon face, peeker or cracks).
+ */
+
+/* ---------- Stage light for the scene: cool moonlight, sickly green, amber, crimson ---------- */
+.app {
+  --hx-glow: 150, 182, 255;
+  --hx-moon: #e4ecff;
+  --hx-eye: #ecd95c;
+  --hx-screen: #8fb4ff;
+  --hx-fog: 180, 196, 236;
+  --hx-int: 0.6;
+  --hx-sky-top: #121a44;
+  --hx-sky-mid: #1e2858;
+  --hx-sky-low: #36407a;
+  --hx-bld: #080a18;
+  --hx-wall: #0b0912;
+  --mx: 0;
+  --my: 0;
+}
+.app.stage-glitching { --hx-glow: 150, 230, 120; --hx-moon: #e2f6c4; --hx-screen: #b6ff3b; --hx-fog: 180, 220, 170; --hx-int: 0.7; --hx-sky-top: #0e2018; --hx-sky-mid: #173424; --hx-sky-low: #2e5a36; --hx-bld: #06100a; }
+.app.stage-mutated { --hx-glow: 240, 170, 80; --hx-moon: #f4d9a0; --hx-eye: #ff9b3d; --hx-screen: #ecd95c; --hx-fog: 220, 190, 150; --hx-int: 0.85; --hx-sky-top: #221408; --hx-sky-mid: #3a2410; --hx-sky-low: #6a3e18; --hx-bld: #100805; --hx-wall: #0d0a0a; }
+.app.stage-possession { --hx-glow: 226, 57, 79; --hx-moon: #ff8a8a; --hx-eye: #ff3050; --hx-screen: #ff6a7d; --hx-fog: 230, 150, 160; --hx-int: 1; --hx-sky-top: #24060e; --hx-sky-mid: #3e0c1a; --hx-sky-low: #6a1628; --hx-bld: #0c0306; --hx-wall: #0e0609; }
+/* The old flat gradients on .app give way to the backdrop. */
+.app, .app.stage-possession { background: var(--c-void); }
+
+/* Content sits above the scene; empty parts of the top bar let clicks through to the moon. */
+.topbar { pointer-events: none; }
+.topbar > * { pointer-events: auto; }
+
+/* ---------- Backdrop: one composed scene ----------
+ * --fx is the device's centre (the first grid column on desktop, the middle on narrow screens), so the window,
+ * the moon and the light pool frame the device at every width. --counter is where the device stands. */
+.backdrop {
+  /* --L: the content's left edge, --W: its width, --pl: the panel column's left edge. Mirrors .layout in console.css. */
+  --L: max(20px, 50vw - var(--maxw, 1240px) / 2);
+  --W: min(var(--maxw, 1240px), 100vw - 40px);
+  --pl: calc(var(--L) + (var(--W) - 24px) * 0.5556 + 24px);
+  --fx: calc(var(--L) + (var(--W) - 24px) * 0.2778);
+  --counter: min(762px, 88vh);
+  --win-w: clamp(640px, calc(2 * (var(--fx) - 30px)), 980px);
+  position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; contain: strict;
+}
+@media (min-width: 1280px) { .backdrop { --pl: calc(var(--L) + 684px); --fx: calc(var(--L) + 330px); } }
+@media (max-width: 960px) { .backdrop { --fx: 50vw; --win-w: max(118vw, 520px); --counter: 92vh; } }
+.backdrop > * { position: absolute; pointer-events: none; }
+.backdrop.paused *, .backdrop.paused *::before, .backdrop.paused *::after { animation-play-state: paused !important; }
+
+/* Far: the dark shop interior wall, a little lighter around the window. */
+.bd-wall { inset: 0; background: radial-gradient(ellipse 50% 60% at var(--fx) 30%, rgba(var(--hx-glow), calc(0.08 * var(--hx-int))), transparent 70%), linear-gradient(180deg, #07060c, var(--hx-wall) 40%, #050409); transition: background 1.2s; }
+
+/* The arched shop window: night sky, moon glow and the distant skyline behind the device. */
+.bd-window { top: 8px; left: calc(var(--fx) - var(--win-w) / 2); width: var(--win-w); bottom: calc(100vh - var(--counter) - 8px); }
+.bd-glass { position: absolute; inset: 0; overflow: hidden; border-radius: 50% 50% 0 0 / min(260px, 30vh) min(260px, 30vh) 0 0; background: linear-gradient(180deg, var(--hx-sky-top) 0%, var(--hx-sky-mid) 55%, var(--hx-sky-low) 100%); transition: background 1.2s; }
+.bd-moonglow { position: absolute; left: 50%; top: 4%; width: 90%; height: 70%; margin-left: -45%; border-radius: 50%; background: radial-gradient(closest-side, rgba(var(--hx-glow), calc(0.26 * var(--hx-int))), rgba(var(--hx-glow), calc(0.08 * var(--hx-int))) 55%, transparent 100%); animation: breathe 14s ease-in-out infinite alternate; }
+@keyframes breathe { from { opacity: 0.78; } to { opacity: 1; } }
+.bd-far { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 34%; }
+.bd-far .bld, .bd-far .tent { fill: var(--hx-bld); }
+.bd-far .wheel { fill: none; stroke: var(--hx-bld); stroke-width: 4; }
+.bd-far .win { fill: rgba(var(--hx-glow), 0.4); }
+.bd-far .win-hot { fill: var(--hx-screen); opacity: 0.7; }
+.bd-mist { position: absolute; left: -20%; right: -20%; bottom: 6%; height: 24%; background: radial-gradient(ellipse 30% 60% at 30% 60%, rgba(var(--hx-fog), 0.12), transparent 70%), radial-gradient(ellipse 26% 50% at 72% 50%, rgba(var(--hx-fog), 0.1), transparent 70%); animation: drift 80s ease-in-out infinite alternate; }
+@keyframes drift { from { transform: translateX(-6%); } to { transform: translateX(6%); } }
+/* Mullions, transom and a thick wooden frame with a lit inner edge. */
+.bd-frame {
+  position: absolute; inset: 0; border-radius: 50% 50% 0 0 / min(260px, 30vh) min(260px, 30vh) 0 0;
+  border: 14px solid #1a1421; border-bottom: 0;
+  box-shadow: inset 0 0 0 2px rgba(var(--hx-glow), 0.3), inset 0 0 60px rgba(0, 0, 0, 0.45), 0 0 0 2px rgba(var(--hx-glow), 0.12), 0 0 0 5px #050408;
+  background:
+    linear-gradient(90deg, transparent calc(33.3% - 4px), #1a1421 calc(33.3% - 4px) calc(33.3% + 4px), transparent calc(33.3% + 4px) calc(66.6% - 4px), #1a1421 calc(66.6% - 4px) calc(66.6% + 4px), transparent calc(66.6% + 4px)),
+    linear-gradient(180deg, transparent calc(min(260px, 30vh) - 4px), #1a1421 calc(min(260px, 30vh) - 4px) calc(min(260px, 30vh) + 4px), transparent calc(min(260px, 30vh) + 4px));
+}
+
+/* The moon, inside the window's top, in the gap between the logo and the tabs. An Easter egg when pokeable. */
+.bd-moon { top: 14px; left: calc(var(--fx) + 70px); width: 76px; aspect-ratio: 1; border-radius: 50%; color: var(--hx-moon); box-shadow: 0 0 50px 8px rgba(var(--hx-glow), calc(0.25 * var(--hx-int))); opacity: 0.9; }
+.bd-moon svg { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+.moon-disc { fill: var(--hx-moon); transition: fill 1.2s; }
+.moon-crater { fill: rgba(0, 0, 0, 0.16); }
+.moon-face { fill: rgba(20, 6, 14, 0.5); opacity: 0; transition: opacity 2s; }
+.stage-mutated .moon-face, .stage-possession .moon-face, .horror-3 .moon-face { opacity: 1; }
+.bd-moon.pokeable { pointer-events: auto; cursor: pointer; }
+.bd-moon.pokeable:active { transform: scale(0.94) rotate(-4deg); }
+
+/* A rare ghost drifts across the glass (horror 1+). */
+.bd-ghost { position: absolute; top: 26%; left: 0; opacity: 0; animation: ghost-cross 52s linear infinite; animation-delay: -30s; }
+.bd-ghost > span { display: block; animation: ghost-bob 2.6s ease-in-out infinite; filter: drop-shadow(0 0 6px rgba(201, 247, 214, 0.5)); }
+@keyframes ghost-cross { 0%, 74% { transform: translateX(-60px); opacity: 0; } 77% { opacity: 0.45; } 97% { opacity: 0.45; } 100% { transform: translateX(calc(var(--win-w) + 60px)); opacity: 0; } }
+@keyframes ghost-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+.bd-cracks { position: absolute; inset: 0; width: 100%; height: 100%; }
+.bd-cracks path { fill: none; stroke: rgba(255, 140, 150, 0.4); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+
+/* Near: the pool of light the device stands in, breathing slowly. */
+.bd-pool { left: calc(var(--fx) - 520px); top: calc(var(--counter) * 0.5 - 420px); width: 1040px; height: 840px; border-radius: 50%; background: radial-gradient(closest-side, rgba(var(--hx-glow), calc(0.2 * var(--hx-int))), rgba(var(--hx-glow), calc(0.06 * var(--hx-int))) 50%, transparent 100%); animation: breathe 11s ease-in-out infinite alternate; }
+
+/* Toy shelves in the dark at both sides. Silhouettes with a faint rim of the stage light. */
+.bd-shelf { top: 0; height: 100%; width: auto; aspect-ratio: 420 / 1000; }
+.bd-shelf.right { right: 0; }
+.bd-shelf.left { left: 0; transform: scaleX(-1); }
+.bd-shelf .case { fill: #0a0810; }
+.bd-shelf .case-edge { fill: #120e19; }
+.bd-shelf .cubby { fill: #06050a; }
+.bd-shelf .board { fill: #17111e; }
+.bd-shelf .board-lit { fill: rgba(var(--hx-glow), 0.22); }
+.bd-shelf .toys path { fill: #110d18; stroke: rgba(var(--hx-glow), 0.2); stroke-width: 1.5; }
+.bd-shelf .toys .toy-eyes { fill: #2a2236; stroke: none; }
+.toy-head { transform-box: fill-box; transform-origin: 50% 100%; }
+.toy-head.turns { animation: toy-turn 43s ease-in-out infinite; animation-delay: -12s; }
+@keyframes toy-turn { 0%, 80%, 100% { transform: rotate(0); } 84%, 93% { transform: rotate(-24deg); } }
+.bd-shelf .toys .toy-head.turns .toy-eyes { fill: var(--hx-eye); opacity: 0.5; }
+.shelf-eyes ellipse { fill: var(--hx-eye); filter: drop-shadow(0 0 4px var(--hx-eye)); }
+.shelf-eyes { opacity: 0.75; transform-box: fill-box; transform-origin: 50% 50%; animation: shelf-eyes 19s ease-in-out infinite; }
+@keyframes shelf-eyes { 0%, 100% { opacity: 0; } 18%, 64% { opacity: 0.75; transform: scaleY(1); } 40% { transform: scaleY(1); } 41% { transform: scaleY(0.1); } 42% { transform: scaleY(1); } }
+
+/* A lamp hanging over the right-hand shelves, swinging very slowly, with a moth. */
+.bd-lamp { top: 0; left: calc(var(--pl) - 32px); width: 40px; display: flex; flex-direction: column; align-items: center; transform-origin: 50% 0; animation: lamp-swing 12s ease-in-out infinite; }
+.bd-lamp .cord { display: block; width: 2px; height: 13vh; background: #1a1622; }
+.bd-lamp .shade { display: block; flex: none; width: 40px; height: 26px; fill: #1c1724; }
+.bd-lamp .bulb { fill: #ffe7a8; }
+.bd-lamp .cone { display: block; flex: none; width: 260px; height: 46vh; margin-top: -4px; background: linear-gradient(180deg, rgba(255, 226, 160, 0.16), rgba(255, 226, 160, 0.03) 70%, transparent); clip-path: polygon(46% 0, 54% 0, 100% 100%, 0 100%); }
+.creepy .bd-lamp .cone { animation: lamp-flicker 37s steps(1) infinite; }
+@keyframes lamp-swing { 0%, 100% { transform: rotate(2.2deg); } 50% { transform: rotate(-2.2deg); } }
+@keyframes lamp-flicker { 0%, 96%, 100% { opacity: 1; } 97%, 98.4% { opacity: 0.45; } }
+.bd-lamp .moth { position: absolute; top: calc(13vh + 22px); left: 50%; width: 4px; height: 3px; background: #c9bfa8; box-shadow: -3px -1px 0 -0.5px #a89e88, 3px -1px 0 -0.5px #a89e88; animation: moth 6.5s ease-in-out infinite; }
+@keyframes moth { 0% { transform: translate(-14px, 4px); } 25% { transform: translate(10px, -6px); } 50% { transform: translate(18px, 8px); } 75% { transform: translate(-6px, 12px); } 100% { transform: translate(-14px, 4px); } }
+
+/* The DEBT-MAN cabinet at the right edge, in front of the shelves (an Easter egg). */
+.bd-cabs { right: -30px; bottom: calc(100vh - var(--counter) - 40px); height: min(52vh, 460px); width: 190px; }
+.cab { position: absolute; bottom: 0; height: 100%; width: auto; aspect-ratio: 120 / 300; overflow: visible; }
+.cab.c1 { right: 0; transform: rotate(-2deg); transform-origin: 50% 100%; }
+.cab-body { fill: #120d1a; stroke: #07050b; stroke-width: 2; }
+.cab-side { fill: #0a0811; }
+.cab-marquee { fill: #0a0811; }
+.cab-marquee-lit { fill: rgba(var(--hx-glow), calc(0.2 * var(--hx-int))); }
+.cab-title { font-family: var(--font-pixel); font-size: 9px; fill: rgba(var(--hx-glow), 0.7); letter-spacing: 0.06em; }
+.cab-bezel { fill: #07050b; }
+.cab-screen { fill: color-mix(in srgb, var(--hx-screen) 18%, #05080a); }
+.cab-screen.dead { fill: #06070a; }
+.cab-crack { fill: none; stroke: rgba(220, 220, 240, 0.35); stroke-width: 1.4; }
+.cab-text { font-family: var(--font-pixel); font-size: 8px; fill: var(--hx-screen); opacity: 0.8; }
+.cab-panel { fill: #1a1326; }
+.cab-btn { fill: #5a1020; }
+.cab-btn.b2 { fill: #3a5a14; }
+.cab-btn.b3 { fill: #2e2446; }
+.cab-stick { fill: #241d30; }
+.cab-door { fill: #0e0a15; stroke: #1e1729; }
+.cab-slot { fill: rgba(236, 217, 92, 0.3); }
+.cab.pokeable { pointer-events: auto; cursor: pointer; }
+.cab.pokeable:active { transform: rotate(-1deg) scale(0.985); }
+
+/* Foreground: the shop counter the device stands on, with a soft reflection of the light. */
+.bd-counter { left: 0; right: 0; top: var(--counter); bottom: 0; background: linear-gradient(180deg, #1d1522 0, #1d1522 3px, #120d17 3px, #0a070d 40%, #060409); box-shadow: 0 -1px 0 rgba(var(--hx-glow), 0.25); }
+.bd-counter .reflect { position: absolute; top: 0; left: calc(var(--fx) - 360px); width: 720px; height: 140px; border-radius: 50%; background: radial-gradient(closest-side, rgba(var(--hx-glow), calc(0.18 * var(--hx-int))), transparent 100%); transform: translateY(-50%) scaleY(0.5); animation: breathe 11s ease-in-out infinite alternate; }
+/* One restrained fog layer at counter level, drifting. */
+.bd-fog { left: -10%; right: -10%; top: calc(var(--counter) - 22vh); height: 34vh; background: radial-gradient(ellipse 22% 40% at 22% 60%, rgba(var(--hx-fog), 0.07), transparent 70%), radial-gradient(ellipse 26% 46% at 80% 50%, rgba(var(--hx-fog), 0.06), transparent 70%); animation: drift 110s ease-in-out infinite alternate-reverse; }
+.bd-vignette { inset: 0; background: radial-gradient(ellipse 80% 75% at var(--fx) 45%, transparent 50%, rgba(0, 0, 0, 0.6) 100%); }
+
+/* ---------- The scene around the right-hand panel column ----------
+ * Layered far to near: wallpaper and a moving pool of lamp light on the wall (seen through the panels' slightly
+ * translucent shells and around them), the shelf eyes and a pair in the gap beside the panels, the haunted sign on
+ * the counter, then things that move in the visible gaps: a spider in the right margin, receipt scraps fluttering
+ * down the gap and the margin, bats across the top band, a goblin peeking from behind the panels' right edge, a
+ * ghost drifting along the counter and a second fog band. Transform and opacity only, long periods, mostly at rest. */
+.bd-right { inset: 0; }
+.bd-right > * { position: absolute; pointer-events: none; }
+/* Near layer: above the counter and the fog drawn later in the backdrop. */
+.bd-sign, .bd-spider, .bd-geyes, .bd-scraps, .bd-bats, .bd-rpeek, .bd-rghost { z-index: 2; }
+.bd-rwall { left: calc(var(--pl) - 60px); right: 0; top: 0; bottom: 0; opacity: 0.9;
+  background: repeating-linear-gradient(90deg, rgba(var(--hx-glow), 0.028) 0 2px, transparent 2px 34px), radial-gradient(circle at 50% 50%, rgba(var(--hx-glow), 0.05) 0 3px, transparent 4px) 17px 20px / 34px 40px, linear-gradient(180deg, rgba(10, 8, 16, 0.2), rgba(var(--hx-glow), 0.04) 60%, transparent);
+  -webkit-mask: linear-gradient(90deg, transparent, #000 80px); mask: linear-gradient(90deg, transparent, #000 80px); }
+.bd-rlight { left: calc(var(--pl) - 120px); top: -10vh; width: 820px; height: 110vh; transform-origin: 14% 0; background: radial-gradient(ellipse 34% 46% at 30% 46%, rgba(255, 222, 160, 0.13), rgba(255, 222, 160, 0.04) 55%, transparent 75%); animation: lamp-light 12s ease-in-out infinite; }
+.horror-0 .bd-rlight { background: radial-gradient(ellipse 34% 46% at 30% 46%, rgba(255, 236, 200, 0.11), rgba(255, 236, 200, 0.035) 55%, transparent 75%); }
+@keyframes lamp-light { 0%, 100% { transform: rotate(-7deg); } 50% { transform: rotate(7deg); } }
+.horror-0 .bd-lamp { animation-duration: 16s; }
+
+/* The haunted sign on the counter front: neon tubes in the stage colour; one letter dims now and then (horror 1+). */
+.bd-sign { right: calc(var(--L) + 28px); bottom: 8px; padding: 2px 10px; font-family: var(--font-pixel); font-size: 13px; line-height: 18px; letter-spacing: 0.22em; color: rgba(var(--hx-glow), 0.9); text-shadow: 0 0 6px rgba(var(--hx-glow), 0.8), 0 0 16px rgba(var(--hx-glow), 0.45); border: 2px solid rgba(var(--hx-glow), 0.45); border-radius: 6px; box-shadow: 0 0 12px rgba(var(--hx-glow), 0.25), inset 0 0 10px rgba(var(--hx-glow), 0.15); background: rgba(6, 4, 10, 0.7); transform: rotate(-1.5deg); }
+.horror-0 .bd-sign { color: rgba(255, 226, 160, 0.85); text-shadow: 0 0 6px rgba(255, 226, 160, 0.7); border-color: rgba(255, 226, 160, 0.35); box-shadow: 0 0 10px rgba(255, 226, 160, 0.2); }
+.sign-flick { display: inline-block; animation: sign-flick 23s linear infinite; }
+@keyframes sign-flick { 0%, 90%, 92.5%, 95%, 100% { opacity: 1; } 91%, 93.5% { opacity: 0.25; } }
+
+/* A spider in the right margin, lowering on its thread and climbing back (horror 1+). */
+.bd-spider { top: 0; right: calc(var(--L) / 2 - 9px); width: 18px; transform: translateY(5vh); animation: spider-drop 31s ease-in-out infinite; animation-delay: -6s; }
+.bd-spider::before { content: ''; position: absolute; left: 8px; bottom: 100%; width: 1px; height: 100vh; background: linear-gradient(180deg, rgba(220, 216, 236, 0.15), rgba(220, 216, 236, 0.45)); }
+.bd-spider .sprite { display: block; filter: drop-shadow(0 0 3px rgba(var(--hx-glow), 0.5)); }
+@keyframes spider-drop { 0%, 22%, 100% { transform: translateY(5vh); } 38% { transform: translateY(44vh); } 42% { transform: translateY(42vh); } 47% { transform: translateY(45vh); } 54% { transform: translateY(44vh); } 70% { transform: translateY(5vh); } }
+.still .bd-spider { transform: translateY(30vh); }
+
+/* Eyes in the dark gap between the device and the panels: lime when mutated, red when possessed (horror 2+). */
+.bd-geyes { left: calc(var(--pl) - 27px); top: 64vh; width: 30px; height: 8px; opacity: 0; animation: gap-eyes 17s ease-in-out infinite; animation-delay: -4s; }
+.bd-geyes ellipse { fill: var(--c-lime); }
+.bd-geyes.red ellipse { fill: #ff3050; }
+.bd-geyes { filter: drop-shadow(0 0 4px currentColor); color: var(--c-lime); }
+.bd-geyes.red { color: #ff3050; }
+@keyframes gap-eyes { 0%, 100% { opacity: 0; transform: scaleY(1); } 14%, 70% { opacity: 0.8; transform: scaleY(1); } 44% { transform: scaleY(1); } 45.5% { transform: scaleY(0.1); } 47% { transform: scaleY(1); } }
+.still .bd-geyes { opacity: 0.7; }
+
+/* Receipt scraps fluttering down the gap beside the panels and the right margin, and one along the counter. */
+.bd-scraps { inset: 0; }
+.scrap { position: absolute; top: 0; left: 0; width: 11px; height: 14px; opacity: 0; }
+.scrap > i { display: block; width: 100%; height: 100%; background: repeating-linear-gradient(180deg, transparent 0 3px, rgba(60, 50, 30, 0.45) 3px 4px), #e9dfc4; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.5); animation: scrap-flutter 2.8s ease-in-out infinite alternate; }
+.scrap.s0 { left: calc(var(--pl) - 18px); animation: scrap-fall 29s linear infinite; animation-delay: -9s; }
+.scrap.s1 { left: calc(100vw - var(--L) / 2 - 6px); animation: scrap-fall 37s linear infinite; animation-delay: -27s; }
+.scrap.s1 > i { animation-duration: 3.4s; }
+.scrap.s2 { top: auto; bottom: 42px; left: 100vw; width: 13px; height: 16px; animation: scrap-blow 41s linear infinite; animation-delay: -14s; }
+@keyframes scrap-fall { 0% { transform: translate(0, -20px); opacity: 0; } 4% { opacity: 0.8; } 40% { transform: translate(-6px, 100vh); opacity: 0.8; } 41%, 100% { transform: translate(-6px, 102vh); opacity: 0; } }
+@keyframes scrap-flutter { 0% { transform: rotate(-24deg) scaleX(1); } 50% { transform: rotate(10deg) scaleX(0.55); } 100% { transform: rotate(32deg) scaleX(1); } }
+@keyframes scrap-blow { 0%, 62% { transform: translateX(0); opacity: 0; } 63% { opacity: 0.75; } 85% { transform: translateX(calc(var(--pl) - 100vw - 40px)) translateY(-26px); opacity: 0.75; } 86%, 100% { transform: translateX(calc(var(--pl) - 100vw - 60px)) translateY(-26px); opacity: 0; } }
+
+/* Bats crossing the band above the tabs (horror 1+). */
+.bd-bats { inset: 0; }
+.bat { position: absolute; top: 6px; left: 100vw; opacity: 0; }
+.bat > span { display: block; animation: bat-flap 0.22s ease-in-out infinite alternate; transform-origin: 50% 40%; }
+.bat .sprite { display: block; }
+.bat.b0 { animation: bat-cross 34s linear infinite; animation-delay: -21s; }
+.bat.b1 { top: 18px; animation: bat-cross 34s linear infinite; animation-delay: -20.2s; }
+.bat.b1 .sprite { width: 16px; height: 8px; opacity: 0.8; }
+@keyframes bat-cross { 0%, 80% { transform: translate(0, 0); opacity: 0; } 81% { opacity: 0.85; } 90% { transform: translate(calc(-0.5 * (100vw - var(--pl)) - 40px), 10px); } 99% { opacity: 0.85; } 100% { transform: translate(calc(var(--pl) - 100vw - 120px), -4px); opacity: 0; } }
+@keyframes bat-flap { from { transform: scaleY(1); } to { transform: scaleY(0.45); } }
+
+/* A goblin peeking out from behind the panels' right edge, now and then (horror 1+). */
+.bd-rpeek { top: 47vh; left: calc(100vw - var(--L) - 30px); width: 27px; height: 36px; }
+.bd-rpeek > span { display: block; transform: rotate(90deg) translate(0, 0); transform-origin: 50% 50%; animation: side-peek 41s ease-in-out infinite; animation-delay: -30s; }
+.bd-rpeek .sprite { display: block; }
+@keyframes side-peek { 0%, 80%, 100% { transform: translateX(0) rotate(90deg); } 84%, 93% { transform: translateX(min(26px, calc(var(--L) + 8px))) rotate(90deg); } 88% { transform: translateX(min(22px, calc(var(--L) + 4px))) rotate(80deg); } }
+
+/* A ghost drifting along the counter under the panels (horror 1+). */
+.bd-rghost { bottom: 30px; left: 100vw; opacity: 0; animation: rghost 47s linear infinite; animation-delay: -10s; }
+.bd-rghost > span { display: block; animation: ghost-bob 2.8s ease-in-out infinite; filter: drop-shadow(0 0 6px rgba(201, 247, 214, 0.45)); }
+@keyframes rghost { 0%, 70% { transform: translateX(0); opacity: 0; } 72% { opacity: 0.4; } 97% { opacity: 0.4; } 100% { transform: translateX(calc(var(--pl) - 100vw - 80px)); opacity: 0; } }
+
+/* A cursed cash register on the counter under the panels, its display in the stage light. Static. */
+.bd-register { z-index: 2; right: calc(var(--L) + 190px); top: calc(var(--counter) + 62px); width: 96px; height: 56px; overflow: visible; }
+.reg-body { fill: #120d18; stroke: rgba(var(--hx-glow), 0.25); stroke-width: 1.5; }
+.reg-top { fill: #0d0a12; stroke: rgba(var(--hx-glow), 0.2); stroke-width: 1.5; }
+.reg-screen { fill: color-mix(in srgb, var(--hx-screen) 16%, #05080a); }
+.reg-text { font-family: var(--font-pixel); font-size: 9px; fill: var(--hx-screen); opacity: 0.85; }
+.reg-keys { fill: #241d30; }
+.reg-roll { fill: #d9cfb2; opacity: 0.5; }
+/* A second, faster fog band low on the right. */
+.bd-fog2 { left: calc(var(--pl) - 200px); right: -10%; bottom: -6vh; height: 30vh; background: radial-gradient(ellipse 30% 40% at 30% 60%, rgba(var(--hx-fog), 0.08), transparent 70%), radial-gradient(ellipse 24% 36% at 75% 45%, rgba(var(--hx-fog), 0.07), transparent 70%); animation: drift 64s ease-in-out infinite alternate; }
+
+/* The DEBT-MAN screen blinks its prompt. */
+.creepy .cab-text { animation: cab-blink 2.6s steps(1) infinite; }
+@keyframes cab-blink { 0%, 60% { opacity: 0.85; } 61%, 100% { opacity: 0.3; } }
+
+/* Narrow screens: just the window, the moon, the pool and the counter frame the device. */
+@media (max-width: 960px) { .bd-shelf, .bd-lamp, .bd-cabs, .bd-right > :not(.bd-fog2) { display: none; } }
+/* The register stands in front of the counter, below the panels: only where the viewport is tall enough to show it. */
+@media (max-height: 880px) { .bd-register { display: none; } }
+@media (max-width: 640px) { .bd-moon { top: -4px; left: auto; right: -14px; width: 56px; } .bd-pool { width: 760px; left: calc(50vw - 380px); } }
+
+/* ---------- Device character ---------- */
+.dev-deco { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
+.dev-deco > * { position: absolute; pointer-events: none; }
+.charm { top: -6px; left: calc(50% + 10px); display: flex; flex-direction: column; align-items: center; transform-origin: 50% 0; animation: charm-sway 4.5s ease-in-out infinite; }
+.charm .chain { display: block; width: 2px; height: 16px; background: repeating-linear-gradient(180deg, #8d7aa0 0 3px, #3a2a48 3px 5px); }
+.charm .sprite { filter: drop-shadow(0 2px 0 #0c0610); }
+@keyframes charm-sway { 0%, 100% { transform: rotate(-10deg); } 50% { transform: rotate(10deg); } }
+.sticker { font-family: var(--font-pixel); font-size: 9px; line-height: 1.1; letter-spacing: 0.04em; white-space: nowrap; box-shadow: 0 2px 0 rgba(0, 0, 0, 0.5); }
+.sticker::after { content: ''; position: absolute; right: 0; bottom: 0; width: 8px; height: 8px; background: linear-gradient(135deg, transparent 50%, rgba(0, 0, 0, 0.35) 50%); }
+.s-property { top: -9px; right: 15%; padding: 3px 7px; color: #b01a30; background: #efe9db; border: 1px solid #c9c0aa; transform: rotate(5deg); }
+.scratches { left: 7%; bottom: 22%; width: 34px; height: 30px; background: linear-gradient(118deg, transparent 46%, rgba(255, 255, 255, 0.14) 47%, transparent 50%), linear-gradient(112deg, transparent 56%, rgba(255, 255, 255, 0.1) 57%, transparent 60%), linear-gradient(124deg, transparent 66%, rgba(255, 255, 255, 0.12) 67%, transparent 70%); }
+
+/* LED becomes a little eye: iris colour follows the stage, it blinks every few seconds. */
+.console .led { position: relative; width: 18px; height: 11px; border-radius: 50% / 60%; background: radial-gradient(circle at calc(50% + var(--mx) * 2px) 50%, #0a0508 0 1.6px, var(--c-lime) 2px 3.6px, #f4efe0 4px); box-shadow: 0 0 8px var(--c-lime); animation: led-blink 5.5s linear infinite; }
+.stage-glitching .console .led { background: radial-gradient(circle at 50% 50%, #0a0508 0 1.6px, var(--c-teal) 2px 3.6px, #e6f7ee 4px); box-shadow: 0 0 8px var(--c-teal); }
+.stage-mutated .console .led { background: radial-gradient(circle at 50% 50%, #0a0508 0 1.6px, #ff9b3d 2px 3.6px, #f1dca0 4px); box-shadow: 0 0 8px #ff9b3d; }
+.stage-possession .console .led { background: radial-gradient(circle at 50% 50%, #0a0508 0 1.2px, #ff3050 1.6px 4.4px, #ffb3bf 4.8px); box-shadow: 0 0 12px var(--c-crimson); animation-duration: 3.2s; }
+.console.celebrate .led { background: radial-gradient(circle at 50% 50%, #0a0508 0 1.6px, var(--c-yellow) 2px 3.6px, #fff 4px); }
+@keyframes led-blink { 0%, 90%, 100% { transform: scaleY(1); } 93% { transform: scaleY(0.1); } 96% { transform: scaleY(1); } }
+
+/* Slime drips over the bezel: lime when mutated, crimson when possessed. Hidden at horror 0. */
+.drips { position: absolute; left: 6px; right: 6px; top: -3px; height: 0; z-index: 2; pointer-events: none; display: none; }
+.stage-mutated .drips, .stage-possession .drips { display: block; }
+.drips i { position: absolute; top: 0; width: 7px; border-radius: 0 0 4px 4px; background: linear-gradient(180deg, #8fd12a, #5d8a14); transform-origin: 50% 0; animation: drip 7s ease-in-out infinite; }
+.drips i::after { content: ''; position: absolute; left: 0; bottom: -4px; width: 7px; height: 7px; border-radius: 50%; background: inherit; }
+.stage-possession .drips i { background: linear-gradient(180deg, #e2394f, #8a1a2c); }
+@keyframes drip { 0%, 100% { transform: scaleY(0.7); } 60% { transform: scaleY(1.35); } }
+
+/* ---------- Logo: dripping letters, one letter that flickers, a goblin peeking over the end ---------- */
+.title { position: relative; z-index: 0; }
+.logo { position: relative; display: inline-block; }
+.logo-drips { position: absolute; left: 0; right: 0; top: 86%; height: 0; pointer-events: none; }
+.logo-drips i { position: absolute; top: 0; width: 4px; height: 7px; background: currentColor; border-radius: 0 0 3px 3px; transform-origin: 50% 0; animation: logo-drip 9s ease-in-out infinite; opacity: 0.9; }
+.logo-drips i::after { content: ''; position: absolute; left: 0; top: 100%; width: 4px; height: 4px; border-radius: 50%; background: currentColor; animation: drop-fall 9s ease-in infinite; animation-delay: inherit; opacity: 0; }
+.logo-drips i:nth-child(2n) { height: 11px; }
+@keyframes logo-drip { 0%, 100% { transform: scaleY(0.6); } 55% { transform: scaleY(1.4); } }
+@keyframes drop-fall { 0%, 58% { transform: translateY(0); opacity: 0; } 60% { opacity: 0.9; } 78% { transform: translateY(26px); opacity: 0; } 100% { opacity: 0; } }
+.flick { display: inline-block; }
+.app:not(.horror-0) .flick { animation: letter-flick 7s steps(1) infinite; }
+.stage-possession .flick { transform: rotate(8deg) translateY(2px); }
+@keyframes letter-flick { 0%, 86%, 100% { opacity: 1; } 87%, 89% { opacity: 0.45; } }
+.peeker { position: absolute; display: block; overflow: hidden; pointer-events: none; }
+.peeker > span { display: block; transform: translateY(100%); animation: peek-up 17s ease-in-out infinite; }
+.peeker .sprite { display: block; }
+.peek-logo { left: calc(100% + 4px); top: -4px; width: 36px; height: 27px; }
+@keyframes peek-up { 0%, 78%, 100% { transform: translateY(100%); } 82%, 92% { transform: translateY(18%); } 87% { transform: translateY(26%) rotate(-4deg); } }
+.panel { position: relative; }
+.app.horror-0 .peeker, .app.horror-0 .drips { display: none; }
+@media (max-width: 640px) { .peek-logo { display: none; } }
+
+/* ---------- Panels: stitches, a corner cobweb, torn card edges, off-kilter labels ---------- */
+.panel::after { content: ''; position: absolute; inset: 5px; border: 1px dashed rgba(185, 163, 232, 0.16); border-radius: calc(var(--r-lg) - 4px); pointer-events: none; }
+.panel::before { content: ''; position: absolute; top: 0; right: 0; width: 64px; height: 64px; pointer-events: none; opacity: 0.55; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M64 0L0 10M64 0L14 40M64 0L36 64M64 0L60 64M46 3Q48 12 54 16Q60 19 63 18M28 6Q32 24 42 32Q54 40 63 38M12 8Q18 36 34 50Q50 60 63 58' fill='none' stroke='%23dcd8ec' stroke-opacity='0.35' stroke-width='0.8'/%3E%3C/svg%3E") no-repeat top right / 100% 100%; }
+.app.horror-0 .panel::before { display: none; }
+.panel-body .stat-card { -webkit-mask: linear-gradient(#000 0 0) top / 100% calc(100% - 5px) no-repeat, conic-gradient(from -45deg at 50% 100%, #0000, #000 1deg 89deg, #0000 90deg) bottom / 10px 5px repeat-x; mask: linear-gradient(#000 0 0) top / 100% calc(100% - 5px) no-repeat, conic-gradient(from -45deg at 50% 100%, #0000, #000 1deg 89deg, #0000 90deg) bottom / 10px 5px repeat-x; padding-bottom: calc(var(--sp-3) + 5px); }
+.sgroup { outline: 1px dashed rgba(185, 163, 232, 0.14); outline-offset: -6px; }
+.sgroup.danger-zone { outline-color: rgba(226, 57, 79, 0.3); }
+
+/* ---------- Microinteractions: buttons gulp when pressed ---------- */
+@keyframes gulp { 0% { transform: scale(1); } 35% { transform: scale(1.07, 0.88); } 70% { transform: scale(0.97, 1.05); } 100% { transform: scale(1); } }
+.btn:active:not(:disabled), .cbtn:active, .chip:active { animation: gulp 260ms var(--ease-out) 1; }
+@keyframes icon-wobble { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-12deg); } 75% { transform: rotate(10deg); } }
+.cbtn:hover .icon, .btn:hover:not(:disabled) .icon { animation: icon-wobble 420ms ease-in-out 1; }
+
+/* ---------- Gating: static under reduced motion and Calm (the same composed scene, nothing moves) ---------- */
+.app.reduced .hx, .app.reduced .hx::before, .app.reduced .hx::after, .app.fx-calm .hx, .app.fx-calm .hx::before, .app.fx-calm .hx::after,
+.app.reduced .backdrop *, .app.fx-calm .backdrop *, .app.reduced .console .led, .app.fx-calm .console .led, .app.fx-calm .drips i, .app.fx-calm nav.tabs .tab::after { animation: none !important; }
+.app.reduced .bd-ghost, .app.fx-calm .bd-ghost, .app.reduced .bd-lamp .moth, .app.fx-calm .bd-lamp .moth, .app.reduced .bd-scraps, .app.fx-calm .bd-scraps, .app.reduced .bd-bats, .app.fx-calm .bd-bats, .app.reduced .bd-rpeek, .app.fx-calm .bd-rpeek, .app.reduced .bd-rghost, .app.fx-calm .bd-rghost { display: none; }
+.app.reduced .bd-spider, .app.fx-calm .bd-spider { transform: translateY(30vh); }
+.app.reduced .bd-geyes, .app.fx-calm .bd-geyes { opacity: 0.7; }
+.app.reduced .shelf-eyes, .app.fx-calm .shelf-eyes { opacity: 0.6; }
+@media (prefers-reduced-motion: reduce) {
+  .hx, .hx::before, .hx::after, .backdrop *, .console .led, nav.tabs .tab, nav.tabs .tab::after { animation: none !important; }
+  .bd-ghost, .bd-lamp .moth, .bd-scraps, .bd-bats, .bd-rpeek, .bd-rghost { display: none; }
+  .shelf-eyes { opacity: 0.6; }
+  .bd-spider { transform: translateY(30vh); }
+  .bd-geyes { opacity: 0.7; }
+}

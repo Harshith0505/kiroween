@@ -21,15 +21,16 @@ export function RecoveryNotice({ store, issues, skippedRows, onDone, onStartFres
   const shown = issues.slice(0, 5);
   return (
     <div className="notices" role="alert" aria-label="Saved data recovery">
-      <div className="notice fake" style={{ display: 'block' }}>
+      <div className="notice fake notice-recovery">
         <strong>Some saved data was damaged.</strong> Everything valid was kept
         {skippedRows > 0 ? `, and ${skippedRows} unreadable transaction${skippedRows === 1 ? ' was' : 's were'} skipped` : ''}. The original is preserved in browser storage and cannot be overwritten by saving.
-        <ul>
+        <ul className="recovery-issues">
           {shown.map((i) => (
             <li key={i}>{i}</li>
           ))}
           {issues.length > shown.length && <li>and {issues.length - shown.length} more</li>}
         </ul>
+        <div className="row">
         <button type="button" className="btn tiny" onClick={() => downloadBackups(store)}>
           Download original data
         </button>
@@ -39,6 +40,7 @@ export function RecoveryNotice({ store, issues, skippedRows, onDone, onStartFres
         <button type="button" className="btn tiny alt" onClick={onStartFresh}>
           Start fresh (backups are kept)
         </button>
+        </div>
       </div>
     </div>
   );
