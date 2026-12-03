@@ -1,15 +1,15 @@
 # Release verification
 
-Branch `feat/debt-goblin-mvp`. All data in these runs is fictional.
+Branch `chore/submission-readiness`. All data in these runs is fictional.
 
 ## Status of the production release
 
-**Not claimed.** The post-publication logged-out smoke test against the new public production revision is pending the owner publishing. Nothing in this file says the production release succeeded.
+**Not claimed.** The post-publication logged-out smoke test against the new public production revision is pending the owner publishing. The `vercel.json` security headers apply after the next deploy. Nothing in this file says the production release succeeded.
 
 ## How it was run
 
-- `npm ci`, `npm run typecheck`, `npm test -- --run` (39 files, 344 tests passed), `npm run build`.
-- `npm run verify:release` (`scripts/verify-release.mjs`): Playwright driving Chromium 159.0.8154.6 (Playwright's bundled Chromium, not branded Google Chrome) headless against the built `dist/` served by `vite preview`. It runs 176 checks, all PASS. Screenshots go to a fresh temp directory by default so tracked files are not modified. Set `RELEASE_SHOTS_DIR=docs/screenshots` to regenerate the committed set on purpose.
+- `npm ci`, `npm run typecheck`, `npm test -- --run` (47 files, 410 tests passed), `npm run build`.
+- `npm run verify:release` (`scripts/verify-release.mjs`): Playwright driving Chromium 159.0.8154.6 (Playwright's bundled Chromium, not branded Google Chrome) headless against the built `dist/` served by `vite preview`. It reports 216 PASS lines and no FAIL. Every browser context serves the app with the Content-Security-Policy read from `vercel.json`, and a final check fails the run on any CSP violation (covers CSV paste, camera with the fake device and injected detector, speech fallbacks and the Atlas globe with and without WebGL). Synthetic CSV drop is covered by unit tests only, not by a browser check. Screenshots go to a fresh temp directory by default so tracked files are not modified. Set `RELEASE_SHOTS_DIR=docs/screenshots` to regenerate the committed set on purpose.
 - Re-run it with `npm run build && npm run verify:release`.
 
 ## Real versus simulated
@@ -20,7 +20,7 @@ Branch `feat/debt-goblin-mvp`. All data in these runs is fictional.
 | SIMULATED | Chromium's fake media device (`--use-fake-device-for-media-stream`) for the camera. Microphone, speech recognition and audible playback were not exercised at all. |
 | NOT TESTED | Physical camera hand recognition, microphone speech recognition, audible playback, real mobile devices (390x844 is an emulated desktop viewport), branded Chrome, Safari, Firefox, production hosting. |
 
-No claim is made that camera recognition, microphone recognition or audible audio works on hardware.
+The owner separately reports that real microphone recognition, real camera palm recognition and a successful exorcism ritual worked on the owner's own device. That is owner-reported, not automated, and not reproduced here. Audible audio quality remains untested.
 
 ## The 14 checks
 
@@ -84,7 +84,7 @@ What was SIMULATED (no audio was heard, no real device was used):
 - `requestAnimationFrame`: the creature loop runs at about 40 calls per second on every tab, stops when `document.hidden` is true, resumes when visible, and is idle under reduced motion. No extra loop runs on the Parallel or ritual views.
 - Interactions, Add expense, CSV drag and drop (synthetic `DataTransfer`), manual column mapping and Reset creature ran with no console errors at both viewports.
 
-Needs MANUAL testing on physical hardware (not claimed):
+Not verified by automation (the owner reports microphone, camera and ritual success on their own device; the rest is untested):
 
 - Audible speech and effects on real speakers, including voice quality and the real voice list per OS and browser.
 - Real microphone speech recognition and its browser permission prompts.

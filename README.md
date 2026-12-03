@@ -1,156 +1,111 @@
 # Debt Goblin
 
-A haunted retro handheld virtual pet. Its look, personality and mutations come from your real financial transactions. Everything runs locally in your browser. No backend, no accounts, no uploads.
+**A haunted pocket pet that grows horns, wings and tentacles from what you actually spend.**
 
-Not financial advice. The demo data is fictional.
+**Live demo: [kiroween-lime.vercel.app](https://kiroween-lime.vercel.app)** (click "Quick demo: fictional data, no upload")
 
-## Install
+Debt Goblin is a retro handheld virtual pet whose body is a function of your transactions. A coffee habit becomes a mutation you can click, and the evidence card lists the exact receipts that grew it. Everything runs in your browser: no backend, no accounts, no uploads. The demo data is fictional. Not financial advice.
 
-```bash
-npm install
-npm run dev        # start the dev server
-npm run typecheck  # tsc --noEmit
-npm test -- --run  # vitest + fast-check
-npm run build      # production build into dist/ (VITE_BASE sets the base path)
-```
+| The console | The Haunted Atlas |
+| --- | --- |
+| ![Console and Status](docs/screenshots/console-1440x900.png) | ![Haunted Atlas globe with receipts](docs/screenshots/atlas-1440x900.png) |
+| **Parallel Universe** | **Goblin Wrapped** |
+| ![Parallel Universe, real and hypothetical creature](docs/screenshots/parallel-1440x900.png) | ![Goblin Wrapped year in review](docs/screenshots/wrapped-1440x900.png) |
+
+## Judge quick start (under 3 minutes)
+
+1. Open [kiroween-lime.vercel.app](https://kiroween-lime.vercel.app), click **Quick demo: fictional data, no upload**, then **Begin the hatching** and **Meet** your goblin.
+2. Click a horn, eye, claw, wing or tentacle on the goblin (or press **Inspect**) to see the evidence receipt, and read the **Goblin diagnosis** case note on Status.
+3. **Add expense**: enter a purchase and watch the console react.
+4. **Ledger**: filter by All, Expenses, Money in or Transfers, and categorize receipts. **Use your own CSV** opens the importer (drop a file or paste text, with preview and row-level errors).
+5. **Parallel Universe**: pull the timeline sliders. The hypothetical creature and weekly, monthly and yearly savings change. Your ledger does not.
+6. **Ritual** (exorcism): choose a mutation, read the evidence, pledge, type an incantation of two or more words, hold or skip the palm gesture, seal the pact. Microphone and camera are optional.
+7. **Haunted Atlas**: spin the globe, change **Period**, open a hotspot for its receipts, try **Lite map**. Switch to **Goblin Wrapped** for the year in review. Refunds count in the month they are received, so the monthly bars can add up to more than the year's net; the chart has a note saying so.
+8. **Settings**: voice, horror intensity, **Reduced motion**, and the **Calm** effects option. **Export my data (JSON)** and **Delete all data** are at the bottom.
+
+## Features
+
+- Spending-driven mutations with transaction-level evidence, a Grimoire of discovered and undiscovered mutations, and a shareable Haunting Report card (no merchants, amounts or dates).
+- A living pet simulation (it never dies), personality-driven dialogue, scare events and a Possession Lunge that respects horror 0, reduced motion and Calm.
+- Finance engine in integer cents: strict CSV parsing, debit/credit mapping, duplicate detection, time-aware refund matching, transfers excluded.
+- Parallel Universe what-if timelines, net of refunds, never touching the real ledger.
+- Exorcism ritual with typed, spoken or palm-gesture steps (voice and camera opt-in).
+- Haunted Atlas (WebGL globe with a canvas 2D Lite map fallback) and Goblin Wrapped, built on bundled Natural Earth data, with no geocoding service.
+- Accessibility: reduced motion, Calm visual effects, larger text, nothing flashes faster than once per second.
+
+Full walkthrough, architecture and data attribution: [docs/GUIDE.md](docs/GUIDE.md). Optional AWS voice and flavor text: [docs/aws-optional.md](docs/aws-optional.md).
+
+## Run locally
 
 Requires Node 20 or newer.
 
-## Local-first architecture
+```bash
+npm ci
+npm run dev            # dev server
+npm run build          # typecheck and production build into dist/
+npm test -- --run      # vitest + fast-check
+npm run verify:release # Playwright Chromium checklist against dist/ (run build first)
+npm run smoke          # Playwright smoke test, writes screenshots to docs/screenshots (git checkout -- docs/screenshots afterwards)
+```
 
-- A static Vite + React + TypeScript single page app. There is no backend, account system, database or analytics.
-- State lives in browser `localStorage` (versioned schema, three rotating backups of damaged payloads, a cross-tab generation guard so a deleted ledger is never resurrected by a stale tab, and Delete All coordinated across tabs with Web Locks, so it needs a browser that has them; a confirmed Delete All removes everything in every tab, including newer saves the tab has not synced, and the startup cleanup of old generations is skipped without Web Locks).
-- Money is integer cents. Analysis, mutations, the pet simulation, the exorcism ritual and Parallel Universe are pure TypeScript modules under `src/` with colocated tests.
-- The hypothetical Parallel Universe and the exorcism ritual never change real transactions. Parallel savings are net of refunds.
-
-## Privacy boundaries
-
-| Stays on the device | May leave the device (optional, after consent) | Never collected |
-| --- | --- | --- |
-| Transactions (including optional location text), budgets, categories, creature state, CSV files, JSON export, share card image, the Haunted Atlas map data (bundled with the app) | Browser speech recognition (your browser vendor decides), the MediaPipe hand model download from storage.googleapis.com (no ledger data in the request) | Audio or video recordings, accounts, bank credentials |
-
-The share card contains only the creature name, stage, health, budget percent, rounded category shares and mutation names. It excludes merchants, dollar amounts and dates. The JSON export is your full ledger and is for you, not for sharing.
-
-## Playing
-
-1. The Summoning Ritual has five steps with a progress rail: name and personality (each personality card shows how it talks), a vessel (egg), your data (the fictional demo, a bank CSV dropped on the drop zone or chosen with the file picker, pasted CSV text with a live preview, or manual entries, plus a short note on where data goes), the monthly budget and optional category limits, and the hatching. The first screen also offers **Quick demo: fictional data, no upload**, which skips setup.
-2. Watch the egg hatch: the creature appears as your ledger made it. It then lives on the console screen: it blinks, breathes, walks, sleeps, follows your cursor and talks.
-3. Console buttons: **Interact** (feed, comfort, poke, tease, talk, and the daily Feed the Goblin receipt shredder), **Inspect** (mutation evidence), **Grimoire** (a cursed encyclopedia: mutations discovered and undiscovered, evidence, transactions, evolution timeline, rituals, pacts, artifacts, badges, the Haunting Report share card, dialogue and diary), **Ritual** (exorcism), **Sleep/Wake**, **Sound**.
-4. Click a horn, eye, claw, wing or tentacle on the creature to inspect the mutation (for example SUBSCRIPTION PARASITE). The evidence card outlines the body part, explains why it grew, lists the transactions responsible and why each counts, and keeps the REAL RECOVERY suggestion separate from any what-if.
-5. Section navigation at the top: Status, Add expense, Ledger, Parallel Universe, Haunted Atlas, Settings.
-   - **Status** shows this month's discretionary spend in large type, a budget-used bar and what remains (or how far over you are), then a "goblin diagnosis" case note naming the mutation behind the mood with its newest cited receipt pinned as Exhibit A, and the four most recent transactions as receipt slips. Receipts a mutation cites are stamped EVIDENCE; refunds, money in and transfers are marked. Pace, the health and corruption bars, totals (including netted refunds), spending by category and the mutation chips sit in one Details section. Remaining is simply budget minus spend; no new calculations are added.
-   - **Add expense** is a receipt-style form with hints for each field.
-   - **Ledger** lists every transaction as a receipt slip (EVIDENCE stamps as on Status) with a category picker and Remove, category management (essential flags, new categories) and the same CSV importer: drag and drop, column mapping with examples, a preview, row-level errors ("Row N: ... Fix it in the file and import again."), and a tally of new rows, duplicates skipped and rows with problems.
-   - **Haunted Atlas** is an optional globe of the places named in your recorded spending. Give a transaction a location (the optional field on Add expense, Set location on a Ledger slip, or a Location or City and Country column in a CSV) and it appears as a glowing hotspot. Drag or use the arrow keys to turn the globe, + and − to zoom; every hotspot is also a button in the list of places. Pick a period (this month, this year, earlier years, all time) to see total spending, the part on the map and the part without a location (they always add up), the place and country with the most recorded spending, category breakdowns and the receipts behind each place. The largest hotspot is revealed for each period; fog and small creature silhouettes appear above horror 0, and nothing moves under reduced motion or calm effects. Without WebGL, or with the Lite map toggle, a canvas 2D globe is used. **Goblin Wrapped**, a mode of the Atlas, is a six-card year in review: annual spending, the cities and countries in your receipts, the top hotspots and categories, a monthly chart and a line from your creature. A receipt names a place; it does not prove anyone was there.
-   - **Parallel Universe** puts your REAL creature beside a HYPOTHETICAL one. Pull the timeline levers and the hypothetical creature, its stage and the projected savings per week, month and year change live. Your ledger never changes.
-   Notices (badges, artifacts, evolutions, fictional scares) appear one at a time in a reserved slot next to a Notices bell; the bell opens a tray with older notices and Dismiss all, so nothing covers the console. If the creature is already possessed and you feed it, it becomes possessed, or a severe scare event fires, it may lunge out of the console (at most once every 90 seconds, never at horror 0, a still card under reduced motion or calm effects). Escape, a click or the Shoo it back button dismisses it, and it ends by itself after about 3 seconds.
-6. If the creature is possessed, a dismissible banner offers an incident report and an exorcism. Settings and financial details stay reachable.
-
-Exorcism: a seven-step indicator walks you through choose, evidence, pledge, words, palm, banish and pact. Type an incantation or use the microphone (browser Web Speech, after a consent checkbox). The palm gesture is optional: use the hold button (mouse, touch, Space or Enter), skip it, or opt in to the camera, which lazily loads MediaPipe Hands. No audio or video is recorded or stored.
-
-Settings are grouped as Creature (personality, horror intensity, chatter), Audio (mute all, sound effects, speech, voice picker), Accessibility (reduced motion, calm visual effects, larger text), Financial (budget and category limits) and Data and privacy (import, export, and a danger zone with reset creature and delete all data). Speech uses your browser's built-in voices (speechSynthesis), not a custom or AI voice. Nothing flashes faster than once per second.
-
-## Privacy
-
-Your financial ledger stays in your browser's localStorage and is never sent to a server. Locations are optional text you type or import: there is no GPS or tracking, location text stays in this browser, and the Haunted Atlas draws its globe and looks up places from Natural Earth data bundled with the app, so no merchant, location or money data goes to a map or geocoding service. Settings can export your data and fully delete or reset it. The app is not free of external requests: browser speech recognition may process your voice with your browser vendor's speech service, and the optional camera gesture serves the MediaPipe WASM runtime from this app (copied from node_modules by `scripts/copy-mediapipe.mjs`) and downloads only the hand model from storage.googleapis.com on first use, after consent (that request carries no ledger data). Camera and microphone need your deliberate permission. Without it, the ritual falls back to a hold button.
-
-## How Kiro built this
-
-- **Steering** (`.kiro/steering/`): financial integrity (integer cents, no advice), accessibility and privacy, testing standards, game design and architecture rules shaped every change.
-- **Specs** (`.kiro/specs/`): requirements, design and tasks per area, with `CHECKLIST.md` tracking progress.
-- **Hooks** (`.kiro/hooks/`): ledger-guardian, monster-inspector, secret-exorcist and grimoire-keeper are configured to ask the agent to run checks when matching files are edited. They are configured, and this repository holds no execution log showing they have fired.
-- **Property tests** (fast-check): mutation determinism, parallel scenarios never mutate input, the pet is never dead, refund matching is order independent, storage migration keeps data.
-
-## Demo workflow (under three minutes)
-
-1. Open the app and choose **Quick demo** (or step through the Summoning Ritual with "Load demo data"), then hatch the goblin. All data is fictional.
-2. On the console, see the spending-driven mutation on the creature (for example a coffee or subscription mutation).
-3. Press **Inspect** (or click the body part) to open the mutation card and read the specific transactions responsible.
-4. Open **Ritual**, pick the mutation, read the evidence, pledge a recovery action, type an incantation (two words or more), hold or skip the palm gesture, and seal the pact.
-5. Open the Ledger tab. The real transactions are unchanged by the ritual.
-6. Open **Parallel Universe** and pull a timeline lever, for example "Skip the coffee shop". The HYPOTHETICAL creature reshapes and the labeled savings per week, month and year update, while your real creature and ledger stay as they were.
-7. Optional: open the Ledger and drop a CSV from your bank on the drop zone to see the preview, mapping and row-level errors.
-
-## Known gaps
-- **Haunted Atlas limits.** The WebGL globe was only checked in headless Chromium, where WebGL is software rendered; real GPUs and phones are untested. The bundled gazetteer has about 1250 cities, so smaller towns map to their country or stay unmapped. A refund nets at its own location, because the finance module's refund matching exposes only the matched category. Re-importing a CSV with a location column does not add locations to rows already in the ledger (location is not part of the duplicate check); set those in the Ledger. The globe chunk (globe.gl and three.js) is about 2 MB minified, loaded only when the Atlas opens with WebGL.
-
-- There is **no general period picker**. Analysis always uses the calendar month of the newest transaction.
-- There is **no full transaction audit-trail interface**. The Ledger tab lists rows and the Status view shows totals, netted refunds and excluded transfers, but it does not show a step by step calculation for each total.
-- Camera, microphone and audio playback have never been verified on physical hardware. See [docs/RELEASE_VERIFICATION.md](docs/RELEASE_VERIFICATION.md).
-- Production release is not claimed. The logged-out smoke test of the public production revision is pending the owner publishing.
-
-## Verification
-
-`npm run build`, then `npm run verify:release` runs a Playwright Chromium checklist against `dist/` and writes screenshots. Results, with real versus simulated labels, are in [docs/RELEASE_VERIFICATION.md](docs/RELEASE_VERIFICATION.md).
-
-## Demo dataset
-
-`src/finance/demoData.ts` builds three months of fictional transactions. All merchants are invented (Cafe Cobweb, Streamly, Greenleaf Grocers and so on). It is deterministic, with no randomness and no clock. A growing coffee habit, subscriptions, late night orders and delivery spending trigger the mutations. Choose "demo" in the Summoning Ritual to use it.
-
-Screenshots from the automated Chromium runs (`npm run verify:release` at desktop 1440x900 and 1280x800 and mobile 390x844, and `npm run smoke` at 1100x800):
-
-![Summoning Ritual, first step](docs/screenshots/onboarding.png)
-![The hatching](docs/screenshots/hatching.png)
-![Console and Status, desktop](docs/screenshots/console-1440x900.png)
-![Console, mobile](docs/screenshots/console-390x844.png)
-![Interact and Feed the Goblin](docs/screenshots/interact.png)
-![Add expense](docs/screenshots/add-expense.png)
-![Ledger and CSV import](docs/screenshots/ledger.png)
-![Mutation inspection](docs/screenshots/inspect-1280x800.png)
-![Exorcism ritual](docs/screenshots/exorcism-1280x800.png)
-![Grimoire](docs/screenshots/grimoire-1280x800.png)
-![Parallel Universe, desktop](docs/screenshots/parallel-1440x900.png)
-![Parallel Universe, mobile](docs/screenshots/parallel-390x844.png)
-![Share card preview](docs/screenshots/share-card-1280x800.png)
-![Saved data recovery](docs/screenshots/recovery-1280x800.png)
-![Settings](docs/screenshots/settings-1280x800.png)
-![Haunted Atlas, desktop](docs/screenshots/atlas-1440x900.png)
-![Haunted Atlas, mobile](docs/screenshots/atlas-390x844.png)
-![Goblin Wrapped](docs/screenshots/wrapped-1440x900.png)
+`RELEASE_SHOTS_DIR=docs/screenshots npm run verify:release` regenerates the committed screenshots on purpose.
 
 ## Privacy model
 
-- Transactions are stored only in browser localStorage. There is no backend, account or upload of your ledger. The only external requests are the optional hand model download and, if you use voice input, your browser's own speech service.
-- Export and delete are in Settings.
-- Optional camera and microphone features ask for consent. Browser speech recognition may reach your browser vendor. The MediaPipe hand model is the only third-party download, after a consent click.
-- Voice output uses the browser by default. See Optional AWS for opt-in alternatives that never receive raw data.
+- Transactions, budgets, locations, creature state and CSVs stay in your browser's localStorage. There is no backend, account or analytics.
+- Optional and after consent: browser speech recognition (your browser vendor's service may process audio) and the MediaPipe hand model download from storage.googleapis.com (no ledger data in the request). The MediaPipe WASM runtime is served from this app. No audio or video is recorded or stored.
+- The Atlas draws a bundled map and looks places up locally. No merchant, location or money data goes to a map or geocoding service.
+- Export and Delete all data are in Settings. The JSON export is your full ledger and is for you, not for sharing.
+- Security headers (CSP and others) are set in `vercel.json` and apply after the next deploy. See [deploy/README.md](deploy/README.md).
 
-## Map data attribution
+Licenses: [LICENSE](LICENSE) (MIT) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-The Haunted Atlas uses [Natural Earth](https://www.naturalearthdata.com/) data, which is in the public domain: 1:50m populated places (trimmed copy in `src/atlas/data/places.json`) and 1:110m countries via the `world-atlas` package (ISC), decoded with `topojson-client` (ISC). The globe is drawn with `globe.gl` (MIT) and three.js (MIT). See `src/atlas/data/README.md`.
+## Verification matrix
 
-## Deploy
+Details and per-check evidence: [docs/RELEASE_VERIFICATION.md](docs/RELEASE_VERIFICATION.md).
 
-Static site: `npm run build`, then publish `dist/`. Optional AWS hosting configs are provided (the app runs on any static host): Amplify (`amplify.yml`) and an S3 + CloudFront CloudFormation template (`deploy/aws/template.yaml`). Set `VITE_BASE` for sub-path hosting. Details and the CSP are in [deploy/README.md](deploy/README.md).
+**Automated** (observed on this branch)
 
-## Optional AWS
+- Unit and component tests: 47 files, 410 tests passed (`npm test -- --run`).
+- Property tests (fast-check): 26 `fc.assert` calls across 10 test files (dialogue, finance, CSV, integrity, mutation, parallel, pet, ritual, Atlas aggregation, Wrapped refunds). Most use the fast-check default of 100 runs; a few set 300, 400 or 2000.
+- `npm run verify:release`: 216 PASS lines, 0 FAIL, headless Chromium against `dist/`. Every browser context in that run serves the app with the CSP from `vercel.json`, and a final check asserts no CSP violations in any scenario.
+- `npm run smoke`: passes.
 
-Amazon Polly voice and Bedrock flavor text are documented in [docs/aws-optional.md](docs/aws-optional.md). They are optional, off by default, need no SDK in this repo, and may only receive generated text or aggregate percentages, never raw financial data.
+**Simulated** (real browser, fake inputs)
 
-## Frankenstein category mapping
+- Camera: Chromium's fake media device, plus an injected detector that throws. This shows consent, cleanup and fallback, not hand recognition.
+- Speech: mocked `speechSynthesis` (normal, never ends, throws, missing) and missing `SpeechRecognition` and `AudioContext`.
+- CSV drag and drop uses a synthetic `DataTransfer`. WebGL is Chromium's software renderer.
 
-| Criterion | How Debt Goblin answers it |
-| --- | --- |
-| Stitched from unlike parts | A finance engine, a Tamagotchi simulation, procedural mutations, a retro canvas renderer, speech and camera rituals |
-| Kiro usage | Steering, specs, hooks and property tests drive the build |
-| Creativity | Your spending literally grows horns, wings and tentacles |
-| Polish | Accessibility settings, reduced motion, dismissible horror, offline and local first |
-| Responsible | No advice, roasts behavior not people, financial ledger stays on the device |
+**Owner-reported physical hardware** (reported by the owner, not automated and not reproducible from this repository)
 
-## Using with Kiro
+- Real microphone speech recognition, real camera palm recognition, and a successful exorcism ritual on the owner's own device.
 
-Project guidance lives in `.kiro/` and is tracked in git:
+**Still untested**
 
-- `.kiro/steering/` holds product, architecture, financial integrity, game design, accessibility and testing rules.
-- `.kiro/specs/` holds requirements, design and tasks for ten areas (financial-ingestion-audit, living-pet-simulation, procedural-mutation, personality-horror-events, financial-exorcism, parallel-universe, retro-console-renderer, gameplay-horror-expansion, haunted-tamagotchi-ui, haunted-atlas), plus `CHECKLIST.md` (the single canonical checklist).
-- `.kiro/hooks/` holds agent hooks: ledger-guardian, monster-inspector, secret-exorcist, grimoire-keeper.
+- Audible TTS and sound effect quality.
+- Safari, Firefox and phones (the 390x844 runs are an emulated desktop viewport), and real GPUs for the globe.
+- Real OS file-manager drag and drop.
 
-Example prompts:
+## Limitations
 
-- "Implement the next unchecked task in `.kiro/specs/procedural-mutation/tasks.md`."
-- "Add a new mutation to the registry and a property test that it is deterministic."
-- "Edit a file in `src/finance` and let ledger-guardian run the finance tests."
+- No general period picker for Status: analysis uses the calendar month of the newest transaction.
+- No step-by-step audit trail per total.
+- Atlas gazetteer has about 1250 cities, so small towns map to their country or stay unmapped. Re-importing a CSV does not add locations to existing rows. The globe chunk is about 2 MB, loaded only when the Atlas opens with WebGL.
+- Delete All needs a browser with Web Locks. localStorage has no compare-and-set, so cross-tab safety rests on generation-scoped keys and locks.
+- The production site's security headers take effect after deploy. A logged-out smoke test of the new production revision is still pending.
 
-## License
+## How Kiro built this
 
-MIT
+- **Steering** (`.kiro/steering/`, 8 files): financial integrity, accessibility and privacy, testing standards, design system, game design, architecture, product vision and project structure. These were fed into sub-agent briefs.
+- **Specs** (`.kiro/specs/`, 10 specs, each with requirements, design and tasks, plus `CHECKLIST.md`): financial-ingestion-audit, living-pet-simulation, procedural-mutation, personality-horror-events, financial-exorcism, parallel-universe, retro-console-renderer, gameplay-horror-expansion, haunted-tamagotchi-ui, haunted-atlas. Task lists from these drove the implementation order.
+- **Hooks** (`.kiro/hooks/`) are configured, and this repository holds no execution evidence that any of them ran:
+  - `ledger-guardian`: on edits to `src/finance/**/*.ts`, asks the agent to run the finance tests and confirm integer cents.
+  - `monster-inspector`: on edits to `src/pet` or `src/mutation`, asks the agent to run those tests and check the pet cannot die and mutations stay deterministic.
+  - `secret-exorcist`: on edits to ts, tsx, json or md files, asks the agent to scan for keys, tokens or real financial data.
+  - `grimoire-keeper`: on edits to `src/**/*.ts(x)`, asks the agent to keep the README, tasks and checklist in sync.
+- **Property-based tests** (fast-check) run in the suite: see the counts above.
+- **Independent review finding**: a stale tab's write could wipe a newer generation's data. Fixed in commit `22cefbc` by namespacing every storage key by generation, with regression tests in `src/storage/storage.test.ts` (see the remediation table in [docs/RELEASE_VERIFICATION.md](docs/RELEASE_VERIFICATION.md)).
+- **fast-check found a flaky property**: refund target selection depended on input order. Fixed in commit `d404743` (`src/finance/analysis.ts`, regression test in `src/finance/finance.test.ts`).
+
+Project guidance is tracked in git under `.kiro/`.
