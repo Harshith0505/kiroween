@@ -62,6 +62,31 @@ describe('ritual gesture step camera cleanup (simulated camera, delayed model)',
   });
 });
 
+describe('ritual gesture step camera failure messages (DOMException names, simulated)', () => {
+  const cases: [string, string][] = [
+    ['NotAllowedError', "Camera permission was denied. You can allow it in the browser's site settings, or use the hold button below."],
+    ['SecurityError', "Camera permission was denied. You can allow it in the browser's site settings, or use the hold button below."],
+    ['NotFoundError', 'No camera was found. Use the hold button below.'],
+    ['OverconstrainedError', 'No camera was found. Use the hold button below.'],
+    ['NotReadableError', 'The camera is busy or unavailable (another app may be using it). Use the hold button below.'],
+    ['AbortError', 'The camera is busy or unavailable (another app may be using it). Use the hold button below.'],
+    ['UnknownError', 'The camera or tracker could not start. Use the hold button below instead.'],
+  ];
+  for (const [name, text] of cases) {
+    it(`${name}: shows its message, resets the camera controls and keeps the hold button`, async () => {
+      const getUserMedia = vi.fn(() => Promise.reject(new DOMException('nope', name)));
+      Object.defineProperty(navigator, 'mediaDevices', { value: { getUserMedia }, configurable: true });
+      render(<Gesture onResult={() => {}} />);
+      fireEvent.click(screen.getByRole('checkbox'));
+      fireEvent.click(screen.getByText('Use camera'));
+      expect(await screen.findByText(text)).toBeTruthy();
+      expect(getUserMedia).toHaveBeenCalledTimes(1);
+      expect(screen.queryByText('Stop camera')).toBeNull();
+      expect(screen.getByText(/Hold to raise palm/)).toBeTruthy();
+    });
+  }
+});
+
 describe('incantation microphone errors', () => {
   it('keeps the specific blocked message when the engine ends after a permission error', async () => {
     let rec: { onerror: (e: { error: string }) => void; onend: () => void } | null = null;

@@ -460,6 +460,38 @@ async function deleteAllScenarios() {
 }
 
 /** Fake camera, and a stub hand-model module whose detector throws on its first frame. Camera is simulated, not real hardware. */
+/** Injected getUserMedia that rejects with NotAllowedError: the permission-denied message and the hold fallback appear. */
+async function cameraDeniedScenario() {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  await ctx.addInitScript(() => {
+    window.__gumCalls = 0;
+    if (!navigator.mediaDevices) Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: {} });
+    navigator.mediaDevices.getUserMedia = async () => {
+      window.__gumCalls += 1;
+      throw new DOMException('Permission denied', 'NotAllowedError');
+    };
+  });
+  const page = await ctx.newPage();
+  watch(page, 'camera denied');
+  await quickDemo(page);
+  await page.getByRole('button', { name: 'Ritual', exact: true }).click();
+  await page.locator('.chip').first().click();
+  await page.getByText('I have seen the evidence').click();
+  await page.getByText('Choose a recovery action to pledge.').waitFor();
+  await page.locator('.panel-body button.btn').filter({ hasNotText: /Start over|Leave/ }).first().click();
+  await page.getByLabel('Incantation').fill('Begone spending demon');
+  await page.getByRole('button', { name: 'Speak', exact: true }).click();
+  await page.getByText('Hold to raise palm').waitFor();
+  await page.getByRole('checkbox').check();
+  await page.getByRole('button', { name: 'Use camera' }).click();
+  const denied = await appears(page.getByText("Camera permission was denied. You can allow it in the browser's site settings, or use the hold button below."), 5000);
+  check(
+    'camera denied (injected NotAllowedError): the permission message appears, the camera controls reset and the hold button remains',
+    denied && (await page.evaluate(() => window.__gumCalls)) === 1 && (await page.getByRole('button', { name: 'Stop camera' }).count()) === 0 && (await page.getByText('Hold to raise palm').isVisible()),
+  );
+  await ctx.close();
+}
+
 async function cameraDetectorFailureScenario() {
   const camBrowser = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
   const ctx = await camBrowser.newContext({ viewport: { width: 1280, height: 800 }, permissions: ['camera'] });
@@ -1299,6 +1331,7 @@ async function runAll() {
   await landmarkScenario();
   await cameraScenario();
   await cameraDetectorFailureScenario();
+  await cameraDeniedScenario();
   await deleteAllScenarios();
   await csvScenarios();
   await refundScenarios();

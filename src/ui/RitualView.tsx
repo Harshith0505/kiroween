@@ -3,7 +3,7 @@ import type { Mutation } from '../mutation';
 import type { PetState } from '../pet';
 import { completeRitual, initialRitual, ritualStep, validIncantation } from '../ritual';
 import type { Pact, RitualState } from '../ritual';
-import { canRecognize, canUseCamera, holdProgress, listen, micFailMessage, playSfx, startPalmWatch } from '../interaction';
+import { cameraFailKind, cameraFailMessage, canRecognize, canUseCamera, holdProgress, listen, micFailMessage, playSfx, startPalmWatch } from '../interaction';
 import type { GestureSession, Listener } from '../interaction';
 import { Icon } from './Icons';
 import type { IconName } from './Icons';
@@ -291,9 +291,10 @@ export function Gesture({ onResult }: { onResult: (r: 'done' | 'skipped') => voi
       () => {
         if (!started.stopped) setStatus('Show an open palm to the camera and hold it still.');
       },
-      () => {
+      (e: unknown) => {
         if (session.current === started) setCamera(false);
-        setStatus('The camera or tracker could not start. Use the hold button below instead.');
+        // A specific message only when the cause is known (permission, no camera, busy, unsupported, model load).
+        setStatus(cameraFailMessage(cameraFailKind(e)));
       },
     );
   };
