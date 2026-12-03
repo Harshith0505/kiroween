@@ -106,7 +106,7 @@ code { padding: 1px 5px; font-family: ui-monospace, 'Cascadia Mono', Menlo, mono
 .money-input { display: flex; align-items: center; background: #0c0a12; border: 1px solid var(--c-line-2); border-radius: var(--r-sm); }
 .money-input:focus-within { border-color: var(--c-lime); box-shadow: 0 0 0 3px rgba(182, 255, 59, 0.18); }
 .money-input > span { padding: 0 0 0 10px; font-weight: 700; color: var(--c-ink-dim); }
-.money-input input { flex: 1; min-width: 0; border: 0; background: transparent; box-shadow: none; font-variant-numeric: tabular-nums; }
+.money-input input { flex: 1 1 0; width: 0; min-width: 0; border: 0; background: transparent; box-shadow: none; font-variant-numeric: tabular-nums; }
 .money-input input:focus { box-shadow: none; }
 .money-input.big > span { font-size: 22px; padding-left: 14px; }
 .money-input.big input { min-height: 48px; font-size: 24px; font-weight: 750; }
@@ -549,7 +549,7 @@ label.persona-card { position: relative; display: grid; grid-template-columns: a
 .fatal-steps { padding-left: 20px; }
 
 /* Footer */
-.foot { position: relative; z-index: var(--z-content); max-width: 1240px; margin: var(--sp-5) auto var(--sp-2); text-align: center; font-size: var(--fs-xs); color: var(--c-ink-faint); }
+.foot { position: relative; z-index: var(--z-content); max-width: var(--maxw); margin: var(--sp-5) auto var(--sp-2); text-align: center; font-size: var(--fs-xs); color: var(--c-ink-faint); }
 
 /* ---------- Narrow screens ---------- */
 @media (max-width: 760px) {
@@ -697,3 +697,195 @@ label.persona-card { position: relative; display: grid; grid-template-columns: a
   .evidence-tx td:nth-child(4) { grid-area: 3 / 1 / 4 / 3; min-width: 0; }
 }
 .evidence-tx td.amt.num { color: #231d13; }
+
+/* ---------- Status on desktop: a two-column game screen ----------
+ * The Status view is a size container. When it is at least 470 px wide (the desktop right column), the money hero
+ * and the creature monitor sit side by side, the diagnosis puts Exhibit A next to its text and the recent receipts
+ * form a 2x2 grid. Narrower (mobile), everything stacks in one column as before. */
+.status { container: status / inline-size; }
+.status-top { display: grid; gap: var(--sp-3); }
+.status-top > * { margin: 0; min-width: 0; }
+.case-text { min-width: 0; }
+.sec-actions { display: inline-flex; flex-wrap: wrap; gap: var(--sp-2); }
+.sec-actions .btn { margin: 0; }
+@container status (min-width: 470px) {
+  .status { gap: var(--sp-4); }
+  .status-top { grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); align-items: stretch; }
+  .status-top .hero-money { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-3) var(--sp-4); }
+  .status-top .hero-money .budget-bar { margin-top: auto; }
+  .status-top .hero-top { grid-template-columns: 1fr; gap: var(--sp-2); }
+  .status-top .hero-left { text-align: left; display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-2); flex-wrap: wrap; padding-top: var(--sp-2); border-top: 1px dashed var(--c-line-2); }
+  .case-note { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 0.95fr); gap: 0 var(--sp-4); align-items: start; padding: var(--sp-3) var(--sp-4) var(--sp-3) calc(var(--sp-5) + 6px); }
+  .case-note .exhibit { margin-top: var(--sp-1); }
+  .case-note .case-actions { grid-column: 1 / -1; margin-top: var(--sp-3); }
+  .slips-recent { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* ---------- Creature monitor: an ECG-style readout of health, corruption, pace and budget ---------- */
+.t-ok { --tc: #b6ff3b; }
+.t-warn { --tc: #ecd95c; }
+.t-bad { --tc: #ff5a6e; }
+.mon-trace.corr.t-ok { --tc: #b9a3e8; }
+.mon-trace.corr.t-warn { --tc: #ffab4d; }
+.mon-read .pace.t-ok { --tc: #48e0c8; }
+.monitor {
+  container: monitor / inline-size; display: grid; gap: var(--sp-2); align-content: start; padding: var(--sp-3);
+  background: radial-gradient(ellipse 80% 60% at 50% 0%, rgba(72, 224, 200, 0.06), transparent 70%), linear-gradient(180deg, #0f1613, #0a0d0c);
+  border: 1px solid #2c3b33; border-radius: var(--r-lg); box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.6), var(--sh-1);
+}
+.monitor.st-warn { border-color: rgba(236, 217, 92, 0.45); }
+.monitor.st-bad { border-color: rgba(226, 57, 79, 0.6); box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.6), 0 0 18px rgba(226, 57, 79, 0.16); }
+.mon-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px var(--sp-2); }
+.panel .monitor h4 { margin: 0; font-family: var(--font-pixel); font-size: 11px; font-weight: 400; letter-spacing: 0.1em; text-transform: uppercase; color: #9fd8b4; }
+.mon-state { margin: 0; font-size: var(--fs-xs); font-weight: 650; color: var(--c-ink-dim); }
+.mon-state [class^='stage-word-'] { font-weight: 750; }
+.mon-screen {
+  position: relative; display: grid; gap: 2px; padding: 6px 8px; overflow: hidden; border-radius: 8px;
+  background: linear-gradient(rgba(72, 224, 200, 0.07) 1px, transparent 1px) 0 0 / 12px 12px, linear-gradient(90deg, rgba(72, 224, 200, 0.07) 1px, transparent 1px) 0 0 / 12px 12px, #050a07;
+  border: 1px solid #1b2a22; box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.85);
+}
+.mon-trace { display: grid; grid-template-columns: 58px minmax(0, 1fr); align-items: center; gap: 6px; }
+.mon-tl { font-family: var(--font-pixel); font-size: 9px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--tc); }
+.mon-strip { position: relative; height: 50px; overflow: hidden; -webkit-mask: linear-gradient(90deg, transparent, #000 10%, #000 86%, transparent); mask: linear-gradient(90deg, transparent, #000 10%, #000 86%, transparent); }
+.corr .mon-strip { height: 26px; }
+.mon-strip svg { display: block; width: 200%; height: 100%; animation: mon-trace 5.2s linear infinite; }
+.corr .mon-strip svg { animation-duration: 8s; }
+@keyframes mon-trace { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.mon-strip path { fill: none; stroke: var(--tc); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; filter: drop-shadow(0 0 2px var(--tc)); }
+.corr .mon-strip path { stroke-width: 1.5; opacity: 0.9; }
+.mon-stab { position: absolute; top: 5px; right: 6px; padding: 0 6px; font-family: var(--font-pixel); font-size: 9px; line-height: 15px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--tc); background: rgba(0, 0, 0, 0.7); border: 1px solid var(--tc); border-radius: 3px; }
+.mon-stab.t-bad { animation: mon-alarm 1.6s ease-in-out infinite; }
+@keyframes mon-alarm { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+.mon-read { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 0; }
+.mon-read > div { min-width: 0; padding: 3px 8px 4px; background: rgba(0, 0, 0, 0.35); border-left: 3px solid var(--tc); border-radius: 4px; }
+.mon-read dt { margin: 0; font-size: 11px; font-weight: 650; color: var(--c-ink-dim); }
+.mon-read dd { margin: 0; font-size: 17px; font-weight: 800; line-height: 1.2; color: var(--tc); font-variant-numeric: tabular-nums; }
+.mon-read small { margin-left: 1px; font-size: 11px; font-weight: 600; color: var(--c-ink-faint); }
+@container monitor (min-width: 420px) { .mon-read { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+/* Static trace: paused while the tab is hidden, and no motion under reduced motion or Calm. */
+.monitor.paused .mon-strip svg, .monitor.paused .mon-stab { animation-play-state: paused; }
+.app.reduced .mon-strip svg, .app.fx-calm .mon-strip svg, .app.reduced .mon-stab, .app.fx-calm .mon-stab { animation: none !important; transform: none; }
+@media (prefers-reduced-motion: reduce) { .mon-strip svg, .mon-stab { animation: none !important; transform: none; } }
+
+/* ---------- Add expense: a cursed claim form ----------
+ * Paper with a red margin and punched holes, a form header, four numbered sections and a rubber-stamp submit.
+ * Ink on paper: #2b2418 is about 13:1, #554b39 about 7:1, the red #9c1027 about 6.4:1. */
+.claim-sheet {
+  --paper: #f2ebd5; --ink: #2b2418; --ink-2: #554b39; --red: #9c1027; --rule: #b9ad88;
+  position: relative; margin: var(--sp-3) 0 var(--sp-3); padding: var(--sp-4) var(--sp-5) calc(var(--sp-5) + 6px) calc(var(--sp-5) + 18px); color: var(--ink);
+  background:
+    radial-gradient(circle at 14px 46px, #1a1424 0 5px, transparent 6px), radial-gradient(circle at 14px calc(100% - 46px), #1a1424 0 5px, transparent 6px),
+    linear-gradient(90deg, transparent 30px, rgba(156, 16, 39, 0.35) 30px 31px, transparent 31px),
+    radial-gradient(ellipse 40% 30% at 90% 12%, rgba(120, 90, 40, 0.08), transparent 70%),
+    var(--paper);
+  border-radius: 3px; box-shadow: 0 2px 0 #a59a78, 0 14px 28px rgba(0, 0, 0, 0.45);
+  -webkit-mask: linear-gradient(#000 0 0) top / 100% calc(100% - 7px) no-repeat, conic-gradient(from -45deg at 50% 100%, #0000, #000 1deg 89deg, #0000 90deg) bottom / 14px 7px repeat-x;
+  mask: linear-gradient(#000 0 0) top / 100% calc(100% - 7px) no-repeat, conic-gradient(from -45deg at 50% 100%, #0000, #000 1deg 89deg, #0000 90deg) bottom / 14px 7px repeat-x;
+}
+.claim-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: baseline; gap: 2px var(--sp-3); margin-bottom: var(--sp-3); padding-bottom: var(--sp-2); border-bottom: 3px double var(--ink); }
+.claim-form-no, .claim-no { font-family: var(--font-pixel); font-size: 10px; letter-spacing: 0.1em; color: var(--red); }
+.claim-title { font-family: var(--font-pixel); font-size: 16px; letter-spacing: 0.12em; text-transform: uppercase; text-align: center; color: var(--ink); }
+.claim-for { grid-column: 1 / -1; font-size: var(--fs-xs); font-style: italic; color: var(--ink-2); }
+.expense-form.claim-form { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: 'what what' 'much file' 'when when' 'err err' 'act act'; gap: var(--sp-3) var(--sp-4); }
+.claim-form .sec-what { grid-area: what; }
+.claim-form .sec-much { grid-area: much; }
+.claim-form .sec-file { grid-area: file; }
+.claim-form .sec-when { grid-area: when; }
+.claim-form .form-error { grid-area: err; }
+.claim-form .claim-actions { grid-area: act; }
+.claim-sec { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-2); align-content: start; min-width: 0; margin: 0; padding: var(--sp-2) var(--sp-3) var(--sp-3); background: rgba(255, 255, 255, 0.28); border: 1.5px dashed rgba(43, 36, 24, 0.45); border-radius: 4px; }
+.claim-sec.sec-when { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.claim-sec legend { display: flex; align-items: center; gap: 6px; padding: 0 6px; font-family: var(--font-pixel); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--red); }
+.sec-n { display: inline-grid; place-items: center; width: 18px; height: 18px; font-size: 10px; border: 1.5px solid var(--red); border-radius: 50%; }
+.claim-form .field { min-width: 0; }
+.claim-form label, .claim-form label.check span { color: var(--ink); }
+.claim-form .help { margin: 0; color: var(--ink-2); }
+.claim-form input:not([type='checkbox']), .claim-form select { color: var(--ink); background: #fbf6e6; border: 1px solid var(--rule); border-bottom: 2px solid var(--ink-2); border-radius: 3px; color-scheme: light; }
+.claim-form input::placeholder { color: #8a7f66; }
+.claim-form input:hover, .claim-form select:hover { border-color: #8a7d58; }
+.claim-form input:focus, .claim-form select:focus, .claim-form .money-input:focus-within { border-color: #5d8a14; box-shadow: 0 0 0 3px rgba(93, 138, 20, 0.3); }
+.claim-form .money-input { background: #fbf6e6; border: 1px solid var(--rule); border-bottom: 2px solid var(--ink-2); border-radius: 3px; }
+.claim-form .money-input input { border: 0; box-shadow: none; background: transparent; font-size: 18px; font-weight: 750; }
+.claim-form .money-input > span { color: var(--ink); font-size: 18px; }
+.claim-form .form-error { color: #6e0a1a; background: rgba(156, 16, 39, 0.08); border-color: var(--red); }
+.claim-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-3); padding-top: var(--sp-3); border-top: 2px dotted rgba(43, 36, 24, 0.4); }
+.claim-sign { margin: 0; padding: 0 40px 2px 0; font-size: var(--fs-xs); font-style: italic; color: var(--ink-2); border-bottom: 1px solid var(--ink-2); }
+.btn.stamp-btn { margin: 0; min-height: 46px; padding: 8px 20px; font-size: 15px; letter-spacing: 0.02em; color: #fff4f4; background: radial-gradient(ellipse 70% 50% at 40% 20%, rgba(255, 255, 255, 0.2), transparent 70%), linear-gradient(180deg, #b51a33, #86101f); border: 2px solid #4a0610; border-radius: 6px; box-shadow: 0 4px 0 #4a0610, inset 0 0 0 2px rgba(255, 220, 225, 0.25); transform: rotate(-1deg); }
+.btn.stamp-btn .icon { color: #ffd6dc; }
+.btn.stamp-btn:hover:not(:disabled) { box-shadow: 0 5px 0 #4a0610, inset 0 0 0 2px rgba(255, 220, 225, 0.35), 0 0 16px rgba(226, 57, 79, 0.45); }
+.btn.stamp-btn:active { transform: rotate(-1deg) translateY(3px); box-shadow: 0 1px 0 #4a0610, inset 0 0 0 2px rgba(255, 220, 225, 0.25); }
+.linkish { display: inline-block; min-height: 24px; padding: 0; font: inherit; line-height: 24px; color: var(--c-lime); background: none; border: 0; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.linkish:focus-visible { outline: 3px solid var(--c-yellow); outline-offset: 2px; }
+@media (max-width: 560px) {
+  .claim-sheet { padding: var(--sp-3) var(--sp-3) calc(var(--sp-4) + 6px) calc(var(--sp-4) + 18px); }
+  .expense-form.claim-form { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'what' 'much' 'when' 'file' 'err' 'act'; }
+  .claim-head { grid-template-columns: 1fr auto; }
+  .claim-title { grid-column: 1 / -1; grid-row: 2; text-align: left; }
+}
+@media (max-width: 430px) { .claim-sec.sec-when { grid-template-columns: minmax(0, 1fr); } }
+
+/* The stamp that lands on the panel after a claim is filed. Static (shown, then removed) under reduced motion. */
+.filed-stamp { position: absolute; z-index: 3; top: 54px; right: 18px; display: grid; justify-items: center; gap: 2px; max-width: 70%; margin: 0; padding: 6px 14px 8px; color: #ff7b8e; background: rgba(20, 6, 10, 0.9); border: 3px double #e2394f; border-radius: 6px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5); pointer-events: none; transform: rotate(-6deg); animation: stamp-in 2.2s ease-out both; }
+.filed-stamp b { font-family: var(--font-pixel); font-size: 20px; font-weight: 400; letter-spacing: 0.24em; text-transform: uppercase; }
+.filed-stamp span { max-width: 100%; overflow: hidden; font-size: var(--fs-xs); font-weight: 650; color: #ffd0d7; white-space: nowrap; text-overflow: ellipsis; }
+@keyframes stamp-in { 0% { opacity: 0; transform: rotate(-16deg) scale(1.9); } 12% { opacity: 1; transform: rotate(-6deg) scale(0.94); } 18% { transform: rotate(-6deg) scale(1); } 82% { opacity: 1; } 100% { opacity: 0; transform: rotate(-6deg) scale(1); } }
+.app.reduced .filed-stamp, .app.fx-calm .filed-stamp { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { .filed-stamp { animation: none !important; } }
+
+/* ---------- Ledger: filter and the CSV drawer ---------- */
+.ledger-tools { position: sticky; top: calc(var(--sp-4) * -1); z-index: 2; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2) var(--sp-3); margin: var(--sp-3) calc(var(--sp-2) * -1) var(--sp-2); padding: var(--sp-2); background: rgba(21, 17, 29, 0.96); border-radius: var(--r-md); }
+.ledger-filter { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; background: #0e0b14; border: 1px solid var(--c-line-2); border-radius: var(--r-pill); }
+.lf-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 4px 12px; font: inherit; font-size: var(--fs-sm); font-weight: 650; color: var(--c-ink-dim); cursor: pointer; background: transparent; border: 1px solid transparent; border-radius: var(--r-pill); transition: background var(--t-fast), color var(--t-fast), border-color var(--t-fast); }
+.lf-btn:hover { color: var(--c-ink); border-color: var(--c-line-2); }
+.lf-btn:focus-visible { outline: 3px solid var(--c-yellow); outline-offset: 2px; }
+.lf-btn[aria-pressed='true'] { color: #231d13; background: #f1ead3; border-color: #c3b791; box-shadow: 0 2px 0 #a59a78; }
+.lf-btn.lf-in[aria-pressed='true'] { color: #24470a; background: #dcebc4; border-color: #7aa046; }
+.lf-btn.lf-transfer[aria-pressed='true'] { color: #4a4458; background: #e2dde6; border-color: #a49cb1; }
+.lf-n { min-width: 22px; padding: 0 6px; font-size: 11px; font-weight: 750; text-align: center; background: rgba(255, 255, 255, 0.08); border-radius: var(--r-pill); }
+.lf-btn[aria-pressed='true'] .lf-n { background: rgba(0, 0, 0, 0.1); }
+.ledger-cited { margin: 0; font-size: var(--fs-sm); color: #ff97a6; }
+.ledger-cited strong { font-size: 15px; }
+.ledger-none { margin: var(--sp-3) 0; }
+.csv-drawer { margin: var(--sp-3) 0 var(--sp-1); background: rgba(185, 163, 232, 0.06); border: 1px dashed var(--c-lavender); border-radius: var(--r-md); }
+.csv-drawer[open] { background: rgba(13, 11, 19, 0.75); border-style: solid; }
+.csv-drawer > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--sp-3); min-height: 48px; padding: var(--sp-2) var(--sp-3); cursor: pointer; list-style: none; border-radius: var(--r-md); }
+.csv-drawer > summary::-webkit-details-marker { display: none; }
+.csv-drawer > summary::after { content: ''; width: 8px; height: 8px; margin-left: auto; border-right: 2px solid var(--c-lavender); border-bottom: 2px solid var(--c-lavender); transform: rotate(45deg); transition: transform var(--t-fast); }
+.csv-drawer[open] > summary::after { transform: rotate(-135deg); }
+.csv-drawer > summary:focus-visible { outline: 3px solid var(--c-yellow); outline-offset: 2px; }
+.csv-drawer-icon { display: grid; place-items: center; width: 32px; height: 32px; color: var(--c-lime); background: #142008; border: 1px solid var(--c-lime-deep); border-radius: 9px; }
+.csv-drawer-k { font-weight: 750; color: var(--c-ink); }
+.csv-drawer-hint { font-size: var(--fs-sm); color: var(--c-ink-faint); }
+.csv-drawer-body { padding: 0 var(--sp-3) var(--sp-3); }
+
+/* ---------- Incident report: the goblin case file inside the possession plate ---------- */
+.possession .incident[open] > summary { margin-bottom: var(--sp-1); }
+.case-file {
+  --paper: #efe6cc; --ink: #2b2418; --ink-2: #554b39; --red: #9c1027;
+  position: relative; max-height: min(40vh, 340px); overflow: auto; margin: var(--sp-2) 2px var(--sp-1); padding: var(--sp-4) var(--sp-4) var(--sp-3) calc(var(--sp-5) + 8px); color: var(--ink); font-size: var(--fs-sm); line-height: 1.45;
+  background: radial-gradient(circle at 88% 82%, rgba(120, 80, 30, 0.12) 0 22px, transparent 24px), linear-gradient(90deg, transparent 22px, rgba(156, 16, 39, 0.35) 22px 23px, transparent 23px), repeating-linear-gradient(180deg, transparent 0 21px, rgba(92, 120, 170, 0.16) 21px 22px), var(--paper);
+  border-radius: 3px; box-shadow: 0 2px 0 #a59a78, 0 10px 22px rgba(0, 0, 0, 0.5);
+}
+.possession .case-file p { margin: 0; color: inherit; font-size: inherit; }
+.cf-clip { position: absolute; top: 6px; left: 6px; width: 10px; height: 30px; border: 2px solid #8d8597; border-radius: 6px; box-shadow: inset 0 0 0 2px var(--paper), inset 0 0 0 3px #8d8597; }
+.cf-stamp { position: absolute; top: 12px; right: 12px; padding: 1px 10px; font-family: var(--font-pixel); font-size: 13px; letter-spacing: 0.14em; text-transform: uppercase; color: rgba(156, 16, 39, 0.82); border: 3px double rgba(156, 16, 39, 0.7); border-radius: 4px; transform: rotate(7deg); }
+.possession .case-file .cf-no { font-family: var(--font-pixel); font-size: 10px; letter-spacing: 0.1em; color: var(--ink-2); }
+.possession .case-file .cf-title { margin: 2px 0 4px; font-family: var(--font-pixel); font-size: 17px; letter-spacing: 0.08em; color: var(--red); }
+.possession .case-file .cf-sev { display: flex; align-items: center; gap: 6px; font-size: var(--fs-xs); font-weight: 750; text-transform: uppercase; letter-spacing: 0.06em; }
+.cf-pips { display: inline-flex; gap: 3px; }
+.cf-pips i { width: 14px; height: 8px; border: 1px solid var(--ink-2); border-radius: 1px; }
+.cf-pips i.on { background: var(--red); border-color: var(--red); }
+.cf-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 6px var(--sp-4); margin: var(--sp-2) 0 0; padding: var(--sp-2) 0; border-top: 1px solid rgba(43, 36, 24, 0.35); border-bottom: 1px solid rgba(43, 36, 24, 0.35); }
+.cf-fields dt { font-family: var(--font-pixel); font-size: 9px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-2); }
+.cf-fields dd { margin: 0; font-weight: 650; }
+.possession .case-file .cf-annot { margin: 4px 0 var(--sp-2); text-align: right; font-family: 'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive; font-size: 13px; color: #8a1a2c; transform: rotate(-1.2deg); }
+.possession .case-file .cf-k { margin: var(--sp-2) 0 4px; font-family: var(--font-pixel); font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--red); }
+.cf-suspects { display: grid; gap: 6px; margin: 0; padding-left: 20px; }
+.cf-suspects li::marker { color: var(--red); font-weight: 750; }
+.cf-tag { display: inline-block; padding: 0 6px; font-size: 11px; font-weight: 750; color: #24470a; background: #dcebc4; border: 1px solid #7aa046; border-radius: 3px; }
+.possession .case-file .cf-note { margin-top: 4px; }
+.possession .case-file .cf-redact { margin-top: var(--sp-2); font-size: var(--fs-xs); color: var(--ink-2); }
+.redact { padding: 0 4px; color: transparent; background: #1b1610; border-radius: 1px; user-select: none; }
+.cf-remark { margin: var(--sp-2) 0 0; padding: 6px 10px; font-style: italic; background: rgba(93, 138, 20, 0.12); border-left: 3px solid #5d8a14; }
+.cf-who { font-style: normal; font-weight: 750; }
+.possession .case-file .cf-foot { margin-top: var(--sp-2); padding-top: 6px; font-size: var(--fs-xs); color: var(--ink-2); border-top: 1px dashed rgba(43, 36, 24, 0.4); }

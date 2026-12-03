@@ -21,6 +21,7 @@ import { RitualView } from './RitualView';
 import { EscapeFx } from './EscapeFx';
 import { PossessionLunge } from './PossessionLunge';
 import { NoticeDock } from './Notices';
+import { IncidentFile } from './CaseFile';
 import type { Notice } from './Notices';
 import { Icon } from './Icons';
 import { Backdrop, BezelDrips, DeviceDeco, LogoDrips, Peeker } from './Haunt';
@@ -28,6 +29,7 @@ import type { HauntPoke } from './Haunt';
 import type { IconName } from './Icons';
 import { claimLunge, lungeLine, lungeMode, lungeReason } from './lunge';
 import { downloadBlob } from './download';
+import { formatMoney } from '../util';
 import { LINES, pickLine, titleOf } from './lines';
 import { addTransaction, defaultState, derive, fromAppData, recompute, todayIso, toAppData } from './state';
 import type { GameState } from './state';
@@ -94,6 +96,11 @@ export function App({ store: injected }: { store?: DataStore }) {
   const [chatty, setChatty] = useState(false);
   const [reactKey, setReactKey] = useState(0);
   const [celebrate, setCelebrate] = useState(false);
+  const [csvOpen, setCsvOpen] = useState(false);
+  /** The claim-form stamp: a short "filed" mark on the panel after a transaction is added. Presentational only. */
+  const [filed, setFiled] = useState<{ key: number; text: string } | null>(null);
+  const filedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const panelBodyRef = useRef<HTMLDivElement>(null);
   const chattyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const celebrateTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const screenRef = useRef<HTMLDivElement>(null);
@@ -337,6 +344,7 @@ export function App({ store: injected }: { store?: DataStore }) {
     () => () => {
       if (chattyTimer.current) clearTimeout(chattyTimer.current);
       if (celebrateTimer.current) clearTimeout(celebrateTimer.current);
+      if (filedTimer.current) clearTimeout(filedTimer.current);
     },
     [],
   );
@@ -393,6 +401,11 @@ export function App({ store: injected }: { store?: DataStore }) {
   useEffect(() => {
     if (game.pet.stage !== 'possession') setDismissed(false);
   }, [game.pet.stage]);
+
+  // The panel scrolls inside itself on desktop: start each view at its top.
+  useEffect(() => {
+    if (panelBodyRef.current) panelBodyRef.current.scrollTop = 0;
+  }, [view]);
 
   const setSettings = (p: Partial<GameState['settings']>) => commit((s) => ({ ...s, settings: { ...s.settings, ...p } }));
 
@@ -459,10 +472,14 @@ export function App({ store: injected }: { store?: DataStore }) {
     if (lungeReason({ prevStage: before, stage: r.state.pet.stage, added: true }) === 'fed') requestLunge(`fed|${tx.id}`);
     runEvents(`add|${tx.id}`);
     setView('status');
+    setFiled({ key: Date.now(), text: `${tx.description} · ${formatMoney(tx.amountCents)}` });
+    if (filedTimer.current) clearTimeout(filedTimer.current);
+    filedTimer.current = setTimeout(() => setFiled(null), 2200);
   };
 
   /** Navigate from a button. On narrow screens the panel sits below the console, so bring it into view. */
   const go = (v: View) => {
+    setCsvOpen(false);
     setView(v);
     const narrow = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 860px)').matches;
     if (narrow) requestAnimationFrame(() => panelRef.current?.scrollIntoView?.({ block: 'start', behavior: reduced ? 'auto' : 'smooth' }));
@@ -760,11 +777,7 @@ export function App({ store: injected }: { store?: DataStore }) {
             </p>
             <details className="incident" open={showReport} onToggle={(e) => setShowReport((e.currentTarget as HTMLDetailsElement).open)}>
               <summary>Incident details</summary>
-              <ul className="report">
-                {report.map((l) => (
-                  <li key={l}>{l}</li>
-                ))}
-              </ul>
+              <IncidentFile lines={report} name={pet.name} stage={pet.stage} corruption={d.ctx.health.corruption} health={d.ctx.health.health} />
             </details>
             <div className="row">
               <button type="button" className="btn" onClick={() => (setRitualFor(null), go('ritual'))}>
@@ -790,9 +803,16 @@ export function App({ store: injected }: { store?: DataStore }) {
               </button>
             )}
           </div>
-          <div className="panel-body">
+          <i className="panel-light hx" aria-hidden />
+          {filed && (
+            <p key={filed.key} className="filed-stamp" aria-hidden>
+              <b>Filed</b>
+              <span>{filed.text}</span>
+            </p>
+          )}
+          <div className="panel-body" ref={panelBodyRef}>
             <div className="view" key={view}>
-            {view === 'status' && <StatusView state={game} d={d} today={today} onInspect={(id) => (setSelected(id), setView('inspect'))} onNav={(v) => go(v as View)} />}
+            {view === 'status' && <StatusView state={game} d={d} today={today} onInspect={(id) => (setSelected(id), setView('inspect'))} onNav={(v) => (v === 'csv' ? (go('ledger'), setCsvOpen(true)) : go(v as View))} />}
             {view === 'interact' && <InteractView state={game} d={d} today={today} onAct={act} onTalk={talk} onShred={shred} />}
             {view === 'inspect' && <InspectView state={game} d={d} today={today} selected={selected} onSelect={setSelected} txById={txById} onRitual={(id) => (setRitualFor(id), setView('ritual'))} onNav={(v) => go(v as View)} />}
             {view === 'grimoire' && <GrimoireView state={game} d={d} today={today} onNav={(v) => (v === 'ritual' && setRitualFor(null), go(v as View))} />}
@@ -800,15 +820,23 @@ export function App({ store: injected }: { store?: DataStore }) {
             {view === 'add' && (
               <div className="add-view">
                 <h3>Add expense</h3>
-                <p className="small">{pet.name} will react and may evolve.</p>
-                <div className="receipt-card">
-                  <p className="receipt-head" aria-hidden>
-                    <span>RECEIPT FOR {pet.name.toUpperCase()}</span>
-                    <span>No. {String(game.transactions.length + 1).padStart(4, '0')}</span>
-                  </p>
-                  <AddExpenseForm state={game} defaultDate={d.asOf > today ? today : d.asOf} onAdd={addTx} />
+                <p className="small">File a claim by hand. {pet.name} will react and may evolve.</p>
+                <div className="claim-sheet">
+                  <div className="claim-head" aria-hidden>
+                    <span className="claim-form-no">Form DG-13</span>
+                    <span className="claim-title">Claim of expense</span>
+                    <span className="claim-no">No. {String(game.transactions.length + 1).padStart(4, '0')}</span>
+                    <span className="claim-for">Filed for: {pet.name}</span>
+                  </div>
+                  <AddExpenseForm state={game} defaultDate={d.asOf > today ? today : d.asOf} onAdd={addTx} claim />
                 </div>
-                <p className="help add-notes">Tick Money in for a refund or income. Many at once? Import a CSV in the Ledger.</p>
+                <p className="help add-notes">
+                  Tick Money in for a refund or income. Many at once?{' '}
+                  <button type="button" className="linkish" onClick={() => (go('ledger'), setCsvOpen(true))}>
+                    Use your own CSV
+                  </button>
+                  .
+                </p>
               </div>
             )}
             {view === 'ledger' && (
@@ -817,6 +845,7 @@ export function App({ store: injected }: { store?: DataStore }) {
                 d={d}
                 today={today}
                 onNav={(v) => go(v as View)}
+                csvOpen={csvOpen}
                 onSetCategory={(id, cat) => {
                   const r = commit((s) => {
                     const t = s.transactions.find((x) => x.id === id);

@@ -96,6 +96,8 @@ html, body { margin: 0; background: var(--c-void); color: var(--c-ink); font-fam
   padding: var(--sp-4);
   position: relative;
   overflow-x: hidden;
+  /* clip, not hidden, where supported: the app is then not a scroll container, so scrollIntoView can never shift it sideways. */
+  overflow-x: clip;
   background:
     radial-gradient(ellipse 80% 50% at 50% -10%, rgba(60, 29, 69, 0.85) 0%, transparent 70%),
     radial-gradient(ellipse 60% 45% at 0% 100%, rgba(93, 138, 20, 0.16) 0%, transparent 70%),

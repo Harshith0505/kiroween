@@ -1,7 +1,7 @@
 /* The haunted virtual-pet device, section navigation, speech bubbles, the notice dock and the Possession Lunge. */
 
 /* ---------- Top bar and section navigation ---------- */
-.topbar { position: relative; z-index: var(--z-content); max-width: 1240px; margin: 0 auto 10px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-3) var(--sp-5); }
+.topbar { position: relative; z-index: var(--z-content); max-width: var(--maxw); margin: 0 auto 10px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-3) var(--sp-5); }
 .title { text-align: left; }
 /* Section tabs are tombstones standing on a strip of graveyard ground. The active one rises out of the
  * ground, glows from inside and has a small ghost bobbing on its shoulder. Hover and focus wake two eyes in the arch. */
@@ -60,7 +60,19 @@ nav.tabs .tab:focus-visible { outline: 3px solid var(--c-yellow); outline-offset
 /* ---------- Layout ---------- */
 .layout {
   position: relative; z-index: var(--z-content); display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); grid-template-rows: auto auto 1fr;
-  grid-template-areas: 'console dock' 'console plate' 'console panel'; gap: 0 var(--sp-5); max-width: 1240px; margin: 0 auto; align-items: start;
+  grid-template-areas: 'console dock' 'console plate' 'console panel'; gap: 0 var(--sp-5); max-width: var(--maxw); margin: 0 auto; align-items: start;
+}
+/* Content width: 1240 px, a little wider on large desktops so the right side can hold two columns. */
+.app { --maxw: 1240px; }
+@media (min-width: 1400px) { .app { --maxw: 1300px; } }
+/* Desktop: the device column is fixed at its natural size, the right side takes the rest. */
+@media (min-width: 1280px) { .layout { grid-template-columns: 660px minmax(0, 1fr); } }
+/* Desktop: the right side is one screen as tall as the device. The panel does not grow with its content
+ * (contain: size), it fills the row next to the device and scrolls inside, so the page reads as a game interface. */
+@media (min-width: 961px) {
+  .layout { grid-template-rows: auto auto minmax(0, 1fr); }
+  .layout > .panel { align-self: stretch; contain: size; min-height: 300px; display: flex; flex-direction: column; }
+  .layout > .panel > .panel-body { flex: 1 1 auto; min-height: 0; max-height: none; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--c-line-2) transparent; }
 }
 /* Row gaps come from margins so an absent possession plate leaves no empty gap. */
 .layout > .dock, .layout > .possession { margin-bottom: var(--sp-3); }
@@ -202,7 +214,7 @@ nav.tabs .tab:focus-visible { outline: 3px solid var(--c-yellow); outline-offset
 .dock { grid-area: dock; position: relative; z-index: var(--z-notice); display: grid; gap: var(--sp-2); min-width: 0; }
 .dock-alerts { display: grid; gap: var(--sp-2); }
 .dock-alerts .notices { margin: 0; max-width: none; }
-.dock-bar { display: flex; align-items: center; gap: var(--sp-2); height: 52px; padding: 6px 6px 6px 10px; background: rgba(21, 17, 29, 0.9); border: 1px solid var(--c-line); border-radius: var(--r-lg); box-shadow: var(--sh-1); }
+.dock-bar { display: flex; align-items: center; gap: var(--sp-2); height: 52px; padding: 6px 6px 6px 10px; background: rgba(21, 17, 29, 0.84); border: 1px solid var(--c-line); border-radius: var(--r-lg); box-shadow: var(--sh-1); }
 .dock-slot { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; }
 .dock-quiet { margin: 0 0 0 4px; font-size: var(--fs-sm); color: var(--c-ink-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dock-bell {
@@ -258,7 +270,15 @@ nav.tabs .tab:focus-visible { outline: 3px solid var(--c-yellow); outline-offset
 @media (prefers-reduced-motion: reduce) { .dock-bell .icon, .tray, .notice.slip-notice { animation: none !important; } }
 
 /* ---------- Panel shell ---------- */
-.panel { min-width: 0; background: linear-gradient(180deg, rgba(29, 23, 39, 0.96), rgba(21, 17, 29, 0.96)); border: 1px solid var(--c-line); border-radius: var(--r-lg); box-shadow: var(--sh-2); scroll-margin-top: var(--sp-3); }
+.panel { min-width: 0; background: linear-gradient(180deg, rgba(29, 23, 39, 0.86), rgba(21, 17, 29, 0.9)); border: 1px solid var(--c-line); border-radius: var(--r-lg); box-shadow: var(--sh-2); scroll-margin-top: var(--sp-3); }
+.panel-head, .panel-body { position: relative; z-index: 1; }
+.panel-head { background: rgba(14, 11, 20, 0.5); border-radius: var(--r-lg) var(--r-lg) 0 0; }
+/* The swinging lamp's light moving over the panel's own surface (under the content, above the panel paint). */
+.panel-light { position: absolute; inset: 0; z-index: 0; overflow: hidden; border-radius: inherit; pointer-events: none; }
+.panel-light::before { content: ''; position: absolute; left: -30%; top: -40%; width: 90%; height: 120%; background: radial-gradient(closest-side, rgba(255, 222, 160, 0.075), transparent 100%); transform-origin: 20% -60%; animation: lamp-light 12s ease-in-out infinite; }
+.app.horror-0 .panel-light::before { background: radial-gradient(closest-side, rgba(255, 232, 190, 0.06), transparent 100%); }
+.app.reduced .panel-light::before, .app.fx-calm .panel-light::before { animation: none; transform: none; }
+@media (prefers-reduced-motion: reduce) { .panel-light::before { animation: none; } }
 .panel-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); min-height: 44px; padding: var(--sp-2) var(--sp-4); border-bottom: 1px solid var(--c-line); }
 .trail { margin: 0; font-size: var(--fs-sm); color: var(--c-ink-faint); }
 .trail-here { color: var(--c-ink); font-weight: 650; }

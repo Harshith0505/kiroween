@@ -91,3 +91,65 @@ describe('receipts and evidence (display only, from existing data)', () => {
     expect(more.querySelector('dl.facts')).not.toBeNull();
   });
 });
+
+describe('Ledger filter and the CSV drawer (display only)', () => {
+  const base = demoTransactions();
+  // Enough rows that Show more matters inside a filter as well.
+  const many = [...base, ...base.map((t, i) => ({ ...t, id: `${t.id}-x${i}`, description: `${t.description} again` }))];
+  const state = { ...defaultState(0), transactions: many };
+  const d = derive(state, '2025-03-30');
+  const view = () => render(<LedgerView state={state} d={d} today="2025-03-30" onSetCategory={() => {}} onDelete={() => {}} onConfig={() => {}} onImport={() => {}} />);
+  const slips = (c: HTMLElement) => [...c.querySelectorAll('ol.ledger-slips > li.slip')];
+
+  it('filters by the slip kind, keeps the per-row names, and never changes the data', () => {
+    const before = JSON.stringify(state.transactions);
+    const { container } = view();
+    const outs = [...many].reverse().filter((t) => slipKind(t) === 'purchase');
+    const ins = [...many].reverse().filter((t) => slipKind(t) === 'income' || slipKind(t) === 'refund');
+    expect(screen.getByRole('button', { name: /^All/ }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: /^Expenses/ }).textContent).toContain(String(outs.length));
+    fireEvent.click(screen.getByRole('button', { name: /^Money in/ }));
+    expect(screen.getByRole('button', { name: /^Money in/ }).getAttribute('aria-pressed')).toBe('true');
+    const shown = slips(container);
+    expect(shown).toHaveLength(Math.min(40, ins.length));
+    shown.forEach((li, i) => {
+      expect(li.querySelector('.slip-merchant')?.textContent).toBe(ins[i].description);
+      expect(within(li as HTMLElement).getByLabelText(`Category for ${ins[i].description}`)).toBeTruthy();
+      expect(within(li as HTMLElement).getByLabelText(`Delete ${ins[i].description}`)).toBeTruthy();
+    });
+    expect(JSON.stringify(state.transactions)).toBe(before);
+  });
+
+  it('Show more pages within the filter and resets when the filter changes', () => {
+    const { container } = view();
+    const outs = [...many].reverse().filter((t) => slipKind(t) === 'purchase');
+    expect(outs.length).toBeGreaterThan(100);
+    fireEvent.click(screen.getByRole('button', { name: /^Expenses/ }));
+    expect(slips(container)).toHaveLength(40);
+    fireEvent.click(screen.getByText('Show more'));
+    expect(slips(container)).toHaveLength(100);
+    expect(slips(container).every((li) => li.classList.contains('kind-purchase'))).toBe(true);
+    expect(container.textContent).toContain(`Showing 100 of ${outs.length} expenses`);
+    fireEvent.click(screen.getByRole('button', { name: /^All/ }));
+    expect(slips(container)).toHaveLength(40);
+  });
+
+  it('keeps the importer behind a closed "Use your own CSV" disclosure, opened on request', () => {
+    const { container, unmount } = view();
+    const drawer = container.querySelector('details.csv-drawer') as HTMLDetailsElement;
+    expect(drawer.open).toBe(false);
+    expect(within(drawer).getByText('Use your own CSV')).toBeTruthy();
+    expect(within(drawer).getByLabelText('Or paste CSV text')).toBeTruthy();
+    expect(within(drawer).getByText('Import pasted text')).toBeTruthy();
+    unmount();
+    const r = render(<LedgerView state={state} d={d} today="2025-03-30" csvOpen onSetCategory={() => {}} onDelete={() => {}} onConfig={() => {}} onImport={() => {}} />);
+    expect((r.container.querySelector('details.csv-drawer') as HTMLDetailsElement).open).toBe(true);
+  });
+
+  it('Status offers Use your own CSV next to the recent receipts', () => {
+    const onNav = vi.fn();
+    render(<StatusView state={state} d={d} today="2025-03-30" onInspect={() => {}} onNav={onNav} />);
+    fireEvent.click(screen.getByRole('button', { name: /Use your own CSV/ }));
+    expect(onNav).toHaveBeenCalledWith('csv');
+  });
+});

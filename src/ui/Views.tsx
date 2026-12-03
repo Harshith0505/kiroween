@@ -19,8 +19,9 @@ import { HauntingCard } from './HauntingCard';
 import { MiniGame } from './MiniGame';
 import { PetCanvas } from './PetCanvas';
 import { titleOf } from './lines';
-import { STAGE_LABEL, moodWord, topCause } from './Vitals';
-import { ReceiptSlip, evidenceIndex, overLimitIds } from './Receipts';
+import { moodWord, topCause } from './Vitals';
+import { VitalsMonitor } from './Monitor';
+import { ReceiptSlip, evidenceIndex, overLimitIds, slipKind } from './Receipts';
 import { pactsKept } from './state';
 import { PRIVACY_FILES, PRIVACY_LEDGER, PRIVACY_MODEL, PRIVACY_PERMISSIONS, PRIVACY_SPEECH } from './privacy';
 import type { Derived, GameState } from './state';
@@ -105,64 +106,64 @@ export function StatusView({ state, d, onInspect, onNav }: ViewProps & { onInspe
         </p>
       </div>
 
-      <section className={`hero-money tone-${tone}`} aria-label="This month">
-        <p className="mood-line">
-          <span className={`stage-word-${state.pet.stage}`}>{STAGE_LABEL[state.pet.stage]}</span>
-          <span aria-hidden> · </span>
-          <span>Mood: {moodWord(state.pet).toLowerCase()}</span>
-        </p>
-        <div className="hero-top">
-          <div>
-            <p className="kicker">Spent this month</p>
-            <p className="big-money num">{formatMoney(spent)}</p>
-            <p className="small">of {formatMoney(budget)} budget</p>
+      <div className="status-top">
+        <section className={`hero-money tone-${tone}`} aria-label="This month">
+          <div className="hero-top">
+            <div>
+              <p className="kicker">Spent this month</p>
+              <p className="big-money num">{formatMoney(spent)}</p>
+              <p className="small">of {formatMoney(budget)} budget</p>
+            </div>
+            <div className={`hero-left ${left < 0 ? 'bad' : 'good'}`}>
+              <p className="kicker">{left >= 0 ? 'Remaining' : 'Over budget'}</p>
+              <p className="mid-money num">{formatMoney(Math.abs(left))}</p>
+            </div>
           </div>
-          <div className={`hero-left ${left < 0 ? 'bad' : 'good'}`}>
-            <p className="kicker">{left >= 0 ? 'Remaining' : 'Over budget'}</p>
-            <p className="mid-money num">{formatMoney(Math.abs(left))}</p>
+          <div className="budget-bar">
+            <div className="budget-track" role="progressbar" aria-label="Budget used" aria-valuenow={Math.min(pct, 999)} aria-valuemin={0} aria-valuemax={100} aria-valuetext={`${pct}% of the monthly budget used`}>
+              <div className="budget-fill" style={{ width: `${Math.max(0, Math.min(100, pct))}%` }} />
+            </div>
+            <p className="budget-legend">
+              <span className="num">{pct}% used</span>
+              <span>{pct > 100 ? `${pct - 100}% past the limit` : pct >= 80 ? 'Close to the limit' : 'Within the wards'}</span>
+            </p>
           </div>
-        </div>
-        <div className="budget-bar">
-          <div className="budget-track" role="progressbar" aria-label="Budget used" aria-valuenow={Math.min(pct, 999)} aria-valuemin={0} aria-valuemax={100} aria-valuetext={`${pct}% of the monthly budget used`}>
-            <div className="budget-fill" style={{ width: `${Math.max(0, Math.min(100, pct))}%` }} />
-          </div>
-          <p className="budget-legend">
-            <span className="num">{pct}% used</span>
-            <span>{pct > 100 ? `${pct - 100}% past the limit` : pct >= 80 ? 'Close to the limit' : 'Within the wards'}</span>
-          </p>
-        </div>
-      </section>
+        </section>
+        <VitalsMonitor health={ctx.health.health} corruption={ctx.health.corruption} pace={ctx.health.pace} utilization={ctx.utilization} stage={state.pet.stage} mood={moodWord(state.pet)} />
+      </div>
 
       <section className={`case-note ${cause ? '' : 'calm'}`} aria-labelledby="st-diag">
         <i className="case-pin" aria-hidden />
-        <p className="kicker" id="st-diag">
-          Goblin diagnosis
-        </p>
-        {cause ? (
-          <>
-            <p className="diag-title">{titleOf(cause)}</p>
-            <p className="diag-text">{cause.evidence.summary}.</p>
-          </>
-        ) : (
-          <>
-            <p className="diag-title calm">All calm</p>
-            <p className="diag-text">No harmful mutation matches your spending.</p>
-          </>
-        )}
-        {(overCats.length > 0 || (pace > 100 && left >= 0)) && (
-          <ul className="scraps" aria-label="Overspending alerts">
-            {overCats.map((c) => (
-              <li key={c}>
-                <strong>{catName(state, c)}</strong> over its limit: <span className="num">{formatMoney(s.byCategory[c] ?? 0)}</span> of <span className="num">{formatMoney(limits[c] ?? 0)}</span>
-              </li>
-            ))}
-            {pace > 100 && left >= 0 && (
-              <li>
-                <strong>Ahead of pace.</strong> Under budget, but spending faster than the month.
-              </li>
-            )}
-          </ul>
-        )}
+        <div className="case-text">
+          <p className="kicker" id="st-diag">
+            Goblin diagnosis
+          </p>
+          {cause ? (
+            <>
+              <p className="diag-title">{titleOf(cause)}</p>
+              <p className="diag-text">{cause.evidence.summary}.</p>
+            </>
+          ) : (
+            <>
+              <p className="diag-title calm">All calm</p>
+              <p className="diag-text">No harmful mutation matches your spending.</p>
+            </>
+          )}
+          {(overCats.length > 0 || (pace > 100 && left >= 0)) && (
+            <ul className="scraps" aria-label="Overspending alerts">
+              {overCats.map((c) => (
+                <li key={c}>
+                  <strong>{catName(state, c)}</strong> over its limit: <span className="num">{formatMoney(s.byCategory[c] ?? 0)}</span> of <span className="num">{formatMoney(limits[c] ?? 0)}</span>
+                </li>
+              ))}
+              {pace > 100 && left >= 0 && (
+                <li>
+                  <strong>Ahead of pace.</strong> Under budget, but spending faster than the month.
+                </li>
+              )}
+            </ul>
+          )}
+        </div>
         {cause && exhibit && (
           <div className="exhibit">
             <p className="exhibit-k" aria-hidden>
@@ -188,9 +189,15 @@ export function StatusView({ state, d, onInspect, onNav }: ViewProps & { onInspe
       <section aria-labelledby="st-recent">
         <div className="sec-head">
           <h4 id="st-recent">Recent transactions</h4>
-          <button type="button" className="btn tiny alt" onClick={() => onNav('ledger')}>
-            Open the Ledger
-          </button>
+          <span className="sec-actions">
+            <button type="button" className="btn tiny alt" onClick={() => onNav('csv')} title="Open the Ledger with the CSV upload drawer open">
+              <Icon name="upload" size={14} />
+              Use your own CSV
+            </button>
+            <button type="button" className="btn tiny alt" onClick={() => onNav('ledger')}>
+              Open the Ledger
+            </button>
+          </span>
         </div>
         {recent.length === 0 ? (
           <Empty
@@ -769,12 +776,39 @@ export function GrimoireView({ state, d, today, onNav }: ViewProps & { onNav?: (
   );
 }
 
-export function LedgerView({ state, d, onSetCategory, onDelete, onConfig, onImport, onNav }: ViewProps & { onSetCategory: (id: string, cat: string) => void; onDelete: (id: string) => void; onConfig: (c: GameState['config']) => void; onImport: (txs: Transaction[], note: string) => void; onNav?: (v: string) => void }) {
+/** Ledger filters. Display only: each slip's kind comes from `slipKind` (the same one the receipt slips use). */
+export type LedgerFilter = 'all' | 'out' | 'in' | 'transfer';
+const FILTER_LABEL: Record<LedgerFilter, string> = { all: 'All', out: 'Expenses', in: 'Money in', transfer: 'Transfers' };
+const FILTER_HINT: Record<LedgerFilter, string> = { all: 'Every transaction', out: 'Purchases only', in: 'Income and refunds', transfer: 'Transfers between your own accounts' };
+export function matchesFilter(t: Transaction, f: LedgerFilter): boolean {
+  if (f === 'all') return true;
+  const k = slipKind(t);
+  if (f === 'out') return k === 'purchase';
+  if (f === 'in') return k === 'income' || k === 'refund';
+  return k === 'transfer';
+}
+
+export function LedgerView({ state, d, onSetCategory, onDelete, onConfig, onImport, onNav, csvOpen }: ViewProps & { onSetCategory: (id: string, cat: string) => void; onDelete: (id: string) => void; onConfig: (c: GameState['config']) => void; onImport: (txs: Transaction[], note: string) => void; onNav?: (v: string) => void; csvOpen?: boolean }) {
   const [limit, setLimit] = useState(40);
+  const [filter, setFilter] = useState<LedgerFilter>('all');
+  const [drawer, setDrawer] = useState(!!csvOpen || state.transactions.length === 0);
+  const drawerRef = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    if (csvOpen) drawerRef.current?.querySelector('summary')?.focus();
+  }, [csvOpen]);
   const [newCat, setNewCat] = useState('');
   const [essential, setEssential] = useState(false);
   const [catMsg, setCatMsg] = useState('');
-  const rows = [...state.transactions].reverse().slice(0, limit);
+  const newestFirst = [...state.transactions].reverse();
+  const filtered = filter === 'all' ? newestFirst : newestFirst.filter((t) => matchesFilter(t, filter));
+  const rows = filtered.slice(0, limit);
+  const counts: Record<LedgerFilter, number> = { all: newestFirst.length, out: 0, in: 0, transfer: 0 };
+  for (const t of newestFirst) for (const f of ['out', 'in', 'transfer'] as const) if (matchesFilter(t, f)) counts[f]++;
+  const filters = (['all', 'out', 'in', 'transfer'] as const).filter((f) => f !== 'transfer' || counts.transfer > 0);
+  const pickFilter = (f: LedgerFilter) => {
+    setFilter(f);
+    setLimit(40);
+  };
   const addCat = (e: React.FormEvent) => {
     e.preventDefault();
     const name = newCat.trim();
@@ -786,7 +820,6 @@ export function LedgerView({ state, d, onSetCategory, onDelete, onConfig, onImpo
     setCatMsg(exists ? `Updated ${name}.` : `Added ${name}. You can now choose it on any transaction above.`);
     setNewCat('');
   };
-  const out = state.transactions.filter((t) => t.amountCents < 0).length;
   const evidence = evidenceIndex(d.mutations);
   const overIds = overLimitIds(d.ctx.txs, d.ctx.health.overBudgetCategories);
   const cited = rows.filter((t) => evidence.has(t.id)).length;
@@ -794,6 +827,18 @@ export function LedgerView({ state, d, onSetCategory, onDelete, onConfig, onImpo
     <div className="ledger">
       <h3>Ledger and categories</h3>
       <p className="small">Every receipt the creature has seen. Change a category and it re-reads your spending.</p>
+      <details ref={drawerRef} className="csv-drawer" open={drawer} onToggle={(e) => setDrawer((e.currentTarget as HTMLDetailsElement).open)}>
+        <summary>
+          <span className="csv-drawer-icon" aria-hidden>
+            <Icon name="upload" size={18} />
+          </span>
+          <span className="csv-drawer-k">Use your own CSV</span>
+          <span className="csv-drawer-hint">Upload a bank export. It is read in this browser only.</span>
+        </summary>
+        <div className="csv-drawer-body">
+          <DataImporter existing={state.transactions} config={state.config} onImport={onImport} showDemo={false} />
+        </div>
+      </details>
       {state.transactions.length === 0 ? (
         <Empty
           icon="ledger"
@@ -806,27 +851,27 @@ export function LedgerView({ state, d, onSetCategory, onDelete, onConfig, onImpo
             )
           }
         >
-          The ledger is empty, so the creature has nothing to react to. Add one by hand, or drop a bank CSV in the import box below.
+          The ledger is empty, so the creature has nothing to react to. Add one by hand, or drop a bank CSV in Use your own CSV above.
         </Empty>
       ) : (
         <>
-          <ul className="import-tally ledger-tally" aria-label="Ledger summary">
-            <li>
-              <strong className="num">{state.transactions.length}</strong> transactions
-            </li>
-            <li>
-              <strong className="num">{out}</strong> money out
-            </li>
-            <li className="good">
-              <strong className="num">{state.transactions.length - out}</strong> money in
-            </li>
+          <div className="ledger-tools">
+            <div className="ledger-filter" role="group" aria-label="Show transactions">
+              {filters.map((f) => (
+                <button key={f} type="button" className={`lf-btn lf-${f}`} aria-pressed={filter === f} title={FILTER_HINT[f]} onClick={() => pickFilter(f)}>
+                  {FILTER_LABEL[f]}
+                  <span className="lf-n num">{counts[f]}</span>
+                </button>
+              ))}
+            </div>
             {cited > 0 && (
-              <li className="bad" title="Receipts on this page that a mutation cites as evidence">
+              <p className="ledger-cited" title="Receipts on this page that a mutation cites as evidence">
                 <strong className="num">{cited}</strong> stamped evidence
-              </li>
+              </p>
             )}
-          </ul>
-          <ol className="slips ledger-slips" aria-label="All transactions, newest first">
+          </div>
+          {rows.length === 0 && <p className="small ledger-none">No {FILTER_LABEL[filter].toLowerCase()} in the ledger.</p>}
+          <ol className="slips ledger-slips" aria-label={filter === 'all' ? 'All transactions, newest first' : `${FILTER_LABEL[filter]}, newest first`}>
             {rows.map((t) => (
               <ReceiptSlip
                 key={t.id}
@@ -851,12 +896,13 @@ export function LedgerView({ state, d, onSetCategory, onDelete, onConfig, onImpo
               />
             ))}
           </ol>
-          <p className="small">
-            Showing {Math.min(limit, state.transactions.length)} of {state.transactions.length}, newest first. Remove deletes it from this browser only.
+          <p className="small" aria-live="polite">
+            Showing {rows.length} of {filtered.length}
+            {filter === 'all' ? '' : ` ${FILTER_LABEL[filter].toLowerCase()} (${state.transactions.length} in total)`}, newest first. Remove deletes it from this browser only.
           </p>
         </>
       )}
-      {state.transactions.length > limit && (
+      {filtered.length > limit && (
         <button type="button" className="btn alt" onClick={() => setLimit(limit + 60)}>
           Show more
         </button>
@@ -886,10 +932,6 @@ export function LedgerView({ state, d, onSetCategory, onDelete, onConfig, onImpo
           </button>
           {catMsg && <p className="note">{catMsg}</p>}
         </form>
-      </section>
-      <section className="ledger-sec" aria-labelledby="lg-import">
-        <h4 id="lg-import">Import more data</h4>
-        <DataImporter existing={state.transactions} config={state.config} onImport={onImport} showDemo={false} />
       </section>
     </div>
   );
