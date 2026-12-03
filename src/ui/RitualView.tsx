@@ -3,7 +3,7 @@ import type { Mutation } from '../mutation';
 import type { PetState } from '../pet';
 import { completeRitual, initialRitual, ritualStep, validIncantation } from '../ritual';
 import type { Pact, RitualState } from '../ritual';
-import { canRecognize, canUseCamera, holdProgress, listen, playSfx, startPalmWatch } from '../interaction';
+import { canRecognize, canUseCamera, holdProgress, listen, micFailMessage, playSfx, startPalmWatch } from '../interaction';
 import type { GestureSession, Listener } from '../interaction';
 import { Icon } from './Icons';
 import type { IconName } from './Icons';
@@ -142,7 +142,7 @@ export function RitualView({ mutations, pet, today, reduced, initialMutation, on
   );
 }
 
-function Incantation({ onSpeak }: { onSpeak: (text: string, mode: 'typed' | 'voice') => void }) {
+export function Incantation({ onSpeak }: { onSpeak: (text: string, mode: 'typed' | 'voice') => void }) {
   const [text, setText] = useState('');
   const [consent, setConsent] = useState(false);
   const [listening, setListening] = useState(false);
@@ -162,7 +162,7 @@ function Incantation({ onSpeak }: { onSpeak: (text: string, mode: 'typed' | 'voi
       },
       (reason) => {
         setListening(false);
-        setMsg(reason === 'not-allowed' ? 'Microphone blocked. Type the words instead.' : 'I did not catch that. Try again or type the words.');
+        setMsg(micFailMessage(reason));
       },
     );
     if (!l.current) setListening(false);

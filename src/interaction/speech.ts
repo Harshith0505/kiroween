@@ -262,6 +262,21 @@ export function canRecognize(): boolean {
   return recognitionCtor() !== undefined;
 }
 
+/** The message shown to the user for a speech recognition failure code. */
+export function micFailMessage(reason: string): string {
+  switch (reason) {
+    case 'not-allowed':
+    case 'service-not-allowed':
+      return 'Microphone blocked. Type the words instead.';
+    case 'audio-capture':
+      return 'No microphone found. Type the words instead.';
+    case 'network':
+      return 'The speech service is unreachable. Type the words instead.';
+    default:
+      return 'I did not catch that. Try again or type the words.';
+  }
+}
+
 export interface Listener {
   stop(): void;
 }
@@ -277,20 +292,38 @@ export function listen(onText: (text: string) => void, onFail: (reason: string) 
   r.lang = 'en-US';
   r.interimResults = false;
   r.maxAlternatives = 1;
-  let got = false;
+  // The first result or failure wins. Browsers fire onend after onerror and after onresult, and that
+  // later event must not overwrite the specific outcome.
+  let settled = false;
   r.onresult = (e) => {
-    got = true;
+    if (settled) return;
+    settled = true;
     onText(e.results[0][0].transcript);
   };
-  r.onerror = (e) => onFail(e.error ?? 'error');
+  r.onerror = (e) => {
+    if (settled) return;
+    settled = true;
+    onFail(e.error ?? 'error');
+  };
   r.onend = () => {
-    if (!got) onFail('no-speech');
+    if (settled) return;
+    settled = true;
+    onFail('no-speech');
   };
   try {
     r.start();
   } catch {
+    settled = true;
     onFail('start-failed');
     return null;
   }
-  return { stop: () => r.stop() };
+  return {
+    stop: () => {
+      try {
+        r.stop();
+      } catch {
+        // already stopped
+      }
+    },
+  };
 }

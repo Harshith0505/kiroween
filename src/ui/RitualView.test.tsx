@@ -9,7 +9,7 @@ vi.mock('@mediapipe/tasks-vision', () => ({
   HandLandmarker: { createFromOptions: () => new Promise((resolve) => (model.release = () => resolve({ detectForVideo: () => ({ landmarks: [] }), close: () => {} }))) },
 }));
 
-import { Gesture } from './RitualView';
+import { Gesture, Incantation } from './RitualView';
 
 afterEach(() => {
   cleanup();
@@ -57,5 +57,32 @@ describe('ritual gesture step camera cleanup (simulated camera, delayed model)',
     await tick();
     fireEvent.click(screen.getByText('Stop camera'));
     expect(tracks[0].stop).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('incantation microphone errors', () => {
+  it('keeps the specific blocked message when the engine ends after a permission error', async () => {
+    let rec: { onerror: (e: { error: string }) => void; onend: () => void } | null = null;
+    class FakeRec {
+      onresult = null;
+      onerror: (e: { error: string }) => void = () => {};
+      onend: () => void = () => {};
+      constructor() {
+        rec = this;
+      }
+      start() {}
+      stop() {}
+    }
+    vi.stubGlobal('SpeechRecognition', FakeRec);
+    (window as unknown as { SpeechRecognition: unknown }).SpeechRecognition = FakeRec;
+    render(<Incantation onSpeak={() => {}} />);
+    fireEvent.click(screen.getByRole('checkbox'));
+    fireEvent.click(screen.getByText('Use microphone'));
+    act(() => {
+      rec!.onerror({ error: 'not-allowed' });
+      rec!.onend();
+    });
+    expect(screen.getByText('Microphone blocked. Type the words instead.')).toBeTruthy();
+    delete (window as unknown as { SpeechRecognition?: unknown }).SpeechRecognition;
   });
 });
