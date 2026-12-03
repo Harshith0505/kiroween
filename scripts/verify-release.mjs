@@ -31,6 +31,28 @@ const KEY = 'debt-goblin:v1';
 const results = [];
 const failures = [];
 
+// Every browser context in this run serves the app document with the deployed CSP from vercel.json, and every CSP violation is
+// recorded. One check at the end fails if any scenario (CSV import, camera, speech fallbacks, Atlas) caused one.
+const cspViolations = [];
+const origLaunch = chromium.launch.bind(chromium);
+chromium.launch = async (...args) => {
+  const b = await origLaunch(...args);
+  const makeContext = b.newContext.bind(b);
+  b.newContext = async (opts) => {
+    const ctx = await makeContext(opts);
+    const origin = new URL(url).origin;
+    const csp = readVercelCsp();
+    await ctx.exposeBinding('__cspReport', (_src, msg) => cspViolations.push(msg));
+    await ctx.addInitScript(() => document.addEventListener('securitypolicyviolation', (e) => window.__cspReport(`${e.violatedDirective} ${e.blockedURI}`)));
+    await ctx.route(`${origin}/`, async (route) => {
+      const res = await route.fetch();
+      await route.fulfill({ response: res, headers: { ...res.headers(), 'content-security-policy': csp } });
+    });
+    return ctx;
+  };
+  return b;
+};
+
 const check = (name, ok, detail = '') => {
   results.push(`${ok ? 'PASS' : 'FAIL'} ${name}${detail ? ` (${detail})` : ''}`);
   if (!ok) failures.push(name);
@@ -1163,6 +1185,7 @@ async function runAll() {
   await lungeAndVoiceScenarios();
 }
 
+check('no CSP violations in any scenario under the deployed vercel.json CSP', cspViolations.length === 0, cspViolations.slice(0, 5).join(' | '));
 check('no uncaught page errors', pageErrors.length === 0, pageErrors.join(' | '));
 console.log(results.join('\n'));
 if (failures.length) {
