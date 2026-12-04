@@ -26,7 +26,7 @@
 
 ## Wrapped (`src/atlas/wrapped.ts`, `Wrapped.tsx`)
 - `buildWrapped(all, config, year, resolve)`: `summarize` for the year and each month, plus `aggregateAtlas` for places.
-- Six cards: year, places, hotspots, categories, monthly SVG bar chart, personality verdict. Lines are tested against a list of judging or visit words.
+- Seven cards: year, total, places, categories, monthly SVG bar chart, verdict, summary. Lines are tested against a list of judging or visit words.
 
 ## Verification
 - Unit and property tests: `src/atlas/*.test.ts(x)`, the storage, csv, state, forms, Views and App tests.
