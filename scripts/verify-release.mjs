@@ -1313,6 +1313,33 @@ async function atlasScenarios() {
     await page.waitForTimeout(1200);
     check(`wrapped ${w}x${h}: no horizontal overflow`, (await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)) <= 0);
     if (w !== 360) await page.screenshot({ path: `${SHOTS}/wrapped-${w}x${h}.png` });
+    if (w === 1440 && h === 900) {
+      // Navigation must be fully visible and hit-testable on every card without scrolling the panel (all four inner corners of each button).
+      const bad = [];
+      for (let card = 1; card <= 7; card++) {
+        await page.getByText(new RegExp(`Card ${card} of 7`)).waitFor();
+        await page.waitForTimeout(550);
+        const r = await page.evaluate(() => {
+          const pb = document.querySelector('.panel-body');
+          const out = { st: pb.scrollTop, miss: [], n: 0 };
+          for (const b of document.querySelectorAll('.wrapped-nav button')) {
+            out.n++;
+            const q = b.getBoundingClientRect();
+            for (const [x, y] of [[q.left + 3, q.top + 3], [q.right - 3, q.top + 3], [q.left + 3, q.bottom - 3], [q.right - 3, q.bottom - 3]]) {
+              const el = document.elementFromPoint(x, y);
+              if (!el || !(el === b || b.contains(el))) out.miss.push(b.textContent.trim());
+            }
+          }
+          return out;
+        });
+        if (r.st !== 0 || r.n !== 3 || r.miss.length) bad.push(`card ${card}: scrollTop ${r.st}, ${r.n} buttons, clipped ${[...new Set(r.miss)].join('/')}`);
+        if (card < 7) await page.evaluate(() => [...document.querySelectorAll('.wrapped-nav button')].find((b) => b.textContent.trim() === 'Next')?.click());
+      }
+      check('wrapped 1440x900: Previous, Play and Next are fully visible on all seven cards without scrolling the panel', bad.length === 0, bad.join('; '));
+      for (let i = 0; i < 6; i++) await page.getByRole('button', { name: 'Previous', exact: true }).click();
+      await page.getByText('Card 1 of 7: Your year').waitFor();
+      await page.waitForTimeout(500);
+    }
     for (let i = 0; i < 4; i++) await page.getByRole('button', { name: 'Next', exact: true }).click();
     await page.waitForTimeout(500);
     check(`wrapped ${w}x${h}: the refund note is visible beside the monthly chart`, await page.getByText(/Refunds are counted in the month they are received/).isVisible());
