@@ -4,7 +4,7 @@
 
 **Live demo: [kiroween-lime.vercel.app](https://kiroween-lime.vercel.app)** (click "Quick demo: fictional data, no upload")
 
-Debt Goblin is a retro handheld virtual pet whose body is a function of your transactions. A coffee habit becomes a mutation you can click, and the evidence card lists the exact receipts that grew it. Everything runs in your browser: no backend, no accounts, no uploads. The demo data is fictional. Not financial advice.
+Debt Goblin is a retro handheld virtual pet whose body is a function of your transactions. A coffee habit becomes a mutation you can click, and the evidence card lists the exact receipts that grew it. Ledger processing and storage run in your browser without an account or ledger upload. Optional media integrations are described below. The demo data is fictional. Not financial advice.
 
 | The console | The Haunted Atlas |
 | --- | --- |
