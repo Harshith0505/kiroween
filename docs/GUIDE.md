@@ -1,6 +1,6 @@
 # Debt Goblin feature guide
 
-Details moved out of the README. See [README.md](../README.md) for the overview and quick start.
+Details moved out of the README. See [README.md](../README.md) for the overview and quick start, and [ARCHITECTURE.md](ARCHITECTURE.md) for the source-referenced design.
 
 ## Local-first architecture
 

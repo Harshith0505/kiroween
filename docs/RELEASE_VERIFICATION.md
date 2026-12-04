@@ -96,7 +96,9 @@ Not verified by automation (the owner reports microphone, camera and ritual succ
 
 ## Screenshots
 
-`docs/screenshots/{console,ritual,grimoire,parallel,settings}-{1440x900,1280x800,390x844}.png`, plus `inspect`, `exorcism`, `recovery` and `share-card` at 1280x800 and `notices-390x844.png`, were regenerated on purpose for the Haunted Tamagotchi UI with `RELEASE_SHOTS_DIR=docs/screenshots npm run verify:release` on the fictional demo ledger (by default the script writes to a temp directory). `npm run smoke` writes `onboarding`, `hatching`, `console`, `ritual`, `grimoire`, `parallel`, `settings`, `interact`, `add-expense` and `ledger` (`.png`, 1100x800) to the same folder.
+The curated README screenshots are in `docs/screenshots/readme/` (24 PNGs, fictional demo data, 1440x900 desktop and 390x844 mobile, captured 2026-12-04 from a local build). The older top-level `docs/screenshots/*.png` files were removed because they showed the UI before later changes.
+
+`npm run smoke` writes `onboarding`, `hatching`, `console`, `ritual`, `grimoire`, `parallel`, `settings`, `interact`, `add-expense` and `ledger` PNGs to the top level of `docs/screenshots/`, and `RELEASE_SHOTS_DIR=docs/screenshots npm run verify:release` writes its screenshots there too. Those files are untracked outputs. Discard them with `git clean -f docs/screenshots` after a run. By default `verify:release` writes to a temp directory.
 
 ## Regression tests
 
