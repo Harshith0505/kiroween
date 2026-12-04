@@ -1,20 +1,73 @@
 # Release verification
 
-All data in these runs is fictional. The detailed sections below are historical reports. Their counts (47 test files and 410 tests, 216 PASS lines) were recorded on 2026-12-02 and 2026-12-03 on the `chore/submission-readiness` branch, before later fixes, and are not results of the current code. The current counts are in the documentation pass note that follows.
+All data in these runs is fictional. Results are labelled as automated (run in this freeze), simulated (fake devices or mocks), independent audit (historical, not rerun here), owner-reported hardware, or untested. The detailed scenario sections further down are historical reports from 2026-12-02 and 2026-12-03 on the `chore/submission-readiness` branch. Their counts (47 files and 410 tests, 216 PASS lines) are not results of the current code.
 
-## Documentation pass (run on 2026-12-04)
+## Final freeze (run on 2026-12-04, branch `release/final-freeze`)
 
-During the documentation pass on branch `docs/final-presentation` (based on `main` at `3ca0730`), with no source changes:
+Environment: Linux sandbox, Node 22.23.4, Playwright's bundled headless Chromium. Each command ran once with a timeout.
 
-- `npm test -- --run`: 52 test files, 471 tests passed.
-- `npm run build` (type check, then Vite build): passed, with the existing large-chunk warning for the globe bundle.
-- `npm run verify:release`: started with a 1200 s timeout, printed only the screenshot directory and ended without a PASS/FAIL summary. It is not counted as a pass, and no new browser result is claimed. The last recorded full run is the historical one in the repository history and README, not a rerun.
+| Command | Result |
+| --- | --- |
+| `npm ci` | PASS |
+| `npm run typecheck` | PASS |
+| `npm test -- --run` | 54 files, 474 tests, all PASS (471 from the audited `main`, plus the case-collision test and the reveal animation CSS test) |
+| `npm run build` | PASS (existing large-chunk warning for the globe bundle) |
+| `npm run verify:release` | 240 PASS, 8 FAIL, 0 SKIP; exit 1 (about 10 minutes, no timeout) |
+| `npm run smoke` | PASS |
 
-Results from an independent audit are not included here until they are verified and added with their date and commit.
+The first `verify:release` run crashed after about one minute, before printing any results. A still-mode Possession Lunge card closes after 2.4 s, and the script read it in a second round trip after it had already closed (`getComputedStyle` on a missing element, `scripts/verify-release.mjs` lunge settings loop). This probably explains the documentation pass's run that ended without a summary. The script now reads the class and the animation in one step, so a missing card is reported as a FAIL instead of crashing the run. The table above shows the second run.
+
+The 8 FAIL lines were:
+
+- `a11y: the "Skip to main content" link targets #main, is off screen until focused and visible when focused` (focus did not land on the link)
+- `lunge 1280x800` and `lunge 360x800: feeding a possessed creature triggers a full lunge`
+- `lunge setting (horror 1): lunge-full`, and `lunge-still` plus `nothing animates` for the reduced motion setting and for calm effects
+
+The same script run against an unmodified build of `main` at `3ca0730` in the same sandbox failed the same 8 checks, and failed the 4 new checks below as well. Those 8 checks passed in the independent audit, and none of this freeze's changes touch the lunge, the skip link or the console. They are therefore treated as specific to this sandbox (possibly its clock: the demo ledger ends in March 2025 and an added expense is dated today). That cause has not been confirmed, so they need an independent rerun.
+
+### Fixes in this freeze
+
+| Issue | Reproduced? | Fix | Check |
+| --- | --- | --- | --- |
+| `src/atlas/Wrapped.tsx` and `src/atlas/wrapped.ts` collide on case-insensitive volumes (TS1149) | Shown by the independent audit | Renamed the calculation module to `src/atlas/wrappedCalculations.ts` (100% similarity, no logic change) and its test to `wrappedCalculations.test.ts`; updated imports | `src/fileCaseCollision.test.ts` fails if two tracked files, or two `src` modules, differ only by case |
+| Console button row reaching y=804 at 1280x800 | Not reproduced. Button row 680 to 730 at 1280x800, 1440x900 and 1366x768; 633 to 751 at 390x844; canvas 582 px wide at 1280 | None | Existing `verify:release` check passes at 1280x800 and 1440x900 |
+| Atlas "Hide the reveal" control below 28 px while animating | Yes: 25.76 px at 360x800 and 480x900, 27.69 px at 390x844 (the reveal keyframe started at `scale(0.92)`) | The `atlas-reveal` keyframe keeps its fade, slide and blur but no longer scales (`src/atlas/atlas.css`) | Measured 28x28 at every 100 ms sample over 3 s at 360x800, 390x844 and 480x900. New `verify:release` check samples 20 frames during the animation; `src/atlas/revealCss.test.ts` fails if the keyframe scales below 1 |
+| Wrapped Previous, Play and Next clipped at 1440x900 | Yes: on card 1 at load the buttons spanned y=854 to 892 while the scrolling panel ended at y=875, and their lower corners did not hit-test | On desktop widths the Wrapped card's minimum height follows the window (`clamp(440px, 100vh - 420px, 520px)`) with 10 px less vertical padding (`src/atlas/atlas.css`) | Buttons end at y=853 (865 on the chart card) inside the panel's 875 on all 7 cards, with all corners hit. New `verify:release` check covers all seven cards at 1440x900 |
+
+At 1280x800 and 1366x768 the Wrapped buttons still sit below the panel's visible area until the panel is scrolled, as before. That is the panel's ordinary internal scrolling, which the freeze brief excludes. At 1920x1080 nothing changed: the card stays 520 px tall.
+
+Targeted browser checks (Chromium, built `dist/` on `vite preview`) were run at 1280x800, 1440x900, 1366x768, 390x844 and 360x800 for the console, at 360x800, 390x844 and 480x900 (touch) for the reveal, and at 1440x900, 1280x800, 1366x768 and 1920x1080 for Wrapped.
+
+Scope: `git diff origin/main..HEAD` shows no changes under `src/finance`, `src/storage`, `src/mutation`, `src/parallel`, `src/ritual`, `src/events`, `src/grimoire`, `src/pet`, `vercel.json`, `deploy`, `package.json`, `package-lock.json`, `public` or `.github`. Financial calculations, creature behaviour, privacy protections and security headers were not changed. Production is not redeployed by this change.
+
+Not verified in this freeze: a default case-insensitive macOS checkout (Codex or the owner must verify it independently), Safari, Firefox and WebKit, real phones, real GPUs, audible speech, and real OS drag and drop. Node 26 is not supported by the tests: one unit test assumes Node has no Web Locks. That issue is known and left unfixed.
+
+## Independent audit of main (historical, December 3, 2026)
+
+An independent audit by Codex (draft pull request 6) tested commit `3ca073069bd63a24878d1d59c46112f609180be4`. These are Codex's results, recorded as reported and not rerun in this freeze. All browser data was fictional. The configuration was Node 22.23.5 on case-sensitive APFS, with Playwright Chromium 159.0.8154.6.
+
+| Command | Independent result |
+| --- | --- |
+| `npm ci` | PASS; MediaPipe postinstall copied four files |
+| `npm run typecheck` | PASS on case-sensitive APFS |
+| `npx vitest run` | 471 PASS in 52 files on case-sensitive APFS |
+| `npm run build` | PASS on case-sensitive APFS |
+| `npm run verify:release` | 242 PASS, 2 FAIL; exit 1 |
+| `npm run smoke` | PASS (standalone Chromium) |
+
+On a default case-insensitive macOS checkout, typecheck and build failed with TS1149 (the `Wrapped.tsx` and `wrapped.ts` collision), and the Node 26 test run had 459 pass and 12 fail. Eleven failures followed the casing collision. The remaining one is a test that assumes Node does not expose Web Locks.
+
+**Public production.** The site responded without credentials. Production sent CSP, HSTS, permissions, referrer, MIME and framing headers. All 14 built assets matched the public files by SHA-256. The independent Chromium retest passed fictional onboarding (118 rows), mutation evidence and the Grimoire, Parallel Universe with the ledger unchanged, the Atlas Lite fallback, the seven-card Wrapped sequence with a valid PNG export, and mobile-width Settings with JSON export. No uncaught or console errors and no off-origin requests were observed on that path. The first software WebGL attempt was inconclusive, so the retest used Lite mode.
+
+The 2 release failures were the console control row reaching y=804 in a 1280x800 viewport and the Atlas reveal close control measuring 25.76x25.76 in the 360x800 touch Globe case (28 px minimum). See the freeze section above for what was reproduced and fixed.
+
+## Documentation pass (historical, 2026-12-04)
+
+On branch `docs/final-presentation` (based on `main` at `3ca0730`, no source changes): 52 test files and 471 tests passed, and the build passed. `npm run verify:release` ended without a PASS/FAIL summary; see the crash explained in the freeze section.
 
 ## Status of the production release
 
-**Historical text, superseded.** When this report was written (2026-12-02) the owner had not yet published, and no logged-out smoke test was claimed. The site is now served from Vercel at `https://kiroween-lime.vercel.app`. On 2026-12-04 a header request (`curl -I`) returned HTTP 200 with the `vercel.json` Content-Security-Policy, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy` and `Permissions-Policy` headers. That checks headers only. No logged-out browser smoke test of the live site is recorded in this repository.
+Production at `https://kiroween-lime.vercel.app` serves the `vercel.json` headers (Content-Security-Policy, Strict-Transport-Security, Permissions-Policy, Referrer-Policy, X-Content-Type-Options and X-Frame-Options), rechecked with `curl -I` on 2026-12-04. The independent audit above covers the logged-out browser check of the live site. This freeze does not deploy anything.
 
 ## How it was run (historical report, 2026-12-02)
 
@@ -28,7 +81,7 @@ Results from an independent audit are not included here until they are verified 
 | --- | --- |
 | REAL (browser) | Real Chromium, real DOM, real localStorage, real file download events, real canvas. |
 | SIMULATED | Chromium's fake media device (`--use-fake-device-for-media-stream`) for the camera. Microphone, speech recognition and audible playback were not exercised at all. |
-| NOT TESTED | Physical camera hand recognition, microphone speech recognition, audible playback, real mobile devices (390x844 is an emulated desktop viewport), branded Chrome, Safari, Firefox, production hosting. |
+| NOT TESTED | Physical camera hand recognition, microphone speech recognition, audible playback, real mobile devices (390x844 is an emulated desktop viewport), branded Chrome, Safari and Firefox. The production check is the independent audit above. |
 
 The owner separately reports that real microphone recognition, real camera palm recognition and a successful exorcism ritual worked on the owner's own device. That is owner-reported, not automated, and not reproduced here. Audible audio quality remains untested.
 
@@ -124,4 +177,5 @@ Clearing the monthly budget input restores the documented $400 default (`DEFAULT
 
 - Physical camera, microphone and audible playback checks. The detector failure path is tested with a simulated detector only.
 - localStorage has no compare-and-set. Cross-tab resets are coordinated with Web Locks, saves are guarded by generation-scoped keys, and a save in the same generation by a tab that has not synced still merges rather than being blocked. Browsers without Web Locks cannot run Delete All.
-- A logged-out browser smoke test of the live Vercel site (only a header check was run, on 2026-12-04).
+- A default case-insensitive macOS checkout after the `wrappedCalculations.ts` rename, to be verified independently.
+- An independent rerun of the 8 lunge and skip-link checks that fail in this sandbox.

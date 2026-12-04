@@ -14,7 +14,7 @@
 
 Debt Goblin is a retro handheld virtual pet whose body is a function of your transactions. A coffee habit grows a mutation. Click it and the evidence card lists the exact receipts that grew it. The creature never dies, and it never shames essential spending such as rent or groceries.
 
-Everything runs in your browser: no backend, no accounts, no uploads. The demo data is fictional. This is a game about awareness, not financial advice.
+Ledger processing and storage run in your browser without an account or ledger upload. Optional media integrations are described under [Privacy and financial integrity](#privacy-and-financial-integrity). There is no backend. The demo data is fictional. This is a game about awareness, not financial advice.
 
 **Try it:** [kiroween-lime.vercel.app](https://kiroween-lime.vercel.app), then click **Quick demo: fictional data, no upload**.
 
@@ -49,8 +49,8 @@ Everything runs in your browser: no backend, no accounts, no uploads. The demo d
 - **Parallel Universe.** What-if timelines computed on a copy of the ledger, net of refunds.
 - **Exorcism ritual.** Typed, spoken or palm-gesture steps. Voice and camera are opt-in.
 - **Haunted Atlas.** A WebGL globe (with a canvas 2D Lite map fallback) built on bundled Natural Earth data and no geocoding service.
-- **Goblin Wrapped.** A seven-card year in review, plus a downloadable summary card.
-- **Haunting Report card.** A shareable PNG in the Grimoire (`src/ui/HauntingCard.tsx`) with aggregate percentages and mutation names only. It contains no merchants, amounts or dates.
+- **Goblin Wrapped.** A seven-card year in review, plus a downloadable PNG. That PNG includes an annual total and the top place and category, so review the preview before sharing it.
+- **Haunting Report card.** A separate shareable PNG in the Grimoire (`src/ui/HauntingCard.tsx`) with aggregate percentages and mutation names only. It contains no merchants, amounts or dates.
 - **Accessibility.** Reduced motion, Calm visual effects, larger text, and nothing flashes faster than once per second.
 
 A full walkthrough is in [docs/GUIDE.md](docs/GUIDE.md).
@@ -172,11 +172,13 @@ The Crew repository reports its own historical results: on its `main` branch, 56
 - The Atlas draws a bundled map and looks places up locally. No merchant, location or money data goes to a map or geocoding service.
 - Export and Delete all data are in Settings. The JSON export is your full ledger, for you and not for sharing.
 - Money is integer cents. Refunds are matched to purchases by time and netted per category. Transfers are excluded. Essential categories are never roasted. Parallel Universe and the ritual never change real transactions.
-- The production site returned a Content-Security-Policy header when checked on 2026-12-04. Policy source: [vercel.json](vercel.json). Deployment notes: [deploy/README.md](deploy/README.md). I did not verify that the live deployment matches `main` beyond one observation: on 2026-12-04 its main script file name (`assets/index-DYNOwf0P.js`) matched a local build of this branch's source.
+- Production serves the headers configured in [vercel.json](vercel.json): Content-Security-Policy, HSTS, permissions, referrer, MIME and framing headers. Deployment notes: [deploy/README.md](deploy/README.md). An independent audit by Codex (December 3, 2026) found the 14 built assets of `main` at `3ca0730` identical to production by SHA-256. This freeze PR is not deployed by itself: production keeps serving that build until the owner redeploys.
 
 ## Run locally
 
-Requires Node 20 or newer.
+Use Node 22 and npm. Node 22 is the version the tests and release checks were run on. Other Node versions were not verified, and on Node 26 one unit test that assumes Node has no Web Locks fails (a known test assumption, not an app bug). The browser scripts (`verify:release`, `smoke`) need a Chromium that Playwright can launch: run `npx playwright install chromium` once after `npm ci`.
+
+The module `src/atlas/Wrapped.tsx` and the calculation module `src/atlas/wrappedCalculations.ts` have different names on purpose. An earlier layout (`wrapped.ts` next to `Wrapped.tsx`) collided on case-insensitive file systems such as the macOS default, and failed typecheck there with TS1149. This pass renamed the calculation module and added a test that fails if two tracked files differ only by case. A checkout on a case-insensitive macOS volume has not been run in this pass, and Codex or the owner must verify it independently.
 
 ```bash
 git clone https://github.com/Harshith0505/kiroween.git
@@ -198,16 +200,15 @@ npm run smoke          # Playwright smoke test
 
 ## Testing and verification
 
-Results are labelled by when they were produced. Nothing under "historical" was rerun for this README.
+Results are labelled by who produced them and when. Full detail: [docs/RELEASE_VERIFICATION.md](docs/RELEASE_VERIFICATION.md).
 
 | Category | Result | Source |
 | --- | --- | --- |
-| **Automated, run now** | `npm test -- --run`: 52 test files, 471 tests passed. `npm run build` (typecheck plus Vite build) passed. Run on 2026-12-04 during the documentation pass, on the code in this branch. | This pass |
-| **Not completed** | A foreground-style `timeout 1200 npm run verify:release` was started on 2026-12-04 in the documentation pass. It printed no results before the process ended, so it produced no PASS or FAIL count. It is not counted as a pass. | This pass |
-| **Automated, historical** | `npm run verify:release` was last recorded as 244 checks: 243 PASS and 1 FAIL, on commit `8575cd0`. The fix `7bad1b7` (voice selection on first Settings render) was checked with a targeted test only. | [docs/RELEASE_VERIFICATION.md](docs/RELEASE_VERIFICATION.md) holds an older 216-check report |
+| **Automated, run in this freeze (2026-12-04)** | Node 22.23.4, Linux. `npm ci`, `npm run typecheck`, `npm run build` and `npm run smoke` passed. `npm test -- --run`: 54 files, 474 tests passed. `npm run verify:release`: 240 PASS, 8 FAIL, 0 SKIP, exit 1. The 8 failures (Possession Lunge triggers and the skip-link focus check) also fail on an unmodified build of `main` at `3ca0730` in the same sandbox, and the independent audit passed them, so they are treated as specific to this sandbox. They still need independent confirmation. | This freeze |
+| **Independent audit, historical (2026-12-03)** | An independent audit by Codex of `main` at `3ca0730`, Node 22.23.5 on case-sensitive APFS: typecheck, build and smoke passed, 471 tests in 52 files passed, `verify:release` 242 PASS and 2 FAIL (both fixed in this freeze). All 14 built assets matched production by SHA-256. Not rerun here. | [Release verification](docs/RELEASE_VERIFICATION.md) |
 | **Simulated** | Chromium's fake camera and a detector that throws (shows consent, cleanup and fallback, not hand recognition). Mocked `speechSynthesis` and missing `SpeechRecognition`. A synthetic drag-and-drop for CSV. WebGL on Chromium's software renderer. | `scripts/verify-release.mjs` |
 | **Owner-reported, physical hardware** | Real microphone speech recognition, real camera palm recognition and a completed exorcism on the owner's own device. Reported by the owner, not reproducible from this repository. | Owner statement |
-| **Untested** | Audible text-to-speech and sound quality. Safari, Firefox and real phones (390x844 runs are an emulated desktop viewport). Real GPUs for the globe. Real OS file-manager drag and drop. | |
+| **Untested** | A default case-insensitive macOS checkout after the rename. Audible text-to-speech and sound quality. Safari, Firefox, WebKit and real phones (390x844 runs are an emulated viewport). Real GPUs for the globe. Real OS file-manager drag and drop. Node 26 (one unit test assumes Node has no Web Locks; left unfixed). | |
 
 Fast-check property tests are part of the Vitest run (26 `fc.assert` calls in 10 files).
 

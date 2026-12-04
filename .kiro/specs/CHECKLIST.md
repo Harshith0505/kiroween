@@ -106,3 +106,18 @@ The four hooks in `.kiro/hooks/` are configured and tracked. No execution log fr
 - [x] verify:release Atlas scenarios (deployed CSP, zero other-origin requests, fallback, reopen without leaks, four viewports)
 - [ ] WebGL globe checked on real GPUs and phones (only software-rendered headless Chromium)
 - [ ] Refunds netted at their matched purchase's location (the finance matching exposes only the category)
+
+## Independent freeze verification · December 3, 2026
+
+- [x] Exact `main` revision tested independently by Codex under Node 22 on case-sensitive APFS; results in [release verification](../../docs/RELEASE_VERIFICATION.md).
+- [x] The logged-out public build matches the audited main JS/CSS (independent audit).
+- [ ] Independent physical media and device checks.
+
+## Final freeze · December 4, 2026
+
+- [x] Renamed `src/atlas/wrapped.ts` to `src/atlas/wrappedCalculations.ts` (and its test), with a test that fails on case-insensitive filename collisions.
+- [x] Atlas "Hide the reveal" stays at least 28x28 during the reveal animation (reproduced, fixed, checked in `verify:release` and `src/atlas/revealCss.test.ts`).
+- [x] Wrapped Previous, Play and Next fully visible on all seven cards at 1440x900 (reproduced, fixed, checked in `verify:release`).
+- [x] Console button row at 1280x800 checked: not reproduced, no change.
+- [ ] Default macOS case-insensitive checkout rerun by Codex.
+- [ ] Independent rerun of the lunge and skip-link `verify:release` checks that fail in the freeze sandbox (they fail on the unmodified base there too).
