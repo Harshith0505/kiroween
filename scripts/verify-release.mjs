@@ -997,12 +997,15 @@ async function lungeAndVoiceScenarios() {
     await setSettings(page, { horror: 2, reducedMotion: false, effects: 'full', ...patch });
     await addExpense(page, 'Fictional Lunge Latte', '12.00');
     await page.waitForTimeout(500);
-    const got = (await page.locator('.lunge').count()) ? await page.locator('.lunge').getAttribute('class') : null;
+    // One atomic read: the still card closes after 2.4 s, so a second round trip could find it gone and crash the run.
+    const seen = await page.evaluate(() => {
+      const l = document.querySelector('.lunge');
+      const b = l?.querySelector('.lunge-body');
+      return { got: l ? l.getAttribute('class') : null, anim: b ? getComputedStyle(b).animationName : null };
+    });
+    const got = seen.got;
     check(`lunge setting (${name}): ${cls ?? 'no lunge'}`, cls ? !!got && got.includes(cls) : got === null, String(got));
-    if (cls === 'lunge-still') {
-      const anim = await page.evaluate(() => getComputedStyle(document.querySelector('.lunge-body')).animationName);
-      check(`lunge setting (${name}): nothing animates`, anim === 'none', anim);
-    }
+    if (cls === 'lunge-still') check(`lunge setting (${name}): nothing animates`, seen.anim === 'none', String(seen.anim));
     await ctx.close();
   }
   // Mocked speechSynthesis: the engine never ends an utterance, throws, or does not exist.
@@ -1313,6 +1316,33 @@ async function atlasScenarios() {
     await page.waitForTimeout(1200);
     check(`wrapped ${w}x${h}: no horizontal overflow`, (await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)) <= 0);
     if (w !== 360) await page.screenshot({ path: `${SHOTS}/wrapped-${w}x${h}.png` });
+    if (w === 1440 && h === 900) {
+      // Navigation must be fully visible and hit-testable on every card without scrolling the panel (all four inner corners of each button).
+      const bad = [];
+      for (let card = 1; card <= 7; card++) {
+        await page.getByText(new RegExp(`Card ${card} of 7`)).waitFor();
+        await page.waitForTimeout(550);
+        const r = await page.evaluate(() => {
+          const pb = document.querySelector('.panel-body');
+          const out = { st: pb.scrollTop, miss: [], n: 0 };
+          for (const b of document.querySelectorAll('.wrapped-nav button')) {
+            out.n++;
+            const q = b.getBoundingClientRect();
+            for (const [x, y] of [[q.left + 3, q.top + 3], [q.right - 3, q.top + 3], [q.left + 3, q.bottom - 3], [q.right - 3, q.bottom - 3]]) {
+              const el = document.elementFromPoint(x, y);
+              if (!el || !(el === b || b.contains(el))) out.miss.push(b.textContent.trim());
+            }
+          }
+          return out;
+        });
+        if (r.st !== 0 || r.n !== 3 || r.miss.length) bad.push(`card ${card}: scrollTop ${r.st}, ${r.n} buttons, clipped ${[...new Set(r.miss)].join('/')}`);
+        if (card < 7) await page.evaluate(() => [...document.querySelectorAll('.wrapped-nav button')].find((b) => b.textContent.trim() === 'Next')?.click());
+      }
+      check('wrapped 1440x900: Previous, Play and Next are fully visible on all seven cards without scrolling the panel', bad.length === 0, bad.join('; '));
+      for (let i = 0; i < 6; i++) await page.getByRole('button', { name: 'Previous', exact: true }).click();
+      await page.getByText('Card 1 of 7: Your year').waitFor();
+      await page.waitForTimeout(500);
+    }
     for (let i = 0; i < 4; i++) await page.getByRole('button', { name: 'Next', exact: true }).click();
     await page.waitForTimeout(500);
     check(`wrapped ${w}x${h}: the refund note is visible beside the monthly chart`, await page.getByText(/Refunds are counted in the month they are received/).isVisible());
@@ -1324,6 +1354,14 @@ async function atlasScenarios() {
   for (const [w, h] of [[360, 800], [390, 844], [480, 900]]) {
     const { ctx, page } = await atlasPage(browser, w, h, { touch: true });
     await openAtlas(page);
+    // The reveal animates in: its close control must stay at least 28x28 at every sampled frame, not only once it settles.
+    const frames = [];
+    for (let i = 0; i < 20; i++) {
+      frames.push(await page.evaluate(() => { const b = document.querySelector('.reveal-x')?.getBoundingClientRect(); return b ? [b.width, b.height] : null; }));
+      await page.waitForTimeout(100);
+    }
+    const seen = frames.filter(Boolean);
+    check(`atlas ${w}x${h} touch: 'Hide the reveal' stays at least 28x28 during the reveal animation (${seen.length} frames sampled)`, seen.length > 0 && seen.every((f) => f[0] >= 28 && f[1] >= 28), `min ${seen.length ? Math.min(...seen.map((f) => Math.min(f[0], f[1]))).toFixed(2) : 'none'}px`);
     await page.locator('.atlas-stage canvas').waitFor({ timeout: 20000 });
     await page.waitForTimeout(2600);
     for (const mode of ['globe', 'lite']) {

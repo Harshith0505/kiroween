@@ -48,7 +48,7 @@
 .reveal-amt { font-size: 22px; font-weight: 800; color: #fff; font-variant-numeric: tabular-nums; text-shadow: 0 0 12px rgba(255, 59, 85, 0.6); }
 .reveal-note { font-size: 11px; color: var(--a-dim); }
 .atlas .reveal-x { position: absolute; top: 4px; right: 4px; width: 28px; height: 28px; padding: 0; font-size: 18px; line-height: 1; color: var(--a-ink); background: transparent; border: 0; border-radius: 6px; cursor: pointer; }
-@keyframes atlas-reveal { 0% { opacity: 0; transform: translateY(-14px) scale(0.92); filter: blur(4px); } 45% { opacity: 0; } 70% { opacity: 1; transform: none; filter: none; } 100% { opacity: 1; transform: none; } }
+@keyframes atlas-reveal { 0% { opacity: 0; transform: translateY(-14px); filter: blur(4px); } 45% { opacity: 0; } 70% { opacity: 1; transform: none; filter: none; } 100% { opacity: 1; transform: none; } }
 
 /* Haunted fog: two slow layers over the globe. Horror 0 has none; denser with horror. */
 .atlas-fog { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
@@ -143,6 +143,8 @@
 .wrapped-card.dir-prev { animation-name: wrapped-in-prev; }
 @keyframes wrapped-in { from { opacity: 0; transform: translateX(24px) scale(0.98); } to { opacity: 1; transform: none; } }
 @keyframes wrapped-in-prev { from { opacity: 0; transform: translateX(-24px) scale(0.98); } to { opacity: 1; transform: none; } }
+/* Desktop: the Atlas panel is one screen tall, so on shorter windows the card gives up height until Previous, Play and Next sit fully inside it. */
+@media (min-width: 961px) { .wrapped-card { min-height: clamp(440px, calc(100vh - 420px), 520px); padding: 20px 28px 18px; } }
 .story-body { position: relative; z-index: 1; display: grid; justify-items: center; gap: 10px; }
 .story-tap { position: absolute; top: 0; bottom: 0; width: 50%; z-index: 0; }
 .story-tap-prev { left: 0; }

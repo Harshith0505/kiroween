@@ -64,7 +64,7 @@ Tick items as they are completed.
 - [x] Feed the Goblin mini-game (keyboard accessible, reduced-motion button alternative)
 - [x] Day/night room, idle animation variants, screen shake and CRT glitch (reduced-motion gated)
 - [x] Haunting Report PNG card (aggregate percentages only)
-- [x] Visual look at the new visuals in automated Chromium screenshots (docs/screenshots, see docs/RELEASE_VERIFICATION.md). Not a human review on physical devices
+- [x] Visual look at the new visuals in automated Chromium screenshots (see docs/RELEASE_VERIFICATION.md; the curated set is now in docs/screenshots/readme/). Not a human review on physical devices
 
 ## submission-readiness (FEAT-003)
 - [x] Amplify config, CloudFormation template, deploy README, VITE_BASE support
@@ -75,12 +75,12 @@ Tick items as they are completed.
 - [x] Playwright Chromium run of the release checklist (scripts/verify-release.mjs), results in docs/RELEASE_VERIFICATION.md
 - [x] Monthly budget clearing restores the $400 default (regression test in src/ui/forms.test.tsx)
 - [ ] Physical camera, microphone and audible playback checks (never run, all simulated)
-- [ ] Post-publication logged-out smoke test of the public production revision (pending the owner publishing)
+- [ ] Post-publication logged-out smoke test of the public production revision (the site is live on Vercel and only a header check on 2026-12-04 was run; no logged-out browser smoke test is recorded)
 
 ## haunted-tamagotchi-ui
 - [x] Phase 1: design system, console, navigation, Possession Lunge, Goblin Voice 2.0, Settings (see .kiro/specs/haunted-tamagotchi-ui/tasks.md)
 - [x] Phase 2: onboarding, dashboard, add expense, ledger and import (drag and drop, preview), parallel, grimoire, inspect, interact, ritual, share card, error and empty states (see .kiro/specs/haunted-tamagotchi-ui/tasks.md)
-- [x] Phase 2 screenshots regenerated in docs/screenshots (verify:release and smoke, automated Chromium only, not a human device review)
+- [x] Phase 2 screenshots regenerated at the time (verify:release and smoke; the old top-level files were replaced by docs/screenshots/readme/ on 2026-12-04, automated Chromium only, not a human device review)
 - [ ] Audible check of voice selection and sound effects on real speakers (never run, the sandbox has no audio output)
 
 ## Known gaps (documented, not implemented)
@@ -106,3 +106,18 @@ The four hooks in `.kiro/hooks/` are configured and tracked. No execution log fr
 - [x] verify:release Atlas scenarios (deployed CSP, zero other-origin requests, fallback, reopen without leaks, four viewports)
 - [ ] WebGL globe checked on real GPUs and phones (only software-rendered headless Chromium)
 - [ ] Refunds netted at their matched purchase's location (the finance matching exposes only the category)
+
+## Independent freeze verification · December 3, 2026
+
+- [x] Exact `main` revision tested independently by Codex under Node 22 on case-sensitive APFS; results in [release verification](../../docs/RELEASE_VERIFICATION.md).
+- [x] The logged-out public build matches the audited main JS/CSS (independent audit).
+- [ ] Independent physical media and device checks.
+
+## Final freeze · December 4, 2026
+
+- [x] Renamed `src/atlas/wrapped.ts` to `src/atlas/wrappedCalculations.ts` (and its test), with a test that fails on case-insensitive filename collisions.
+- [x] Atlas "Hide the reveal" stays at least 28x28 during the reveal animation (reproduced, fixed, checked in `verify:release` and `src/atlas/revealCss.test.ts`).
+- [x] Wrapped Previous, Play and Next fully visible on all seven cards at 1440x900 (reproduced, fixed, checked in `verify:release`).
+- [x] Console button row at 1280x800 checked: not reproduced, no change.
+- [ ] Default macOS case-insensitive checkout rerun by Codex.
+- [ ] Independent rerun of the lunge and skip-link `verify:release` checks that fail in the freeze sandbox (they fail on the unmodified base there too).

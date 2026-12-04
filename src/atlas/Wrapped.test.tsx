@@ -4,7 +4,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { demoTransactions } from '../finance';
 import { formatMoney } from '../util';
 import { defaultState } from '../ui/state';
-import { buildWrapped, wrappedStory } from './wrapped';
+import { buildWrapped, wrappedStory } from './wrappedCalculations';
 import { drawWrappedCard, GoblinWrapped, shareFacts, STORY_CARDS, STORY_MS } from './Wrapped';
 
 HTMLCanvasElement.prototype.getContext = (() => null) as never;
@@ -68,7 +68,7 @@ describe('Goblin Wrapped story cards', () => {
     expect(count()).toBe('Card 7 of 7: The summary');
   });
 
-  it('the hero number equals the annual total from wrapped.ts, statically under reduced motion', () => {
+  it('the hero number equals the annual total from wrappedCalculations.ts, statically under reduced motion', () => {
     render(<GoblinWrapped state={state} resolve={resolve} catName={catName} still />);
     next();
     const big = document.querySelector('.wbig')!;

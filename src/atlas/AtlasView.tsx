@@ -14,7 +14,7 @@ import type { GlobeHandle, GlobeProps } from './globeTypes';
 import { LiteGlobe } from './LiteGlobe';
 import { hotspotsOf, nearestHotspot, PALETTE } from './scene';
 import type { Hotspot } from './scene';
-import { placeLine } from './wrapped';
+import { placeLine } from './wrappedCalculations';
 import { GoblinWrapped } from './Wrapped';
 import './atlas.css';
 

@@ -24,9 +24,9 @@
 - `scene.ts`: share of the largest place gives the tier (green below 1/3, orange below 2/3, red above), ring radius and dot radius.
 - Effects: CSS fog layers and critters (count = min(3, hotspots)), and a reveal card. Under `.still` and `.app.reduced`/`.fx-calm` nothing animates. Sound goes through `playSfx`, which respects mute and the sound-effects switch.
 
-## Wrapped (`src/atlas/wrapped.ts`, `Wrapped.tsx`)
+## Wrapped (`src/atlas/wrappedCalculations.ts`, `Wrapped.tsx`)
 - `buildWrapped(all, config, year, resolve)`: `summarize` for the year and each month, plus `aggregateAtlas` for places.
-- Six cards: year, places, hotspots, categories, monthly SVG bar chart, personality verdict. Lines are tested against a list of judging or visit words.
+- Seven cards: year, total, places, categories, monthly SVG bar chart, verdict, summary. Lines are tested against a list of judging or visit words.
 
 ## Verification
 - Unit and property tests: `src/atlas/*.test.ts(x)`, the storage, csv, state, forms, Views and App tests.
