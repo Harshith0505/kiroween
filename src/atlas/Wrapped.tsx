@@ -6,8 +6,8 @@ import { PetCanvas } from '../ui/PetCanvas';
 import { downloadBlob } from '../ui/download';
 import type { GameState } from '../ui/state';
 import type { Resolver } from './aggregate';
-import { buildWrapped, MONTH_SHORT, wrappedLine, wrappedStory, wrappedYears } from './wrapped';
-import type { WrappedStory, WrappedYear } from './wrapped';
+import { buildWrapped, MONTH_SHORT, wrappedLine, wrappedStory, wrappedYears } from './wrappedCalculations';
+import type { WrappedStory, WrappedYear } from './wrappedCalculations';
 
 /** Story cards in order. The theme names the card's palette in atlas.css. */
 export const STORY_CARDS = [

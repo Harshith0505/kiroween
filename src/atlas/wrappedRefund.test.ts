@@ -2,7 +2,7 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { defaultCategoryConfig } from '../finance';
 import type { Transaction } from '../finance';
-import { buildWrapped } from './wrapped';
+import { buildWrapped } from './wrappedCalculations';
 
 /**
  * Regression for CURRENT Wrapped semantics (fictional ledger, nothing here changes them):

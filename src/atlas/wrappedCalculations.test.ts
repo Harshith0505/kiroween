@@ -3,7 +3,7 @@ import { defaultCategoryConfig, demoTransactions, monthPeriod, summarize } from 
 import { PERSONALITY_IDS } from '../pet';
 import { memoResolver } from './aggregate';
 import { loadAtlasData, lookupPlace } from './gazetteer';
-import { buildWrapped, placeLine, wrappedLine, wrappedYears } from './wrapped';
+import { buildWrapped, placeLine, wrappedLine, wrappedYears } from './wrappedCalculations';
 import { arcDegrees, circleAround, countryFill, hotspotsOf, nearestHotspot, tierOf } from './scene';
 import { invert, project, projectClamped } from './projection';
 

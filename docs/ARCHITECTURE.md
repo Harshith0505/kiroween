@@ -53,7 +53,7 @@ flowchart TB
   FIN --> AGG
   GAZ["src/atlas/gazetteer.ts: bundled Natural Earth lookup"] --> AGG
   AGG --> ATLAS[Haunted Atlas view]
-  AGG --> WR["src/atlas/wrapped.ts: buildWrapped"]
+  AGG --> WR["src/atlas/wrappedCalculations.ts: buildWrapped"]
   FIN --> WR
   WR --> WV[Goblin Wrapped view]
 ```
@@ -70,7 +70,7 @@ Place lookup (`lookupPlace` in `src/atlas/gazetteer.ts`) works on a bundled copy
 
 ### Goblin Wrapped
 
-`buildWrapped` in `src/atlas/wrapped.ts` takes the year's `summarize` result for the total and categories, `aggregateAtlas` for places, and one `summarize` call per calendar month for the monthly bars. `wrappedStory` only reshapes those outputs for display. A refund counts in the month it is received, so a refund in a later month than its purchase makes the twelve monthly bars add up to more than the annual net. `src/atlas/wrappedRefund.test.ts` pins this, including a property test, and the Wrapped footer says so.
+`buildWrapped` in `src/atlas/wrappedCalculations.ts` takes the year's `summarize` result for the total and categories, `aggregateAtlas` for places, and one `summarize` call per calendar month for the monthly bars. `wrappedStory` only reshapes those outputs for display. A refund counts in the month it is received, so a refund in a later month than its purchase makes the twelve monthly bars add up to more than the annual net. `src/atlas/wrappedRefund.test.ts` pins this, including a property test, and the Wrapped footer says so.
 
 ## Storage
 
