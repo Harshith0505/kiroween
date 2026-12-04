@@ -25,4 +25,4 @@ Bedrock could rewrite flavor text from the **aggregate-only** summary the Haunti
 
 ## Hosting
 
-Static hosting through Amplify or S3 + CloudFront is documented in `deploy/README.md` with a template in `deploy/aws/template.yaml`.
+The live demo is hosted on Vercel, with security headers set in `vercel.json`, and does not use AWS. Optional static hosting through Amplify or S3 + CloudFront is documented in `deploy/README.md` with a template in `deploy/aws/template.yaml`.

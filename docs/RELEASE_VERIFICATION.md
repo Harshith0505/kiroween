@@ -1,15 +1,25 @@
 # Release verification
 
-Branch `chore/submission-readiness`. All data in these runs is fictional.
+All data in these runs is fictional. The detailed sections below are historical reports. Their counts (47 test files and 410 tests, 216 PASS lines) were recorded on 2026-12-02 and 2026-12-03 on the `chore/submission-readiness` branch, before later fixes, and are not results of the current code. The current counts are in the documentation pass note that follows.
+
+## Documentation pass (run on 2026-12-04)
+
+During the documentation pass on branch `docs/final-presentation` (based on `main` at `3ca0730`), with no source changes:
+
+- `npm test -- --run`: 52 test files, 471 tests passed.
+- `npm run build` (type check, then Vite build): passed, with the existing large-chunk warning for the globe bundle.
+- `npm run verify:release`: started with a 1200 s timeout, printed only the screenshot directory and ended without a PASS/FAIL summary. It is not counted as a pass, and no new browser result is claimed. The last recorded full run is the historical one in the repository history and README, not a rerun.
+
+Results from an independent audit are not included here until they are verified and added with their date and commit.
 
 ## Status of the production release
 
-**Not claimed.** The post-publication logged-out smoke test against the new public production revision is pending the owner publishing. The `vercel.json` security headers apply after the next deploy. Nothing in this file says the production release succeeded.
+**Historical text, superseded.** When this report was written (2026-12-02) the owner had not yet published, and no logged-out smoke test was claimed. The site is now served from Vercel at `https://kiroween-lime.vercel.app`. On 2026-12-04 a header request (`curl -I`) returned HTTP 200 with the `vercel.json` Content-Security-Policy, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy` and `Permissions-Policy` headers. That checks headers only. No logged-out browser smoke test of the live site is recorded in this repository.
 
-## How it was run
+## How it was run (historical report, 2026-12-02)
 
-- `npm ci`, `npm run typecheck`, `npm test -- --run` (47 files, 410 tests passed), `npm run build`.
-- `npm run verify:release` (`scripts/verify-release.mjs`): Playwright driving Chromium 159.0.8154.6 (Playwright's bundled Chromium, not branded Google Chrome) headless against the built `dist/` served by `vite preview`. It reports 216 PASS lines and no FAIL. Every browser context serves the app with the Content-Security-Policy read from `vercel.json`, and a final check fails the run on any CSP violation (covers CSV paste, camera with the fake device and injected detector, speech fallbacks and the Atlas globe with and without WebGL). Synthetic CSV drop is covered by unit tests only, not by a browser check. Screenshots go to a fresh temp directory by default so tracked files are not modified. Set `RELEASE_SHOTS_DIR=docs/screenshots` to regenerate the committed set on purpose.
+- `npm ci`, `npm run typecheck`, `npm test -- --run` (47 files, 410 tests passed at that time), `npm run build`.
+- `npm run verify:release` (`scripts/verify-release.mjs`): Playwright driving Chromium 159.0.8154.6 (Playwright's bundled Chromium, not branded Google Chrome) headless against the built `dist/` served by `vite preview`. It reported 216 PASS lines and no FAIL in that historical run. Every browser context serves the app with the Content-Security-Policy read from `vercel.json`, and a final check fails the run on any CSP violation (covers CSV paste, camera with the fake device and injected detector, speech fallbacks and the Atlas globe with and without WebGL). Synthetic CSV drop is covered by unit tests only, not by a browser check. Screenshots go to a fresh temp directory by default so tracked files are not modified. Set `RELEASE_SHOTS_DIR=docs/screenshots` to regenerate the committed set on purpose.
 - Re-run it with `npm run build && npm run verify:release`.
 
 ## Real versus simulated
@@ -114,4 +124,4 @@ Clearing the monthly budget input restores the documented $400 default (`DEFAULT
 
 - Physical camera, microphone and audible playback checks. The detector failure path is tested with a simulated detector only.
 - localStorage has no compare-and-set. Cross-tab resets are coordinated with Web Locks, saves are guarded by generation-scoped keys, and a save in the same generation by a tab that has not synced still merges rather than being blocked. Browsers without Web Locks cannot run Delete All.
-- Owner publishes, then a logged-out smoke test of the new public production revision.
+- A logged-out browser smoke test of the live Vercel site (only a header check was run, on 2026-12-04).
