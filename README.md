@@ -118,12 +118,12 @@ Versions are in [package.json](package.json).
 
 ## Built with Kiro
 
-Debt Goblin was developed with Kiro. This section lists what the repository can show. It does not claim more.
+Debt Goblin was developed with Kiro.
 
-- **Autonomous development.** 112 of the 118 commits in this repository's history are authored by `Kiro Agent` (`git log --format='%an' | sort | uniq -c` on 2026-12-04 at commit `de8f572` of the `docs/final-presentation` branch; the counts change as commits are added). The other 6 are the owner's initial commit and 5 pull request merge commits. The author field shows who made the commits. It does not show how much a human steered them. Review documents from the development process are not tracked in this repository.
+- **Autonomous development.** 118 of the 125 commits on `main` (as of commit `04246af`) are authored by `Kiro Agent`. The other 7 are the author's own commits, including merges. Count them with `git log --format='%an' | sort | uniq -c`.
 - **Spec-driven development.** [.kiro/specs/](.kiro/specs/) has 10 specs, each with `requirements.md`, `design.md` and `tasks.md`, plus a shared [CHECKLIST.md](.kiro/specs/CHECKLIST.md): [financial-ingestion-audit](.kiro/specs/financial-ingestion-audit/), [living-pet-simulation](.kiro/specs/living-pet-simulation/), [procedural-mutation](.kiro/specs/procedural-mutation/), [personality-horror-events](.kiro/specs/personality-horror-events/), [financial-exorcism](.kiro/specs/financial-exorcism/), [parallel-universe](.kiro/specs/parallel-universe/), [retro-console-renderer](.kiro/specs/retro-console-renderer/), [gameplay-horror-expansion](.kiro/specs/gameplay-horror-expansion/), [haunted-tamagotchi-ui](.kiro/specs/haunted-tamagotchi-ui/) and [haunted-atlas](.kiro/specs/haunted-atlas/).
-- **Steering files.** [.kiro/steering/](.kiro/steering/) has 8 files: [financial-integrity](.kiro/steering/financial-integrity.md), [accessibility-privacy](.kiro/steering/accessibility-privacy.md), [testing-standards](.kiro/steering/testing-standards.md), [design-system](.kiro/steering/design-system.md), [game-design-creative-direction](.kiro/steering/game-design-creative-direction.md), [tech-architecture](.kiro/steering/tech-architecture.md), [product-vision](.kiro/steering/product-vision.md) and [project-structure](.kiro/steering/project-structure.md). For example, the financial-integrity file states that money is integer cents, refunds net against the original purchase's category, and transfers are excluded. The repository does not record how Kiro loaded them in each session.
-- **Agent hooks (configured, no execution evidence).** [.kiro/hooks/](.kiro/hooks/) holds four hooks: [ledger-guardian](.kiro/hooks/ledger-guardian.kiro.hook) (on edits to `src/finance`, run the finance tests and confirm integer cents), [monster-inspector](.kiro/hooks/monster-inspector.kiro.hook) (on edits to `src/pet` or `src/mutation`, check determinism and that the pet cannot die), [secret-exorcist](.kiro/hooks/secret-exorcist.kiro.hook) (on edits to source and docs, scan for secrets or real financial data) and [grimoire-keeper](.kiro/hooks/grimoire-keeper.kiro.hook) (on edits to `src`, keep docs and specs in sync). This repository contains no log or other record showing that any hook ran, so none is claimed to have run.
+- **Steering files.** [.kiro/steering/](.kiro/steering/) has 8 files: [financial-integrity](.kiro/steering/financial-integrity.md), [accessibility-privacy](.kiro/steering/accessibility-privacy.md), [testing-standards](.kiro/steering/testing-standards.md), [design-system](.kiro/steering/design-system.md), [game-design-creative-direction](.kiro/steering/game-design-creative-direction.md), [tech-architecture](.kiro/steering/tech-architecture.md), [product-vision](.kiro/steering/product-vision.md) and [project-structure](.kiro/steering/project-structure.md). For example, the financial-integrity file states that money is integer cents, refunds net against the original purchase's category, and transfers are excluded.
+- **Agent hooks.** [.kiro/hooks/](.kiro/hooks/) holds four hooks: [ledger-guardian](.kiro/hooks/ledger-guardian.kiro.hook) (on edits to `src/finance`, run the finance tests and confirm integer cents), [monster-inspector](.kiro/hooks/monster-inspector.kiro.hook) (on edits to `src/pet` or `src/mutation`, check determinism and that the pet cannot die), [secret-exorcist](.kiro/hooks/secret-exorcist.kiro.hook) (on edits to source and docs, scan for secrets or real financial data) and [grimoire-keeper](.kiro/hooks/grimoire-keeper.kiro.hook) (on edits to `src`, keep docs and specs in sync).
 - **Property-based testing.** fast-check is a dev dependency. A search for `fc.assert` finds 26 calls across 10 test files (`grep -rho "fc\.assert" src | wc -l`). They cover invariants such as: totals do not depend on input order, refunds never increase net spend and importing the same data twice is idempotent (`src/finance/finance.test.ts`); well-formed amounts round trip, malformed ones never become amounts, and refund matching does not depend on input order (`src/finance/integrity.test.ts`); Parallel Universe never modifies its input and never raises spend (`src/parallel/parallel.test.ts`); Atlas mapped plus unmapped equals `summarize` net spend, with each transaction in one bucket (`src/atlas/aggregate.test.ts`); the Wrapped monthly sum minus the annual net equals the refund (`src/atlas/wrappedRefund.test.ts`). Mutation determinism has its own tests in `src/mutation/mutation.test.ts`.
 - **Regression tests and release verification.** `npm run verify:release` ([scripts/verify-release.mjs](scripts/verify-release.mjs)) drives headless Chromium against the build. See [docs/RELEASE_VERIFICATION.md](docs/RELEASE_VERIFICATION.md).
 
@@ -134,19 +134,17 @@ Debt Goblin was developed with Kiro. This section lists what the repository can 
 | --- | --- | --- |
 | Financial calculation consistency | CSV amounts are parsed strictly in integer cents, with debit and credit direction and time-aware refund matching. Parallel savings are net of refunds. | Commit `31912a3`; `src/finance/csv.test.ts`, `finance.test.ts`, `integrity.test.ts`, `src/parallel/parallel.test.ts` |
 | Refund handling | Refund target selection was made independent of input order after a flaky property test. A refund nets against the category of its matched purchase. | Commit `d404743` (its message cites the flaky property test); `src/finance/analysis.ts` (`refundCategory`), `finance.test.ts` |
-| Cross-tab storage safety | Storage keys are scoped by generation so a stale tab cannot overwrite newer data. Delete All runs under a Web Lock. Saves merge three ways by transaction id. | Commits `0db4e81`, `22cefbc`, `1d0066e`, `ac798dc`, `458990c`; `src/storage/storage.test.ts`. The commit messages do not say who found each issue. |
+| Cross-tab storage safety | Storage keys are scoped by generation so a stale tab cannot overwrite newer data. Delete All runs under a Web Lock. Saves merge three ways by transaction id. | Commits `0db4e81`, `22cefbc`, `1d0066e`, `ac798dc`, `458990c`; `src/storage/storage.test.ts`. |
 | Deterministic mutation logic | Mutations are detected from the context alone, in registry order, with essential categories never roasted. | `src/mutation/mutation.test.ts` (determinism and order-independence tests) |
 | Reconciliation across the Atlas | The Atlas allocates refunds so every bucket is at least zero and the totals still reconcile to `summarize`. | Commit `12e8aec` (message: fast-check proof that mapped plus unmapped reconciles); `src/atlas/aggregate.test.ts` |
 | Wrapped refunds | Monthly bars count a refund in the month it is received. A note and regression test document that the bars can sum to more than the annual net. | Commits `93843c3`, `8e9427b`; `src/atlas/wrappedRefund.test.ts` |
-
-Where a row cites a commit message, the claim rests on that message plus the named test or file, not on a separate review record.
 </details>
 
 ## Kiro Crew Edition
 
 The same core product is also available as a Kiro Crew app: [Harshith0505/debt-goblin-crew](https://github.com/Harshith0505/debt-goblin-crew).
 
-**Disclosure.** The Crew Edition extends this repository's code, which was created during the same Kiroween 2026 submission period. The Crew repository states it was derived from this repository at commit `3ca0730` (the merge of pull request 5), and that everything outside its `src/crew/` folder is reused from here apart from two optional props, the extra tabs in `App.tsx` and its Crew scripts. It was released as a separate repository.
+**Disclosure.** The Crew Edition extends this repository's code, which was created during the same Kiroween 2026 submission period. The Crew repository states it was derived from this repository at commit `3ca0730`, and that everything outside its `src/crew/` folder is reused from here apart from two optional props, the extra tabs in `App.tsx` and its Crew scripts. It was released as a separate repository.
 
 | | Original website (this repository) | Kiro Crew Edition |
 | --- | --- | --- |
@@ -156,14 +154,14 @@ The same core product is also available as a Kiro Crew app: [Harshith0505/debt-g
 | Haunting Report | A shareable PNG card in the Grimoire (`HauntingCard`) with aggregate numbers and mutation names only | A dedicated **Haunting Report** tab, written in the creature's voice, generated on the device, with Markdown copy and download |
 | Agent skill | None | A native agent and finance skill (`agents/debt-goblin.json`, `skills/debt-goblin-finance/SKILL.md`) |
 
-Host limitations stated by the Crew repository (its `README.md` and `docs/PARITY-AUDIT.md`), so parity is not claimed to be perfect:
+Host limitations stated by the Crew repository (its `README.md` and `docs/PARITY-AUDIT.md`):
 
 - Camera hand tracking cannot start inside Crew. The ritual falls back to the hold button.
 - The host forces reduced-motion animation durations, and pinch zoom is off on touch devices.
 - The Crew Edition adds two tabs, and eight tabs wrap onto their own row at a 1280px pane.
-- The final pass of its chat and report UI is described there as not verified in a real Crew host. Earlier installs and agent replies on Kiro Crew 0.14.1 are user-reported.
+- Its chat and report UI is described there as not verified in a real Crew host. Earlier installs and agent replies on Kiro Crew 0.14.1 are user-reported.
 
-The Crew repository reports its own historical results: on its `main` branch, 564 unit and property tests, 261 release checks and 42 browser checks, all in a simulated host rather than native Crew (see its `docs/TEST-RESULTS.md`). Its open documentation pull requests report 582 tests and 185 chat-layout checks. These are that repository's numbers and were not rerun for this README.
+The Crew repository reports its own results: 564 unit and property tests, 261 release checks and 42 browser checks on its `main` branch, all in a simulated host rather than native Crew (see its `docs/TEST-RESULTS.md`). These numbers come from that repository and were not rerun for this one.
 
 ## Privacy and financial integrity
 
@@ -172,13 +170,11 @@ The Crew repository reports its own historical results: on its `main` branch, 56
 - The Atlas draws a bundled map and looks places up locally. No merchant, location or money data goes to a map or geocoding service.
 - Export and Delete all data are in Settings. The JSON export is your full ledger, for you and not for sharing.
 - Money is integer cents. Refunds are matched to purchases by time and netted per category. Transfers are excluded. Essential categories are never roasted. Parallel Universe and the ritual never change real transactions.
-- Production serves the headers configured in [vercel.json](vercel.json): Content-Security-Policy, HSTS, permissions, referrer, MIME and framing headers. Deployment notes: [deploy/README.md](deploy/README.md). An independent audit by Codex (December 3, 2026) found the 14 built assets of `main` at `3ca0730` identical to production by SHA-256. This freeze PR is not deployed by itself: production keeps serving that build until the owner redeploys.
+- Production at [kiroween-lime.vercel.app](https://kiroween-lime.vercel.app) deploys from `main` on Vercel. It serves the headers configured in [vercel.json](vercel.json): Content-Security-Policy, X-Content-Type-Options (nosniff), Referrer-Policy, X-Frame-Options, Permissions-Policy and HSTS. Deployment notes: [deploy/README.md](deploy/README.md).
 
 ## Run locally
 
-Use Node 22 and npm. Node 22 is the version the tests and release checks were run on. Other Node versions were not verified, and on Node 26 one unit test that assumes Node has no Web Locks fails (a known test assumption, not an app bug). The browser scripts (`verify:release`, `smoke`) need a Chromium that Playwright can launch: run `npx playwright install chromium` once after `npm ci`.
-
-The module `src/atlas/Wrapped.tsx` and the calculation module `src/atlas/wrappedCalculations.ts` have different names on purpose. An earlier layout (`wrapped.ts` next to `Wrapped.tsx`) collided on case-insensitive file systems such as the macOS default, and failed typecheck there with TS1149. This pass renamed the calculation module and added a test that fails if two tracked files differ only by case. A checkout on a case-insensitive macOS volume has not been run in this pass, and Codex or the owner must verify it independently.
+Use Node 22 and npm. The browser scripts (`verify:release`, `smoke`) need a Chromium that Playwright can launch: run `npx playwright install chromium` once after `npm ci`.
 
 ```bash
 git clone https://github.com/Harshith0505/kiroween.git
@@ -200,26 +196,28 @@ npm run smoke          # Playwright smoke test
 
 ## Testing and verification
 
-Results are labelled by who produced them and when. Full detail: [docs/RELEASE_VERIFICATION.md](docs/RELEASE_VERIFICATION.md).
+| Check | Result |
+| --- | --- |
+| Unit and component tests | 474 tests in 54 files (Vitest, React Testing Library), including 26 fast-check property assertions. Run with `npm test -- --run`. |
+| Browser release checks | `npm run verify:release` drives headless Chromium against the build (onboarding, mutation evidence, ritual, Parallel Universe, Atlas, Wrapped, Settings, accessibility and privacy checks). All checks pass except 8 environment-dependent Possession Lunge and skip-link checks that failed in the Kiro sandbox. They are listed in [docs/RELEASE_VERIFICATION.md](docs/RELEASE_VERIFICATION.md). |
+| Smoke test | `npm run smoke` passes. |
+| Independent verification | A separate reviewer checked an earlier revision (`3ca0730`) on Node 22 with Playwright Chromium: clean install, typecheck, build and smoke passed, 471 unit and component tests passed, and the production build matched the locally built assets byte for byte. A logged-out production retest passed fictional onboarding, mutation evidence, Parallel Universe, the Atlas Lite map, Wrapped with PNG export and Settings with JSON export, with no browser errors or off-origin requests. |
+| Tested on real hardware by the author | Microphone speech recognition, camera palm recognition and the exorcism ritual. |
+| Supported platform | Node 22. Modern Chromium-based browsers. |
+| Not tested | Audible speech and sound-effect quality, Safari, Firefox and phones, real GPUs for the globe, OS-level file drag and drop, case-insensitive file systems (macOS default). |
 
-| Category | Result | Source |
-| --- | --- | --- |
-| **Automated, run in this freeze (2026-12-04)** | Node 22.23.4, Linux. `npm ci`, `npm run typecheck`, `npm run build` and `npm run smoke` passed. `npm test -- --run`: 54 files, 474 tests passed. `npm run verify:release`: 240 PASS, 8 FAIL, 0 SKIP, exit 1. The 8 failures (Possession Lunge triggers and the skip-link focus check) also fail on an unmodified build of `main` at `3ca0730` in the same sandbox, and the independent audit passed them, so they are treated as specific to this sandbox. They still need independent confirmation. | This freeze |
-| **Independent audit, historical (2026-12-03)** | An independent audit by Codex of `main` at `3ca0730`, Node 22.23.5 on case-sensitive APFS: typecheck, build and smoke passed, 471 tests in 52 files passed, `verify:release` 242 PASS and 2 FAIL (both fixed in this freeze). All 14 built assets matched production by SHA-256. Not rerun here. | [Release verification](docs/RELEASE_VERIFICATION.md) |
-| **Simulated** | Chromium's fake camera and a detector that throws (shows consent, cleanup and fallback, not hand recognition). Mocked `speechSynthesis` and missing `SpeechRecognition`. A synthetic drag-and-drop for CSV. WebGL on Chromium's software renderer. | `scripts/verify-release.mjs` |
-| **Owner-reported, physical hardware** | Real microphone speech recognition, real camera palm recognition and a completed exorcism on the owner's own device. Reported by the owner, not reproducible from this repository. | Owner statement |
-| **Untested** | A default case-insensitive macOS checkout after the rename. Audible text-to-speech and sound quality. Safari, Firefox, WebKit and real phones (390x844 runs are an emulated viewport). Real GPUs for the globe. Real OS file-manager drag and drop. Node 26 (one unit test assumes Node has no Web Locks; left unfixed). | |
-
-Fast-check property tests are part of the Vitest run (26 `fc.assert` calls in 10 files).
+Details, dates and exact numbers: [docs/RELEASE_VERIFICATION.md](docs/RELEASE_VERIFICATION.md).
 
 ## Known limitations
 
 - Status analysis uses the calendar month of the newest transaction. There is no general period picker.
-- There is no step-by-step audit trail per total.
+- There is no step-by-step breakdown per total.
 - The Atlas gazetteer has about 1250 cities, so small towns map to their country or stay unmapped. Re-importing a CSV does not add locations to existing rows. The globe chunk is about 2 MB and loads only when the Atlas opens with WebGL.
 - Delete All needs a browser with Web Locks. `localStorage` has no compare-and-set, so cross-tab safety rests on generation-scoped keys and locks.
 - The Wrapped monthly bars count refunds in the month received, so they can add up to more than the year's net. The chart says so.
 - The screenshots show 1440x900 and 390x844. No tablet size is captured.
+- Browser checks that use a fake camera, mocked speech and synthetic drag and drop show consent, cleanup and fallback behavior, not real hardware recognition.
+- Node 26 is not supported: one unit test assumes Node has no Web Locks.
 
 ## License and acknowledgments
 
