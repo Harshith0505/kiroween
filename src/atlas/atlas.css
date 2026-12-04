@@ -48,7 +48,7 @@
 .reveal-amt { font-size: 22px; font-weight: 800; color: #fff; font-variant-numeric: tabular-nums; text-shadow: 0 0 12px rgba(255, 59, 85, 0.6); }
 .reveal-note { font-size: 11px; color: var(--a-dim); }
 .atlas .reveal-x { position: absolute; top: 4px; right: 4px; width: 28px; height: 28px; padding: 0; font-size: 18px; line-height: 1; color: var(--a-ink); background: transparent; border: 0; border-radius: 6px; cursor: pointer; }
-@keyframes atlas-reveal { 0% { opacity: 0; transform: translateY(-14px) scale(0.92); filter: blur(4px); } 45% { opacity: 0; } 70% { opacity: 1; transform: none; filter: none; } 100% { opacity: 1; transform: none; } }
+@keyframes atlas-reveal { 0% { opacity: 0; transform: translateY(-14px); filter: blur(4px); } 45% { opacity: 0; } 70% { opacity: 1; transform: none; filter: none; } 100% { opacity: 1; transform: none; } }
 
 /* Haunted fog: two slow layers over the globe. Horror 0 has none; denser with horror. */
 .atlas-fog { position: absolute; inset: 0; z-index: 2; pointer-events: none; }

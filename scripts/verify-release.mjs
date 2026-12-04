@@ -1324,6 +1324,14 @@ async function atlasScenarios() {
   for (const [w, h] of [[360, 800], [390, 844], [480, 900]]) {
     const { ctx, page } = await atlasPage(browser, w, h, { touch: true });
     await openAtlas(page);
+    // The reveal animates in: its close control must stay at least 28x28 at every sampled frame, not only once it settles.
+    const frames = [];
+    for (let i = 0; i < 20; i++) {
+      frames.push(await page.evaluate(() => { const b = document.querySelector('.reveal-x')?.getBoundingClientRect(); return b ? [b.width, b.height] : null; }));
+      await page.waitForTimeout(100);
+    }
+    const seen = frames.filter(Boolean);
+    check(`atlas ${w}x${h} touch: 'Hide the reveal' stays at least 28x28 during the reveal animation (${seen.length} frames sampled)`, seen.length > 0 && seen.every((f) => f[0] >= 28 && f[1] >= 28), `min ${seen.length ? Math.min(...seen.map((f) => Math.min(f[0], f[1]))).toFixed(2) : 'none'}px`);
     await page.locator('.atlas-stage canvas').waitFor({ timeout: 20000 });
     await page.waitForTimeout(2600);
     for (const mode of ['globe', 'lite']) {
