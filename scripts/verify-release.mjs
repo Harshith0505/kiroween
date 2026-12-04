@@ -997,12 +997,15 @@ async function lungeAndVoiceScenarios() {
     await setSettings(page, { horror: 2, reducedMotion: false, effects: 'full', ...patch });
     await addExpense(page, 'Fictional Lunge Latte', '12.00');
     await page.waitForTimeout(500);
-    const got = (await page.locator('.lunge').count()) ? await page.locator('.lunge').getAttribute('class') : null;
+    // One atomic read: the still card closes after 2.4 s, so a second round trip could find it gone and crash the run.
+    const seen = await page.evaluate(() => {
+      const l = document.querySelector('.lunge');
+      const b = l?.querySelector('.lunge-body');
+      return { got: l ? l.getAttribute('class') : null, anim: b ? getComputedStyle(b).animationName : null };
+    });
+    const got = seen.got;
     check(`lunge setting (${name}): ${cls ?? 'no lunge'}`, cls ? !!got && got.includes(cls) : got === null, String(got));
-    if (cls === 'lunge-still') {
-      const anim = await page.evaluate(() => getComputedStyle(document.querySelector('.lunge-body')).animationName);
-      check(`lunge setting (${name}): nothing animates`, anim === 'none', anim);
-    }
+    if (cls === 'lunge-still') check(`lunge setting (${name}): nothing animates`, seen.anim === 'none', String(seen.anim));
     await ctx.close();
   }
   // Mocked speechSynthesis: the engine never ends an utterance, throws, or does not exist.
