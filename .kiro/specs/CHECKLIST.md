@@ -106,3 +106,10 @@ The four hooks in `.kiro/hooks/` are configured and tracked. No execution log fr
 - [x] verify:release Atlas scenarios (deployed CSP, zero other-origin requests, fallback, reopen without leaks, four viewports)
 - [ ] WebGL globe checked on real GPUs and phones (only software-rendered headless Chromium)
 - [ ] Refunds netted at their matched purchase's location (the finance matching exposes only the category)
+
+## Independent freeze verification · December 3, 2026
+
+- [x] Exact `main` revision tested under Node 22 on case-sensitive APFS; results in [release verification](../../docs/RELEASE_VERIFICATION.md).
+- [x] The logged-out public build matches the audited main JS/CSS.
+- [ ] Rename the case-colliding Wrapped component in a separate implementation change and rerun the default Mac checkout.
+- [ ] Independent physical media and device checks.

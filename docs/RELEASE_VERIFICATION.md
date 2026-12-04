@@ -1,16 +1,25 @@
 # Release verification
 
-Branch `chore/submission-readiness`. All data in these runs is fictional.
+## Independent audit of main · December 3, 2026
 
-## Status of the production release
+Commit `3ca073069bd63a24878d1d59c46112f609180be4`. All browser data was fictional. The independently reproduced configuration was Node 22.23.5 on case-sensitive APFS, with Playwright Chromium 159.0.8154.6. Node 26 exposes Web Locks in the unit environment, so the shared test that assumes Web Locks is absent also fails on that runtime.
 
-**Not claimed.** The post-publication logged-out smoke test against the new public production revision is pending the owner publishing. The `vercel.json` security headers apply after the next deploy. Nothing in this file says the production release succeeded.
+| Command | Independent result |
+| --- | --- |
+| `npm ci` | PASS; MediaPipe postinstall copied four files |
+| `npm run typecheck` | PASS on case-sensitive APFS |
+| `npx vitest run` | 471 PASS in 52 files on case-sensitive APFS |
+| `npm run build` | PASS on case-sensitive APFS |
+| `npm run verify:release` | 242 PASS, 2 FAIL; exit 1 |
+| `npm run smoke` | PASS (standalone Chromium) |
 
-## How it was run
+Default case-insensitive macOS checkout: typecheck/build failed with TS1149 and the Node 26 run had 459 pass / 12 fail. Eleven failures followed the casing collision; the remaining test assumes Node does not expose Web Locks. Use the supported setup above. The browser suites use a built `dist/`; install the pinned browser with `npx playwright install chromium`.
 
-- `npm ci`, `npm run typecheck`, `npm test -- --run` (47 files, 410 tests passed), `npm run build`.
-- `npm run verify:release` (`scripts/verify-release.mjs`): Playwright driving Chromium 159.0.8154.6 (Playwright's bundled Chromium, not branded Google Chrome) headless against the built `dist/` served by `vite preview`. It reports 216 PASS lines and no FAIL. Every browser context serves the app with the Content-Security-Policy read from `vercel.json`, and a final check fails the run on any CSP violation (covers CSV paste, camera with the fake device and injected detector, speech fallbacks and the Atlas globe with and without WebGL). Synthetic CSV drop is covered by unit tests only, not by a browser check. Screenshots go to a fresh temp directory by default so tracked files are not modified. Set `RELEASE_SHOTS_DIR=docs/screenshots` to regenerate the committed set on purpose.
-- Re-run it with `npm run build && npm run verify:release`.
+**Public production.** The site responded without credentials. The main JS and CSS were byte-identical to this local build. Production sent CSP, HSTS, permissions, referrer, MIME and framing headers. All 14 built assets matched the public files by SHA-256. The independent Chromium retest passed fictional onboarding (118 rows), mutation evidence and Grimoire, Parallel Universe with the ledger unchanged, the Atlas Lite fallback, the seven-card Wrapped sequence with valid PNG export, and mobile-width Settings with JSON export. No uncaught or console errors, off-origin requests, or write requests to external origins were observed on that path. The first software WebGL attempt was inconclusive; the retest used Lite mode.
+
+The independent release failures were the console control row reaching y=804 in a 1280×800 viewport and the Atlas reveal close target measuring 25.76×25.76 in the 360×800 touch Globe case (28px minimum). The Atlas animation scales its 28px button with the parent; the failed measurement is compatible with that animation. These claims are separate from the public Lite retest.
+
+The scenario tables below retain historical Kiro evidence. Use the independent command table above for the current release result. A release check defaults to a temporary screenshot directory; ordinary smoke writes PNGs under `docs/screenshots/`, so use a throwaway checkout if keeping a clean working tree matters.
 
 ## Real versus simulated
 
@@ -18,7 +27,7 @@ Branch `chore/submission-readiness`. All data in these runs is fictional.
 | --- | --- |
 | REAL (browser) | Real Chromium, real DOM, real localStorage, real file download events, real canvas. |
 | SIMULATED | Chromium's fake media device (`--use-fake-device-for-media-stream`) for the camera. Microphone, speech recognition and audible playback were not exercised at all. |
-| NOT TESTED | Physical camera hand recognition, microphone speech recognition, audible playback, real mobile devices (390x844 is an emulated desktop viewport), branded Chrome, Safari, Firefox, production hosting. |
+| NOT TESTED | Physical camera hand recognition, microphone speech recognition, audible playback, real mobile devices (390x844 is an emulated desktop viewport), branded Chrome, Safari and Firefox. The separate production smoke above used Chromium. |
 
 The owner separately reports that real microphone recognition, real camera palm recognition and a successful exorcism ritual worked on the owner's own device. That is owner-reported, not automated, and not reproduced here. Audible audio quality remains untested.
 
